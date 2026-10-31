@@ -31,7 +31,6 @@ class ReportController {
       return TenantContext.sendError(res, error, 'ড্যাশবোর্ড ডেটা লোড করতে ব্যর্থ');
     }
   }
-}
 
   /** GET /api/v1/reports/profit-loss?start_date=&end_date= */
   async profitAndLoss(req, res) {

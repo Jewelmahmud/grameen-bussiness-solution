@@ -45,6 +45,8 @@ DROP SCHEMA IF EXISTS marketplace CASCADE;
 DROP SCHEMA IF EXISTS integration CASCADE;
 DROP SCHEMA IF EXISTS reporting CASCADE;
 DROP SCHEMA IF EXISTS notification CASCADE;
+DROP SCHEMA IF EXISTS notifications CASCADE;
+DROP SCHEMA IF EXISTS logistics CASCADE;
 DROP SCHEMA IF EXISTS reports CASCADE;
 DROP SCHEMA IF EXISTS payroll CASCADE;
 DROP SCHEMA IF EXISTS hr CASCADE;
@@ -69,7 +71,9 @@ CREATE SCHEMA IF NOT EXISTS finance;        -- Payments, expenses, accounting, g
 CREATE SCHEMA IF NOT EXISTS hr;             -- Human Resources
 CREATE SCHEMA IF NOT EXISTS payroll;        -- Payroll management
 CREATE SCHEMA IF NOT EXISTS reports;        -- Reports & analytics
-CREATE SCHEMA IF NOT EXISTS notification;   -- Notifications
+CREATE SCHEMA IF NOT EXISTS notification;   -- Notifications (legacy)
+CREATE SCHEMA IF NOT EXISTS notifications;  -- FCM push, device tokens, notification inbox
+CREATE SCHEMA IF NOT EXISTS logistics;      -- Courier integrations (Steadfast, Pathao, Grameen Delivery)
 CREATE SCHEMA IF NOT EXISTS reporting;      -- Reports & analytics (legacy)
 CREATE SCHEMA IF NOT EXISTS integration;    -- Cross-module communication
 CREATE SCHEMA IF NOT EXISTS marketplace;    -- Grameen Bazaar marketplace (public-facing)
@@ -2266,6 +2270,7 @@ CREATE TABLE hr.departments (
     description TEXT,
     manager_uuid UUID, -- External user UUID from auth server
     is_active BOOLEAN DEFAULT true,
+    created_by_uuid UUID,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(tenant_uuid, name)
@@ -2289,51 +2294,91 @@ CREATE TABLE hr.positions (
 );
 
 CREATE TABLE hr.employees (
-    -- Global employee identity: auth server user UUID (universal ID)
-    user_uuid UUID PRIMARY KEY
-        REFERENCES core.user_cache(user_uuid) ON DELETE CASCADE,
-
+    id BIGSERIAL,
+    employee_uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_uuid UUID NOT NULL,
-    employee_id VARCHAR(50) NOT NULL,
-
+    employee_code VARCHAR(50) NOT NULL,  -- e.g. EMP-0001
+    name VARCHAR(255) NOT NULL,
+    phone VARCHAR(20),
+    email VARCHAR(255),
+    designation VARCHAR(255),
     department_uuid UUID REFERENCES hr.departments(department_uuid) ON DELETE SET NULL,
-    position_uuid UUID REFERENCES hr.positions(position_uuid) ON DELETE SET NULL,
-    join_date DATE NOT NULL,
-    employment_type VARCHAR(50) DEFAULT 'full_time', -- 'full_time', 'part_time', 'contract', 'intern'
-    status VARCHAR(50) DEFAULT 'active', -- 'active', 'inactive', 'terminated', 'on_leave'
-    termination_date DATE,
-    termination_reason TEXT,
-
-    emergency_contact_name VARCHAR(255),
-    emergency_contact_phone VARCHAR(20),
-    emergency_contact_relation VARCHAR(50),
-    nid_number VARCHAR(50), -- National ID
-    tin_number VARCHAR(50),
-    bank_account_number VARCHAR(50),
-    bank_name VARCHAR(100),
-    bank_branch VARCHAR(100),
+    join_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    base_salary DECIMAL(15,2) DEFAULT 0,
+    status VARCHAR(50) DEFAULT 'active',  -- 'active', 'inactive', 'terminated', 'on_leave'
     notes TEXT,
-
     created_by_uuid UUID,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    UNIQUE(tenant_uuid, employee_id)
+    UNIQUE(tenant_uuid, employee_code)
 );
 
-CREATE TABLE hr.employee_salary (
+-- Attendance (daily check-in/out per employee)
+CREATE TABLE hr.attendance (
     id BIGSERIAL PRIMARY KEY,
-    user_uuid UUID NOT NULL REFERENCES hr.employees(user_uuid) ON DELETE CASCADE,
-    basic_salary DECIMAL(15,2) NOT NULL,
-    allowances JSONB DEFAULT '{}'::jsonb, -- {"house_rent": 5000, "transport": 2000, "medical": 1000}
-    deductions JSONB DEFAULT '{}'::jsonb, -- {"tax": 1000, "provident_fund": 500}
-    effective_from DATE NOT NULL,
-    effective_to DATE,
-    is_active BOOLEAN DEFAULT true,
+    attendance_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    tenant_uuid UUID NOT NULL,
+    employee_uuid UUID NOT NULL REFERENCES hr.employees(employee_uuid) ON DELETE CASCADE,
+    attendance_date DATE NOT NULL,
+    check_in_time TIME,
+    check_out_time TIME,
+    status VARCHAR(20) DEFAULT 'present',  -- 'present', 'absent', 'late', 'half_day'
     notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(tenant_uuid, employee_uuid, attendance_date)
+);
+
+-- Leave requests
+CREATE TABLE hr.leave_requests (
+    id BIGSERIAL PRIMARY KEY,
+    leave_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    tenant_uuid UUID NOT NULL,
+    employee_uuid UUID NOT NULL REFERENCES hr.employees(employee_uuid) ON DELETE CASCADE,
+    leave_type VARCHAR(50) NOT NULL DEFAULT 'casual',  -- 'casual', 'sick', 'annual', 'unpaid'
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    reason TEXT,
+    status VARCHAR(20) DEFAULT 'pending',  -- 'pending', 'approved', 'rejected'
+    approved_by_uuid UUID,
     created_by_uuid UUID,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Payroll runs (one per month per tenant)
+CREATE TABLE hr.payroll_runs (
+    id BIGSERIAL PRIMARY KEY,
+    run_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    tenant_uuid UUID NOT NULL,
+    year INT NOT NULL,
+    month INT NOT NULL,
+    status VARCHAR(20) DEFAULT 'processed',
+    total_gross DECIMAL(15,2) DEFAULT 0,
+    total_deductions DECIMAL(15,2) DEFAULT 0,
+    total_net DECIMAL(15,2) DEFAULT 0,
+    employee_count INT DEFAULT 0,
+    processed_at TIMESTAMP,
+    processed_by_uuid UUID,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(tenant_uuid, year, month)
+);
+
+-- Payroll items (one per employee per run)
+CREATE TABLE hr.payroll_items (
+    id BIGSERIAL PRIMARY KEY,
+    item_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    run_uuid UUID NOT NULL REFERENCES hr.payroll_runs(run_uuid) ON DELETE CASCADE,
+    tenant_uuid UUID NOT NULL,
+    employee_uuid UUID NOT NULL REFERENCES hr.employees(employee_uuid) ON DELETE RESTRICT,
+    base_salary DECIMAL(15,2) DEFAULT 0,
+    earned_salary DECIMAL(15,2) DEFAULT 0,
+    deductions DECIMAL(15,2) DEFAULT 0,
+    net_pay DECIMAL(15,2) DEFAULT 0,
+    working_days INT DEFAULT 0,
+    total_days INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(run_uuid, employee_uuid)
 );
 
 -- Indexes for HR module
@@ -2341,10 +2386,12 @@ CREATE INDEX idx_departments_tenant ON hr.departments(tenant_uuid);
 CREATE INDEX idx_positions_tenant ON hr.positions(tenant_uuid);
 CREATE INDEX idx_positions_department ON hr.positions(department_uuid);
 CREATE INDEX idx_employees_tenant ON hr.employees(tenant_uuid);
-CREATE INDEX idx_employees_user ON hr.employees(user_uuid);
 CREATE INDEX idx_employees_department ON hr.employees(department_uuid);
 CREATE INDEX idx_employees_status ON hr.employees(status);
-CREATE INDEX idx_employee_salary_employee ON hr.employee_salary(user_uuid);
+CREATE INDEX idx_attendance_employee ON hr.attendance(tenant_uuid, employee_uuid, attendance_date);
+CREATE INDEX idx_leave_requests_employee ON hr.leave_requests(tenant_uuid, employee_uuid);
+CREATE INDEX idx_payroll_runs_tenant ON hr.payroll_runs(tenant_uuid, year, month);
+CREATE INDEX idx_payroll_items_run ON hr.payroll_items(run_uuid);
 
 -- ============================================
 -- MODULE 10: PAYROLL MANAGEMENT
@@ -2393,7 +2440,7 @@ CREATE TABLE payroll.payroll_records (
     tenant_uuid UUID NOT NULL,
     payroll_number VARCHAR(50) NOT NULL,
     period_uuid UUID NOT NULL REFERENCES payroll.payroll_periods(period_uuid) ON DELETE RESTRICT,
-    user_uuid UUID NOT NULL REFERENCES hr.employees(user_uuid) ON DELETE RESTRICT,
+    employee_uuid UUID NOT NULL REFERENCES hr.employees(employee_uuid) ON DELETE RESTRICT,
     employee_id VARCHAR(50) NOT NULL,
     employee_name VARCHAR(255) NOT NULL,
     basic_salary DECIMAL(15,2) NOT NULL DEFAULT 0,
@@ -2434,7 +2481,7 @@ CREATE TABLE payroll.attendance (
     id BIGSERIAL PRIMARY KEY,
     attendance_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
     tenant_uuid UUID NOT NULL,
-    user_uuid UUID NOT NULL REFERENCES hr.employees(user_uuid) ON DELETE CASCADE,
+    employee_uuid UUID NOT NULL REFERENCES hr.employees(employee_uuid) ON DELETE CASCADE,
     attendance_date DATE NOT NULL,
     check_in_time TIME,
     check_out_time TIME,
@@ -2445,7 +2492,7 @@ CREATE TABLE payroll.attendance (
     notes TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(tenant_uuid, user_uuid, attendance_date)
+    UNIQUE(tenant_uuid, employee_uuid, attendance_date)
 );
 
 -- Indexes for payroll module
@@ -2454,11 +2501,11 @@ CREATE INDEX idx_payroll_periods_tenant ON payroll.payroll_periods(tenant_uuid);
 CREATE INDEX idx_payroll_periods_status ON payroll.payroll_periods(status);
 CREATE INDEX idx_payroll_records_tenant ON payroll.payroll_records(tenant_uuid);
 CREATE INDEX idx_payroll_records_period ON payroll.payroll_records(period_uuid);
-CREATE INDEX idx_payroll_records_employee ON payroll.payroll_records(user_uuid);
+CREATE INDEX idx_payroll_records_employee ON payroll.payroll_records(employee_uuid);
 CREATE INDEX idx_payroll_records_status ON payroll.payroll_records(status);
 CREATE INDEX idx_payroll_details_payroll ON payroll.payroll_details(payroll_uuid);
 CREATE INDEX idx_attendance_tenant ON payroll.attendance(tenant_uuid);
-CREATE INDEX idx_attendance_employee ON payroll.attendance(user_uuid, attendance_date);
+CREATE INDEX idx_attendance_employee ON payroll.attendance(employee_uuid, attendance_date);
 
 -- ============================================
 -- MODULE 12: REPORTS MANAGEMENT
@@ -2634,6 +2681,97 @@ CREATE TABLE integration.saga_steps (
     executed_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ============================================
+-- MODULE 14: LOGISTICS (Courier Integrations)
+-- ============================================
+
+-- Per-tenant courier credentials (Steadfast, Pathao, Grameen Delivery)
+CREATE TABLE logistics.courier_configs (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_uuid UUID NOT NULL,
+    courier VARCHAR(50) NOT NULL,          -- 'steadfast', 'pathao', 'grameen_delivery'
+    config_json TEXT NOT NULL,              -- JSON credentials (api_key, secret_key, etc.)
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(tenant_uuid, courier)
+);
+
+-- Delivery orders (linked to sales orders, tracked through couriers)
+CREATE TABLE logistics.delivery_orders (
+    id BIGSERIAL PRIMARY KEY,
+    delivery_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    tenant_uuid UUID NOT NULL,
+    order_uuid UUID,                        -- Reference to sales.orders.order_uuid (loose coupling)
+    courier VARCHAR(50) NOT NULL DEFAULT 'steadfast',
+    recipient_name VARCHAR(255) NOT NULL,
+    recipient_phone VARCHAR(20) NOT NULL,
+    recipient_address TEXT NOT NULL,
+    cod_amount DECIMAL(15,2) DEFAULT 0,
+    notes TEXT,
+    status VARCHAR(30) DEFAULT 'pending',   -- 'pending', 'shipped', 'in_transit', 'delivered', 'returned', 'cancelled'
+    consignment_id VARCHAR(100),            -- Courier's consignment ID
+    tracking_number VARCHAR(100),
+    courier_response JSONB,
+    shipped_at TIMESTAMP,
+    delivered_at TIMESTAMP,
+    created_by_uuid UUID,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_delivery_orders_tenant ON logistics.delivery_orders(tenant_uuid);
+CREATE INDEX idx_delivery_orders_status ON logistics.delivery_orders(tenant_uuid, status);
+CREATE INDEX idx_delivery_orders_order ON logistics.delivery_orders(order_uuid);
+
+-- ============================================
+-- MODULE 15: NOTIFICATIONS (FCM Push + Inbox)
+-- ============================================
+
+-- Per-tenant FCM server key (one row per tenant)
+CREATE TABLE notifications.fcm_config (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_uuid UUID UNIQUE NOT NULL,
+    server_key TEXT NOT NULL,               -- FCM Legacy API server key
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Device FCM tokens per user
+CREATE TABLE notifications.device_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    token_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    tenant_uuid UUID NOT NULL,
+    user_uuid UUID,                         -- Loose coupling to auth server user
+    fcm_token TEXT NOT NULL,
+    platform VARCHAR(20) DEFAULT 'android', -- 'android', 'ios', 'web'
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(tenant_uuid, user_uuid, fcm_token)
+);
+
+-- Notification inbox (persisted regardless of FCM push success)
+CREATE TABLE notifications.notifications (
+    id BIGSERIAL PRIMARY KEY,
+    notification_uuid UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    tenant_uuid UUID NOT NULL,
+    user_uuid UUID,                         -- NULL = broadcast
+    title VARCHAR(255) NOT NULL,
+    body TEXT NOT NULL,
+    type VARCHAR(50) DEFAULT 'general',     -- 'order', 'payment', 'stock_alert', 'halkhata', 'general'
+    data_json TEXT DEFAULT '{}',
+    is_read BOOLEAN DEFAULT false,
+    read_at TIMESTAMP,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_notifications_tenant_user ON notifications.notifications(tenant_uuid, user_uuid);
+CREATE INDEX idx_notifications_unread ON notifications.notifications(tenant_uuid, user_uuid, is_read) WHERE is_read = false;
+CREATE INDEX idx_device_tokens_tenant ON notifications.device_tokens(tenant_uuid, user_uuid);
 
 -- ============================================
 -- MODULE INTERFACE VIEWS (Public API of each module)
@@ -3130,10 +3268,9 @@ COMMENT ON SCHEMA notification IS 'Notification module: Alerts and notifications
 COMMENT ON SCHEMA reporting IS 'Reporting module: Analytics and reports (legacy, use reports schema)';
 COMMENT ON SCHEMA integration IS 'Integration module: Event-driven communication';
 
-COMMENT ON TABLE hr.employees IS 'Employee master data. Links to external auth server users via user_uuid. Supports Bengali names and Bangladeshi address structure.';
+COMMENT ON TABLE hr.employees IS 'Employee master data. employee_uuid is the internal PK. Supports Bengali names and Bangladeshi HR workflows.';
 COMMENT ON TABLE hr.departments IS 'Organizational departments (e.g., Sales, Purchase, Accounting). Supports Bengali names.';
 COMMENT ON TABLE hr.positions IS 'Job positions/titles within departments. Supports salary ranges and Bengali titles.';
-COMMENT ON TABLE hr.employee_salary IS 'Employee salary structure with flexible allowances and deductions stored as JSONB.';
 COMMENT ON TABLE payroll.payroll_records IS 'Monthly payroll records for employees. Includes gross/net salary calculations.';
 COMMENT ON TABLE payroll.payroll_periods IS 'Payroll periods (typically monthly). Tracks processing status and totals.';
 COMMENT ON TABLE payroll.attendance IS 'Daily attendance records with check-in/check-out times and leave tracking.';

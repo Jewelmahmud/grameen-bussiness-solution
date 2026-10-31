@@ -1,5 +1,5 @@
-const SafeQuery = require('../database/safeQuery');
-const SecurityUtils = require('../utils/securityUtils');
+const SafeQuery = require('../utils/safeQuery');
+const SecurityUtils = require('../utils/security');
 
 class PurchasingModel {
 

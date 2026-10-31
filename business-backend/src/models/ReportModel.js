@@ -77,7 +77,6 @@ class ReportModel {
       recent_sales: recentRes.rows,
     };
   }
-}
 
   /**
    * Profit & Loss statement for a date range.
