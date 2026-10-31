@@ -1,0 +1,1364 @@
+{
+  "info": {
+    "name": "Grameen Business Solution API",
+    "_postman_id": "grameen-business-solution-v1",
+    "description": "Complete REST API collection for Grameen Business Solution ERP.\n\n**Base URL**: `{{base_url}}`  (default: http://localhost:3040/api/v1)\n\n**Auth**: Set `{{auth_token}}` to a Bearer token from POST /auth/login.\n\nAll responses follow `{ success: true, data: ... }` or `{ success: false, message: \"<Bengali error>\" }`.\n\nPagination: use `limit` (default 20–50, max 200–500) and `offset` query params.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",     "value": "http://localhost:3040/api/v1", "type": "string" },
+    { "key": "auth_token",   "value": "",                              "type": "string" },
+    { "key": "tenant_uuid",  "value": "",                              "type": "string" }
+  ],
+  "item": [
+
+    {
+      "name": "01 - Auth",
+      "description": "Authentication — proxied to the external auth server.",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/login", "host": ["{{base_url}}"], "path": ["auth","login"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner@example.com\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/register", "host": ["{{base_url}}"], "path": ["auth","register"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"নাম\",\n  \"email\": \"user@example.com\",\n  \"phone\": \"01700000000\",\n  \"password\": \"securePassword\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/refresh", "host": ["{{base_url}}"], "path": ["auth","refresh"] },
+            "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}" }
+          }
+        },
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/auth/profile", "host": ["{{base_url}}"], "path": ["auth","profile"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/auth/logout", "host": ["{{base_url}}"], "path": ["auth","logout"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "02 - Tenant",
+      "description": "Tenant (business account) management.",
+      "item": [
+        {
+          "name": "Get My Tenant",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/tenant", "host": ["{{base_url}}"], "path": ["tenant"] }
+          }
+        },
+        {
+          "name": "Update Tenant Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/tenant/settings", "host": ["{{base_url}}"], "path": ["tenant","settings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"business_name\": \"আমার ব্যবসা\",\n  \"currency_code\": \"BDT\",\n  \"timezone\": \"Asia/Dhaka\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Tenant Modules",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/tenant/modules", "host": ["{{base_url}}"], "path": ["tenant","modules"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "03 - Subscription",
+      "description": "Subscription plan management.",
+      "item": [
+        {
+          "name": "List Plans",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/subscription/plans", "host": ["{{base_url}}"], "path": ["subscription","plans"] }
+          }
+        },
+        {
+          "name": "Get Current Plan",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/subscription/current", "host": ["{{base_url}}"], "path": ["subscription","current"] }
+          }
+        },
+        {
+          "name": "Upgrade Plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/subscription/upgrade", "host": ["{{base_url}}"], "path": ["subscription","upgrade"] },
+            "body": { "mode": "raw", "raw": "{\n  \"planId\": \"pro\"\n}" }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "04 - Catalog",
+      "description": "Product catalog: products, categories, brands, units.",
+      "item": [
+        {
+          "name": "Products",
+          "item": [
+            {
+              "name": "List Products",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/catalog/products?limit=20&offset=0",
+                  "host": ["{{base_url}}"], "path": ["catalog","products"],
+                  "query": [
+                    { "key": "limit",  "value": "20" },
+                    { "key": "offset", "value": "0" },
+                    { "key": "search", "value": "", "disabled": true },
+                    { "key": "category_uuid", "value": "", "disabled": true },
+                    { "key": "is_active", "value": "true", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Product",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/catalog/products", "host": ["{{base_url}}"], "path": ["catalog","products"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"চাল\",\n  \"name_en\": \"Rice\",\n  \"sku\": \"RICE-001\",\n  \"barcode\": \"8801234567890\",\n  \"sale_price\": 60,\n  \"purchase_price\": 50,\n  \"category_uuid\": \"\",\n  \"unit_uuid\": \"\",\n  \"is_active\": true\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Product",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/catalog/products/:productUuid", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid"], "variable": [{ "key": "productUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Update Product",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/catalog/products/:productUuid", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid"], "variable": [{ "key": "productUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"sale_price\": 65,\n  \"is_active\": true\n}" }
+              }
+            },
+            {
+              "name": "Delete Product",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/catalog/products/:productUuid", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid"], "variable": [{ "key": "productUuid", "value": "" }] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Categories",
+          "item": [
+            {
+              "name": "List Categories",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/catalog/categories", "host": ["{{base_url}}"], "path": ["catalog","categories"] }
+              }
+            },
+            {
+              "name": "Create Category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/catalog/categories", "host": ["{{base_url}}"], "path": ["catalog","categories"] },
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"খাদ্যদ্রব্য\",\n  \"name_en\": \"Food\",\n  \"description\": \"খাদ্য পণ্য\"\n}" }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Brands",
+          "item": [
+            {
+              "name": "List Brands",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/catalog/brands", "host": ["{{base_url}}"], "path": ["catalog","brands"] }
+              }
+            },
+            {
+              "name": "Create Brand",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/catalog/brands", "host": ["{{base_url}}"], "path": ["catalog","brands"] },
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"ব্র্যান্ড\",\n  \"name_en\": \"Brand Name\"\n}" }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Units",
+          "item": [
+            {
+              "name": "List Units",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/catalog/units", "host": ["{{base_url}}"], "path": ["catalog","units"] }
+              }
+            },
+            {
+              "name": "Create Unit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/catalog/units", "host": ["{{base_url}}"], "path": ["catalog","units"] },
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"কেজি\",\n  \"name_en\": \"Kilogram\",\n  \"abbreviation\": \"kg\"\n}" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "05 - Inventory",
+      "description": "Inventory management: warehouses, stock levels, movements, and adjustments.",
+      "item": [
+        {
+          "name": "Warehouses",
+          "item": [
+            {
+              "name": "List Warehouses",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/inventory/warehouses",
+                  "host": ["{{base_url}}"], "path": ["inventory","warehouses"],
+                  "query": [{ "key": "is_active", "value": "true", "disabled": true }]
+                }
+              }
+            },
+            {
+              "name": "Create Warehouse",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/inventory/warehouses", "host": ["{{base_url}}"], "path": ["inventory","warehouses"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"মূল গুদাম\",\n  \"code\": \"WH-001\",\n  \"warehouse_type\": \"storage\",\n  \"address\": \"ঢাকা\",\n  \"city\": \"ঢাকা\",\n  \"district\": \"ঢাকা\",\n  \"phone\": \"01700000000\",\n  \"is_primary\": true\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Warehouse",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/inventory/warehouses/:warehouseUuid", "host": ["{{base_url}}"], "path": ["inventory","warehouses",":warehouseUuid"], "variable": [{ "key": "warehouseUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Update Warehouse",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/inventory/warehouses/:warehouseUuid", "host": ["{{base_url}}"], "path": ["inventory","warehouses",":warehouseUuid"], "variable": [{ "key": "warehouseUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"আপডেট নাম\",\n  \"is_active\": true\n}" }
+              }
+            },
+            {
+              "name": "Delete Warehouse",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/inventory/warehouses/:warehouseUuid", "host": ["{{base_url}}"], "path": ["inventory","warehouses",":warehouseUuid"], "variable": [{ "key": "warehouseUuid", "value": "" }] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock",
+          "item": [
+            {
+              "name": "List Stock",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/inventory/stock?limit=50&offset=0",
+                  "host": ["{{base_url}}"], "path": ["inventory","stock"],
+                  "query": [
+                    { "key": "limit",          "value": "50" },
+                    { "key": "offset",         "value": "0" },
+                    { "key": "warehouse_uuid", "value": "", "disabled": true },
+                    { "key": "product_uuid",   "value": "", "disabled": true },
+                    { "key": "low_stock",      "value": "true", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Product Stock",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/inventory/stock/:productUuid",
+                  "host": ["{{base_url}}"], "path": ["inventory","stock",":productUuid"],
+                  "variable": [{ "key": "productUuid", "value": "" }],
+                  "query": [{ "key": "warehouse_uuid", "value": "", "disabled": true }]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Movements",
+          "item": [
+            {
+              "name": "List Movements",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/inventory/movements?limit=50&offset=0",
+                  "host": ["{{base_url}}"], "path": ["inventory","movements"],
+                  "query": [
+                    { "key": "limit",          "value": "50" },
+                    { "key": "offset",         "value": "0" },
+                    { "key": "warehouse_uuid", "value": "", "disabled": true },
+                    { "key": "product_uuid",   "value": "", "disabled": true },
+                    { "key": "movement_type",  "value": "", "disabled": true },
+                    { "key": "start_date",     "value": "2024-01-01", "disabled": true },
+                    { "key": "end_date",       "value": "2024-12-31", "disabled": true }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adjustments",
+          "item": [
+            {
+              "name": "List Adjustments",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/inventory/adjustments",
+                  "host": ["{{base_url}}"], "path": ["inventory","adjustments"],
+                  "query": [{ "key": "warehouse_uuid", "value": "", "disabled": true }]
+                }
+              }
+            },
+            {
+              "name": "Create Adjustment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/inventory/adjustments", "host": ["{{base_url}}"], "path": ["inventory","adjustments"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"warehouse_uuid\": \"{{warehouse_uuid}}\",\n  \"adjustment_type\": \"physical_count\",\n  \"reason\": \"মাসিক স্টক গণনা\",\n  \"adjustment_date\": \"2024-12-01\",\n  \"items\": [\n    {\n      \"product_uuid\": \"{{product_uuid}}\",\n      \"current_quantity\": 100,\n      \"adjusted_quantity\": 95,\n      \"notes\": \"ক্ষতিগ্রস্ত\"\n    }\n  ]\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Adjustment",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/inventory/adjustments/:adjustmentUuid", "host": ["{{base_url}}"], "path": ["inventory","adjustments",":adjustmentUuid"], "variable": [{ "key": "adjustmentUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Apply (Approve) Adjustment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/inventory/adjustments/:adjustmentUuid/apply", "host": ["{{base_url}}"], "path": ["inventory","adjustments",":adjustmentUuid","apply"], "variable": [{ "key": "adjustmentUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{}" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "06 - Customers",
+      "description": "Customer management: create, update, view purchase history, check balance.",
+      "item": [
+        {
+          "name": "List Customers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/customers?limit=20&offset=0",
+              "host": ["{{base_url}}"], "path": ["customers"],
+              "query": [
+                { "key": "limit",         "value": "20" },
+                { "key": "offset",        "value": "0" },
+                { "key": "search",        "value": "", "disabled": true },
+                { "key": "customer_type", "value": "", "disabled": true },
+                { "key": "is_active",     "value": "true", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/customers", "host": ["{{base_url}}"], "path": ["customers"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"রহিম উদ্দিন\",\n  \"phone\": \"01711223344\",\n  \"email\": \"rahim@example.com\",\n  \"customer_type\": \"retail\",\n  \"opening_balance\": 0,\n  \"credit_limit\": 5000,\n  \"notes\": \"নিয়মিত কাস্টমার\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Customer",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/customers/:userUuid", "host": ["{{base_url}}"], "path": ["customers",":userUuid"], "variable": [{ "key": "userUuid", "value": "" }] }
+          }
+        },
+        {
+          "name": "Update Customer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/customers/:userUuid", "host": ["{{base_url}}"], "path": ["customers",":userUuid"], "variable": [{ "key": "userUuid", "value": "" }] },
+            "body": { "mode": "raw", "raw": "{\n  \"credit_limit\": 10000,\n  \"notes\": \"আপডেট নোট\"\n}" }
+          }
+        },
+        {
+          "name": "Customer Purchase History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/customers/:userUuid/history?limit=20&offset=0",
+              "host": ["{{base_url}}"], "path": ["customers",":userUuid","history"],
+              "variable": [{ "key": "userUuid", "value": "" }],
+              "query": [
+                { "key": "limit",  "value": "20" },
+                { "key": "offset", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Customer Balance",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/customers/:userUuid/balance", "host": ["{{base_url}}"], "path": ["customers",":userUuid","balance"], "variable": [{ "key": "userUuid", "value": "" }] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "07 - Sales & POS",
+      "description": "Sales orders and Point-of-Sale operations.",
+      "item": [
+        {
+          "name": "Create POS Sale",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/sales/pos", "host": ["{{base_url}}"], "path": ["sales","pos"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"business_uuid\": \"{{business_uuid}}\",\n  \"warehouse_uuid\": \"{{warehouse_uuid}}\",\n  \"items\": [\n    {\n      \"product_uuid\": \"{{product_uuid}}\",\n      \"quantity\": 2,\n      \"unit_price\": 60,\n      \"discount_value\": 0\n    }\n  ],\n  \"subtotal\": 120,\n  \"total_amount\": 120,\n  \"paid_amount\": 120,\n  \"payment_method\": \"cash\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/sales?limit=20&offset=0",
+              "host": ["{{base_url}}"], "path": ["sales"],
+              "query": [
+                { "key": "limit",      "value": "20" },
+                { "key": "offset",     "value": "0" },
+                { "key": "start_date", "value": "", "disabled": true },
+                { "key": "end_date",   "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POS - Get Products",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/pos/products?limit=50",
+              "host": ["{{base_url}}"], "path": ["pos","products"],
+              "query": [
+                { "key": "limit",         "value": "50" },
+                { "key": "search",        "value": "", "disabled": true },
+                { "key": "category_uuid", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POS - Lookup by Barcode",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/pos/barcode?barcode=8801234567890",
+              "host": ["{{base_url}}"], "path": ["pos","barcode"],
+              "query": [{ "key": "barcode", "value": "8801234567890" }]
+            }
+          }
+        },
+        {
+          "name": "POS - Check Stock",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/pos/check-stock?product_uuid={{product_uuid}}&quantity=5",
+              "host": ["{{base_url}}"], "path": ["pos","check-stock"],
+              "query": [
+                { "key": "product_uuid", "value": "{{product_uuid}}" },
+                { "key": "quantity",     "value": "5" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POS - Sync Offline Sales",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/pos/sync/offline-sales", "host": ["{{base_url}}"], "path": ["pos","sync","offline-sales"] },
+            "body": { "mode": "raw", "raw": "{\n  \"sales\": []\n}" }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "08 - Finance",
+      "description": "Finance module: Halkhata (customer dues), chart of accounts, journal entries, expenses, payments.",
+      "item": [
+        {
+          "name": "Halkhata (Mobile)",
+          "item": [
+            {
+              "name": "List Customers with Dues",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/finance/halkhata?min_due=1&limit=100",
+                  "host": ["{{base_url}}"], "path": ["finance","halkhata"],
+                  "query": [
+                    { "key": "min_due", "value": "1" },
+                    { "key": "limit",   "value": "100" }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Collect Payment (Mobile)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/halkhata/payment", "host": ["{{base_url}}"], "path": ["finance","halkhata","payment"] },
+                "body": { "mode": "raw", "raw": "{\n  \"customer_uuid\": \"{{customer_uuid}}\",\n  \"amount\": 500,\n  \"notes\": \"জানুয়ারি বকেয়া\"\n}" }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chart of Accounts",
+          "item": [
+            {
+              "name": "List Accounts",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/finance/accounts",
+                  "host": ["{{base_url}}"], "path": ["finance","accounts"],
+                  "query": [
+                    { "key": "type",      "value": "asset", "disabled": true },
+                    { "key": "is_active", "value": "true",  "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/accounts", "host": ["{{base_url}}"], "path": ["finance","accounts"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"account_code\": \"1001\",\n  \"account_name\": \"ক্যাশ ইন হ্যান্ড\",\n  \"account_name_bn\": \"নগদ\",\n  \"account_type\": \"asset\",\n  \"account_category\": \"current_asset\",\n  \"opening_balance\": 0\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Account",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/accounts/:accountUuid", "host": ["{{base_url}}"], "path": ["finance","accounts",":accountUuid"], "variable": [{ "key": "accountUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Update Account",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/accounts/:accountUuid", "host": ["{{base_url}}"], "path": ["finance","accounts",":accountUuid"], "variable": [{ "key": "accountUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"account_name\": \"আপডেট নাম\",\n  \"is_active\": true\n}" }
+              }
+            },
+            {
+              "name": "Delete Account",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/accounts/:accountUuid", "host": ["{{base_url}}"], "path": ["finance","accounts",":accountUuid"], "variable": [{ "key": "accountUuid", "value": "" }] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Journal Entries",
+          "item": [
+            {
+              "name": "List Journal Entries",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/finance/journal-entries?limit=20",
+                  "host": ["{{base_url}}"], "path": ["finance","journal-entries"],
+                  "query": [
+                    { "key": "limit",      "value": "20" },
+                    { "key": "status",     "value": "draft",      "disabled": true },
+                    { "key": "start_date", "value": "2024-01-01", "disabled": true },
+                    { "key": "end_date",   "value": "2024-12-31", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Journal Entry (Draft)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/journal-entries", "host": ["{{base_url}}"], "path": ["finance","journal-entries"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"নগদ বিক্রয়\",\n  \"entry_date\": \"2024-12-01\",\n  \"lines\": [\n    { \"account_uuid\": \"{{cash_account_uuid}}\", \"debit_amount\": 1000, \"credit_amount\": 0, \"description\": \"নগদ প্রাপ্তি\" },\n    { \"account_uuid\": \"{{revenue_account_uuid}}\", \"debit_amount\": 0, \"credit_amount\": 1000, \"description\": \"বিক্রয় আয়\" }\n  ]\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Journal Entry",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/journal-entries/:entryUuid", "host": ["{{base_url}}"], "path": ["finance","journal-entries",":entryUuid"], "variable": [{ "key": "entryUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Post Journal Entry",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/journal-entries/:entryUuid/post", "host": ["{{base_url}}"], "path": ["finance","journal-entries",":entryUuid","post"], "variable": [{ "key": "entryUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{}" }
+              }
+            },
+            {
+              "name": "Cancel Journal Entry",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/journal-entries/:entryUuid/cancel", "host": ["{{base_url}}"], "path": ["finance","journal-entries",":entryUuid","cancel"], "variable": [{ "key": "entryUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{}" }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expenses",
+          "item": [
+            {
+              "name": "List Expense Categories",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/expense-categories", "host": ["{{base_url}}"], "path": ["finance","expense-categories"] }
+              }
+            },
+            {
+              "name": "Create Expense Category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/expense-categories", "host": ["{{base_url}}"], "path": ["finance","expense-categories"] },
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"যানবাহন খরচ\",\n  \"description\": \"পরিবহন সংক্রান্ত খরচ\"\n}" }
+              }
+            },
+            {
+              "name": "List Expenses",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/finance/expenses?limit=20",
+                  "host": ["{{base_url}}"], "path": ["finance","expenses"],
+                  "query": [
+                    { "key": "limit",         "value": "20" },
+                    { "key": "category_uuid", "value": "", "disabled": true },
+                    { "key": "start_date",    "value": "", "disabled": true },
+                    { "key": "end_date",      "value": "", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Expense",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/expenses", "host": ["{{base_url}}"], "path": ["finance","expenses"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category_uuid\": \"{{expense_category_uuid}}\",\n  \"expense_date\": \"2024-12-01\",\n  \"amount\": 500,\n  \"payment_method_uuid\": \"{{payment_method_uuid}}\",\n  \"description\": \"বাস ভাড়া\"\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Expense",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/expenses/:expenseUuid", "host": ["{{base_url}}"], "path": ["finance","expenses",":expenseUuid"], "variable": [{ "key": "expenseUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Delete Expense",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/expenses/:expenseUuid", "host": ["{{base_url}}"], "path": ["finance","expenses",":expenseUuid"], "variable": [{ "key": "expenseUuid", "value": "" }] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payments",
+          "item": [
+            {
+              "name": "List Payment Methods",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/payment-methods", "host": ["{{base_url}}"], "path": ["finance","payment-methods"] }
+              }
+            },
+            {
+              "name": "Create Payment Method",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/payment-methods", "host": ["{{base_url}}"], "path": ["finance","payment-methods"] },
+                "body": { "mode": "raw", "raw": "{\n  \"name\": \"বিকাশ\",\n  \"type\": \"mobile_banking\"\n}" }
+              }
+            },
+            {
+              "name": "List Payments",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/finance/payments?limit=20",
+                  "host": ["{{base_url}}"], "path": ["finance","payments"],
+                  "query": [
+                    { "key": "limit",          "value": "20" },
+                    { "key": "reference_type", "value": "", "disabled": true },
+                    { "key": "start_date",     "value": "", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/payments", "host": ["{{base_url}}"], "path": ["finance","payments"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"payment_type\": \"received\",\n  \"reference_type\": \"order\",\n  \"reference_uuid\": \"{{order_uuid}}\",\n  \"user_uuid\": \"{{customer_uuid}}\",\n  \"payment_date\": \"2024-12-01\",\n  \"amount\": 1200,\n  \"payment_method_uuid\": \"{{payment_method_uuid}}\",\n  \"notes\": \"অর্ডার পেমেন্ট\"\n}"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Halkhata Events",
+          "item": [
+            {
+              "name": "List Halkhata Events",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/finance/halkhata/events",
+                  "host": ["{{base_url}}"], "path": ["finance","halkhata","events"],
+                  "query": [{ "key": "status", "value": "planned", "disabled": true }]
+                }
+              }
+            },
+            {
+              "name": "Create Halkhata Event",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/halkhata/events", "host": ["{{base_url}}"], "path": ["finance","halkhata","events"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_name\": \"হালখাতা ২০২৫\",\n  \"event_name_bn\": \"হালখাতা ২০২৫\",\n  \"event_date\": \"2025-04-14\",\n  \"venue\": \"দোকান প্রাঙ্গণ\",\n  \"treat_budget\": 5000,\n  \"invitation_message\": \"আপনাকে হালখাতায় আমন্ত্রণ জানানো হচ্ছে\",\n  \"invitation_message_bn\": \"আপনাকে হালখাতায় আমন্ত্রণ জানানো হচ্ছে\"\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Halkhata Event",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/finance/halkhata/events/:eventUuid", "host": ["{{base_url}}"], "path": ["finance","halkhata","events",":eventUuid"], "variable": [{ "key": "eventUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Update Halkhata Event",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/halkhata/events/:eventUuid", "host": ["{{base_url}}"], "path": ["finance","halkhata","events",":eventUuid"], "variable": [{ "key": "eventUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"active\"\n}" }
+              }
+            },
+            {
+              "name": "Send Invitations",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/halkhata/events/:eventUuid/invitations", "host": ["{{base_url}}"], "path": ["finance","halkhata","events",":eventUuid","invitations"], "variable": [{ "key": "eventUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"customer_uuids\": [\n    \"{{customer_uuid_1}}\",\n    \"{{customer_uuid_2}}\"\n  ]\n}" }
+              }
+            },
+            {
+              "name": "Record Attendance & Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/finance/halkhata/invitations/:invitationUuid/attend", "host": ["{{base_url}}"], "path": ["finance","halkhata","invitations",":invitationUuid","attend"], "variable": [{ "key": "invitationUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"amount_paid\": 500,\n  \"treat_received\": \"মিষ্টি ও পেড়া\"\n}" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "09 - Reports",
+      "description": "Dashboard and report endpoints.",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/dashboard", "host": ["{{base_url}}"], "path": ["reports","dashboard"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "10 - Modules",
+      "description": "Module catalog and tenant module activation.",
+      "item": [
+        {
+          "name": "List Modules",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/modules?is_active=true",
+              "host": ["{{base_url}}"], "path": ["modules"],
+              "query": [{ "key": "is_active", "value": "true" }]
+            }
+          }
+        },
+        {
+          "name": "Get Module",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/modules/:moduleUuid", "host": ["{{base_url}}"], "path": ["modules",":moduleUuid"], "variable": [{ "key": "moduleUuid", "value": "" }] }
+          }
+        },
+        {
+          "name": "Create Module (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/modules", "host": ["{{base_url}}"], "path": ["modules"] },
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"INV\",\n  \"name\": \"ইনভেন্টরি\",\n  \"name_en\": \"Inventory Management\",\n  \"is_active\": true\n}" }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "08b - Purchasing",
+      "description": "Purchasing module: suppliers, purchase orders, goods receipt, and purchase returns.",
+      "item": [
+        {
+          "name": "Suppliers",
+          "item": [
+            {
+              "name": "List Suppliers",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/purchasing/suppliers?limit=50",
+                  "host": ["{{base_url}}"], "path": ["purchasing","suppliers"],
+                  "query": [
+                    { "key": "limit",     "value": "50" },
+                    { "key": "search",    "value": "", "disabled": true },
+                    { "key": "is_active", "value": "true", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Supplier",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/purchasing/suppliers", "host": ["{{base_url}}"], "path": ["purchasing","suppliers"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"করিম ট্রেডার্স\",\n  \"company_name\": \"Karim Traders Ltd\",\n  \"phone\": \"01911223344\",\n  \"email\": \"karim@example.com\",\n  \"city\": \"ঢাকা\",\n  \"contact_person\": \"আব্দুল করিম\",\n  \"opening_balance\": 0\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Supplier",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/purchasing/suppliers/:supplierUuid", "host": ["{{base_url}}"], "path": ["purchasing","suppliers",":supplierUuid"], "variable": [{ "key": "supplierUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Update Supplier",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/purchasing/suppliers/:supplierUuid", "host": ["{{base_url}}"], "path": ["purchasing","suppliers",":supplierUuid"], "variable": [{ "key": "supplierUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"is_active\": true,\n  \"notes\": \"আপডেট নোট\"\n}" }
+              }
+            },
+            {
+              "name": "Delete Supplier",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/purchasing/suppliers/:supplierUuid", "host": ["{{base_url}}"], "path": ["purchasing","suppliers",":supplierUuid"], "variable": [{ "key": "supplierUuid", "value": "" }] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Purchase Orders",
+          "item": [
+            {
+              "name": "List Purchase Orders",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": {
+                  "raw": "{{base_url}}/purchasing/purchase-orders?limit=20",
+                  "host": ["{{base_url}}"], "path": ["purchasing","purchase-orders"],
+                  "query": [
+                    { "key": "limit",         "value": "20" },
+                    { "key": "supplier_uuid", "value": "", "disabled": true },
+                    { "key": "status",        "value": "", "disabled": true },
+                    { "key": "start_date",    "value": "", "disabled": true },
+                    { "key": "end_date",      "value": "", "disabled": true }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Purchase Order",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/purchasing/purchase-orders", "host": ["{{base_url}}"], "path": ["purchasing","purchase-orders"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"supplier_uuid\": \"{{supplier_uuid}}\",\n  \"warehouse_uuid\": \"{{warehouse_uuid}}\",\n  \"purchase_date\": \"2024-12-01\",\n  \"expected_delivery_date\": \"2024-12-05\",\n  \"items\": [\n    {\n      \"product_uuid\": \"{{product_uuid}}\",\n      \"quantity\": 100,\n      \"unit_cost\": 50,\n      \"tax_percentage\": 0,\n      \"discount_percentage\": 0\n    }\n  ],\n  \"notes\": \"জরুরি অর্ডার\"\n}"
+                }
+              }
+            },
+            {
+              "name": "Get Purchase Order",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/purchasing/purchase-orders/:poUuid", "host": ["{{base_url}}"], "path": ["purchasing","purchase-orders",":poUuid"], "variable": [{ "key": "poUuid", "value": "" }] }
+              }
+            },
+            {
+              "name": "Update PO Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/purchasing/purchase-orders/:poUuid/status", "host": ["{{base_url}}"], "path": ["purchasing","purchase-orders",":poUuid","status"], "variable": [{ "key": "poUuid", "value": "" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"approved\"\n}" }
+              }
+            },
+            {
+              "name": "Receive Goods (Goods Receipt)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/purchasing/purchase-orders/:poUuid/receive", "host": ["{{base_url}}"], "path": ["purchasing","purchase-orders",":poUuid","receive"], "variable": [{ "key": "poUuid", "value": "" }] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"product_uuid\": \"{{product_uuid}}\",\n      \"received_quantity\": 100\n    }\n  ]\n}"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Purchase Returns",
+          "item": [
+            {
+              "name": "List Purchase Returns",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+                "url": { "raw": "{{base_url}}/purchasing/purchase-returns", "host": ["{{base_url}}"], "path": ["purchasing","purchase-returns"] }
+              }
+            },
+            {
+              "name": "Create Purchase Return",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+                  { "key": "Content-Type",  "value": "application/json" }
+                ],
+                "url": { "raw": "{{base_url}}/purchasing/purchase-returns", "host": ["{{base_url}}"], "path": ["purchasing","purchase-returns"] },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"po_uuid\": \"{{po_uuid}}\",\n  \"return_date\": \"2024-12-03\",\n  \"reason\": \"ক্ষতিগ্রস্ত পণ্য\",\n  \"items\": [\n    {\n      \"product_uuid\": \"{{product_uuid}}\",\n      \"quantity\": 5,\n      \"unit_cost\": 50,\n      \"reason\": \"প্যাকেজিং ক্ষতি\"\n    }\n  ]\n}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "04b - Product Variants",
+      "description": "Product variant management. Variants are nested under their parent product. Each variant has its own SKU, price, and attributes (e.g. size, color, storage).",
+      "item": [
+        {
+          "name": "List Variants",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/catalog/products/:productUuid/variants", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid","variants"], "variable": [{ "key": "productUuid", "value": "" }] }
+          }
+        },
+        {
+          "name": "Create Variant",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/catalog/products/:productUuid/variants", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid","variants"], "variable": [{ "key": "productUuid", "value": "" }] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variant_name\": \"লাল - L\",\n  \"sku\": \"SHIRT-RED-L\",\n  \"barcode\": \"8801234567891\",\n  \"cost_price\": 300,\n  \"selling_price\": 450,\n  \"variant_attributes\": { \"color\": \"red\", \"size\": \"L\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Variant",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/catalog/products/:productUuid/variants/:variantUuid", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid","variants",":variantUuid"], "variable": [{ "key": "productUuid", "value": "" }, { "key": "variantUuid", "value": "" }] }
+          }
+        },
+        {
+          "name": "Update Variant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/catalog/products/:productUuid/variants/:variantUuid", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid","variants",":variantUuid"], "variable": [{ "key": "productUuid", "value": "" }, { "key": "variantUuid", "value": "" }] },
+            "body": { "mode": "raw", "raw": "{\n  \"selling_price\": 500,\n  \"is_active\": true\n}" }
+          }
+        },
+        {
+          "name": "Delete Variant",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/catalog/products/:productUuid/variants/:variantUuid", "host": ["{{base_url}}"], "path": ["catalog","products",":productUuid","variants",":variantUuid"], "variable": [{ "key": "productUuid", "value": "" }, { "key": "variantUuid", "value": "" }] }
+          }
+        },
+        {
+          "name": "Get Variation Templates",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/catalog/variation-templates?business_type_uuid={{business_type_uuid}}",
+              "host": ["{{base_url}}"], "path": ["catalog","variation-templates"],
+              "query": [{ "key": "business_type_uuid", "value": "{{business_type_uuid}}" }]
+            }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "11 - Admin",
+      "description": "Admin-only management endpoints.",
+      "item": [
+        {
+          "name": "List Locations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/locations", "host": ["{{base_url}}"], "path": ["locations"] }
+          }
+        },
+        {
+          "name": "List Business Types",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/business-types", "host": ["{{base_url}}"], "path": ["business-types"] }
+          }
+        },
+        {
+          "name": "List Subscription Plans (Public)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/subscription-plans", "host": ["{{base_url}}"], "path": ["subscription-plans"] }
+          }
+        },
+        {
+          "name": "Marketplace Products",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/marketplace", "host": ["{{base_url}}"], "path": ["marketplace"] }
+          }
+        }
+      ]
+    }
+
+  ]
+}

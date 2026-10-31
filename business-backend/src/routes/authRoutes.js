@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const AuthMiddleware = require('../middleware/authMiddleware');
+const TenantSettingsModel = require('../models/TenantSettingsModel');
 const InputValidation = require('../middleware/inputValidation');
 
 /**
@@ -8,16 +10,38 @@ const InputValidation = require('../middleware/inputValidation');
  * Base path: /api/v1/auth
  */
 
-// Log raw password for register (before any modification) - DEBUG
-router.use((req, res, next) => {
-  if (req.method === 'POST' && req.path === '/register' && req.body?.password !== undefined) {
-    console.log('[Auth] Register - raw password received:', req.body.password);
-  }
-  next();
-});
-
 // Sanitize all inputs
 router.use(InputValidation.sanitize());
+
+// GET /api/v1/auth/me — current user profile for the provided Bearer token.
+// req.user is populated by AuthMiddleware.attachUserFromToken (auth server /oauth/me
+// with JWT fallbacks). Also returns the caller's tenant context when available.
+router.get('/me', AuthMiddleware.requireAuth, async (req, res) => {
+  try {
+    const user = req.user;
+
+    // Best-effort tenant context lookup (never fails the request)
+    let tenantUuid = null;
+    try {
+      tenantUuid = await TenantSettingsModel.getTenantUuidForUser(user.id);
+    } catch (tenantError) {
+      console.warn('[Auth] /me tenant lookup failed:', tenantError.message);
+    }
+
+    return res.json({
+      success: true,
+      user,
+      tenant_uuid: tenantUuid,
+      message: 'ব্যবহারকারী তথ্য সফলভাবে লোড হয়েছে',
+    });
+  } catch (error) {
+    console.error('[Auth] /me error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'ব্যবহারকারী তথ্য লোড করতে ব্যর্থ',
+    });
+  }
+});
 
 // GET /api/v1/auth/config — debug: which auth server URL is in use
 router.get('/config', (req, res) => authController.authConfig(req, res));

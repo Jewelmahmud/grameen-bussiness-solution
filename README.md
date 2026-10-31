@@ -31,7 +31,8 @@ Most standard ERPs and POS systems don't work well in rural or semi-urban Bangla
 grameen-bussiness-solution/
 ├── business-backend/     # Express.js REST API + PostgreSQL + Docker
 ├── business-frontend/    # React 18 web dashboard (CRA, MUI 5, Recharts)
-└── business-pos/         # Windows desktop POS (.NET 8 WPF, SQLite, ESC/POS printer)
+├── business-pos/         # Windows desktop POS (.NET 8 WPF, SQLite, ESC/POS printer)
+└── business-mobile/      # Flutter & Dart mobile app (Android/iOS Mobile POS & Halkhata)
 ```
 
 ### 1. `business-backend` (API & Storage)
@@ -53,6 +54,15 @@ grameen-bussiness-solution/
   - Cash drawer kick via printer port.
   - Barcode scanner (keyboard wedge & HID mode).
   - On-screen touch virtual keyboard for touchscreen counters.
+
+### 4. `business-mobile` (Flutter & Dart Mobile POS & ERP)
+- **Framework**: Flutter 3 / Dart (Android & iOS).
+- **Design Pattern**: Matches `business-frontend` color palette (`#667eea` -> `#764ba2`) and Material 3 design tokens.
+- **Core Features**:
+  - Touch-friendly Mobile POS with live shopping cart & barcode scanning.
+  - Multi-payment checkout (Cash, bKash, Nagad, Card, Halkhata).
+  - Digital Halkhata (customer credit/baki management) with SMS collection reminders.
+  - Live store dashboard with daily gross sales and low stock alerts.
 
 ---
 

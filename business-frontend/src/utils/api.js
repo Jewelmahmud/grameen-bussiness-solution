@@ -12,6 +12,9 @@ export const setupAxiosInterceptors = () => {
       if (token) {
         config.headers['Authorization'] = `Bearer ${token}`;
       }
+      // Let the backend localise its response messages (bn / en)
+      const lang = (localStorage.getItem('preferredLanguage') || 'bn').slice(0, 2);
+      config.headers['Accept-Language'] = lang === 'en' ? 'en' : 'bn';
       return config;
     },
     (error) => {

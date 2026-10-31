@@ -12,6 +12,7 @@ import {
   Divider,
   Autocomplete,
   ClickAwayListener,
+  Chip,
 } from '@mui/material';
 import {
   Person as PersonIcon,
@@ -20,8 +21,9 @@ import {
   Visibility as VisibilityIcon,
   VisibilityOff as VisibilityOffIcon,
   Inventory as InventoryIcon,
+  CheckCircle as CheckCircleIcon,
 } from '@mui/icons-material';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { styled } from '@mui/material/styles';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -205,9 +207,50 @@ const DottedPattern = styled(Box)(({ theme }) => ({
   zIndex: 0,
 }));
 
+const PLAN_DETAILS = {
+  free_starter: {
+    id: 'free_starter',
+    name: 'ফ্রি খাতা',
+    subtitle: 'Free Starter',
+    price: '৳০ / আজীবন ফ্রি',
+    color: '#4caf50',
+    description: 'ছোট দোকান ও ব্যক্তিগত ব্যবসার জন্য',
+  },
+  standard_dokan: {
+    id: 'standard_dokan',
+    name: 'দোকানদার',
+    subtitle: 'Standard Dokan',
+    price: '৳৪৯৯ / মাস',
+    color: '#667eea',
+    description: 'খুচরা দোকান ও ফার্মেসির জন্য জনপ্রিয়',
+  },
+  business_pro: {
+    id: 'business_pro',
+    name: 'ব্যবসায়ী প্রো',
+    subtitle: 'Business Pro',
+    price: '৳১,১৯৯ / মাস',
+    color: '#ff9800',
+    description: 'একাধিক শাখা ও পাইকারি ব্যবসার জন্য',
+  },
+  enterprise: {
+    id: 'enterprise',
+    name: 'এন্টারপ্রাইজ',
+    subtitle: 'Enterprise VIP',
+    price: '৳২,৯৯৯ / মাস',
+    color: '#9c27b0',
+    description: 'বড় প্রতিষ্ঠান ও চেইন শপের জন্য',
+  },
+};
+
 const Registration = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { register, loading, error: authError } = useAuth();
+
+  const queryParams = new URLSearchParams(location.search);
+  const planParam = queryParams.get('plan') || localStorage.getItem('selectedPlan') || 'free_starter';
+  const selectedPlan = PLAN_DETAILS[planParam] || PLAN_DETAILS.free_starter;
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -251,8 +294,8 @@ const Registration = () => {
       return false;
     }
 
-    if (formData.password.length < 6) {
-      setError('পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে');
+    if (formData.password.length < 8) {
+      setError('পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে');
       return false;
     }
 
@@ -284,6 +327,8 @@ const Registration = () => {
         return;
       }
 
+      // Persist plan selection for subsequent steps
+      localStorage.setItem('selectedPlan', selectedPlan.id);
 
       const userData = {
         firstName: formData.firstName,
@@ -291,6 +336,7 @@ const Registration = () => {
         email: formData.email,
         phone: `${countryCode}${formData.phoneNumber}`.replace(/\s/g, ''),
         password: formData.password,
+        plan: selectedPlan.id,
       };
 
       await register(userData);
@@ -299,6 +345,7 @@ const Registration = () => {
           email: formData.email,
           phone: userData.phone,
           password: formData.password,
+          plan: selectedPlan.id,
         },
       });
     } catch (err) {
@@ -318,11 +365,11 @@ const Registration = () => {
       {/* Left Section - Registration Form */}
       <LeftSection>
         <RegistrationFormContainer>
-          <LogoBox>
+          <LogoBox component={Link} to="/" sx={{ textDecoration: 'none', cursor: 'pointer' }}>
             <Box className="logo-icon">
               <InventoryIcon />
             </Box>
-            <Typography className="logo-text">গ্রামীণ ব্যবসা</Typography>
+            <Typography className="logo-text">গ্রামীণ বিজনেস সল্যুশন</Typography>
           </LogoBox>
 
           <Typography
@@ -330,11 +377,63 @@ const Registration = () => {
             sx={{
               fontWeight: 700,
               color: '#1a1a1a',
-              mb: 3,
+              mb: 1,
             }}
           >
             নতুন অ্যাকাউন্ট তৈরি করুন
           </Typography>
+
+          {/* Selected Plan Indicator Banner */}
+          <Box
+            sx={{
+              p: 1.75,
+              mb: 3,
+              borderRadius: 2,
+              bgcolor: 'rgba(102, 126, 234, 0.06)',
+              border: '1px solid rgba(102, 126, 234, 0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.5,
+            }}
+          >
+            <Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <CheckCircleIcon sx={{ color: selectedPlan.color, fontSize: 18 }} />
+                <Typography variant="body2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
+                  নির্বাচিত প্যাকেজ: {selectedPlan.name}
+                </Typography>
+                <Chip
+                  label={selectedPlan.price}
+                  size="small"
+                  sx={{
+                    bgcolor: selectedPlan.color,
+                    color: '#fff',
+                    fontWeight: 600,
+                    fontSize: '0.7rem',
+                    height: 20,
+                  }}
+                />
+              </Box>
+              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
+                {selectedPlan.description}
+              </Typography>
+            </Box>
+            <MuiLink
+              component={Link}
+              to="/#pricing"
+              sx={{
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: 'primary.main',
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+                '&:hover': { textDecoration: 'underline' },
+              }}
+            >
+              পরিবর্তন
+            </MuiLink>
+          </Box>
 
           <GoogleButton
             variant="outlined"

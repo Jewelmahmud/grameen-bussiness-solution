@@ -15,6 +15,7 @@ import VerifyAccount from './pages/auth/VerifyAccount';
 import InventoryDashboard from './pages/inventory/InventoryDashboard';
 import BusinessSetupForm from './pages/inventory/BusinessSetupForm';
 import BusinessSetupBlankPage from './pages/inventory/BusinessSetupBlankPage';
+import LandingPage from './pages/landing/LandingPage';
 
 // Import styles
 import theme from './styles/theme';
@@ -71,6 +72,32 @@ const RegistrationRoute = () => {
   }
   
   return <Registration />;
+};
+
+// Component to handle home/landing redirect
+const HomeRoute = () => {
+  const { isAuthenticated, isInitializing } = useAuth();
+  
+  if (isInitializing) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '100vh',
+        }}
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
+  
+  if (isAuthenticated) {
+    return <Navigate to="/business/dashboard" replace />;
+  }
+  
+  return <LandingPage />;
 };
 
 // Create a separate component for the app content to use the location context
@@ -149,8 +176,8 @@ const AppContent = () => {
           } 
         />
         
-        {/* Default route redirects to login or dashboard based on auth status */}
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        {/* Default route renders LandingPage for visitors or redirects to dashboard for logged in users */}
+        <Route path="/" element={<HomeRoute />} />
         
         {/* Fallback route */}
         <Route path="*" element={<Navigate to="/login" replace />} />

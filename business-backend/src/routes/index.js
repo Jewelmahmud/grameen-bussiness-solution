@@ -28,6 +28,17 @@ const tenantSettingsRoutes = require('./tenantSettingsRoutes');
 const moduleRoutes = require('./moduleRoutes');
 const moduleCategoryRoutes = require('./moduleCategoryRoutes');
 const tenantModuleRoutes = require('./tenantModuleRoutes');
+const salesRoutes = require('./salesRoutes');
+const posRoutes = require('./posRoutes');
+const reportRoutes = require('./reportRoutes');
+const financeRoutes = require('./financeRoutes');
+const subscriptionRoutes = require('./subscriptionRoutes');
+const inventoryRoutes = require('./inventoryRoutes');
+const customerRoutes = require('./customerRoutes');
+const purchasingRoutes = require('./purchasingRoutes');
+const hrRoutes = require('./hrRoutes');
+const logisticsRoutes = require('./logisticsRoutes');
+const notificationRoutes = require('./notificationRoutes');
 
 /**
  * Main Routes
@@ -119,6 +130,39 @@ router.use('/modules', moduleRoutes);
 
 // Module categories (admin: full CRUD; other roles: read-only)
 router.use('/module-categories', moduleCategoryRoutes);
+
+// Sales routes (mobile checkout + desktop POS sync)
+router.use('/sales', salesRoutes);
+
+// POS routes (business-frontend posService + POS endpoints)
+router.use('/pos', posRoutes);
+
+// Report routes (mobile dashboard)
+router.use('/reports', reportRoutes);
+
+// Finance / Halkhata + Accounting routes
+router.use('/finance', financeRoutes);
+
+// Inventory management (warehouses, stock, movements, adjustments)
+router.use('/inventory', inventoryRoutes);
+
+// Customer management (CRM: customers, purchase history, balance)
+router.use('/customers', customerRoutes);
+
+// Purchasing management (suppliers, purchase orders, goods receipt, returns)
+router.use('/purchasing', purchasingRoutes);
+
+// HR + Payroll (departments, employees, attendance, leave, payroll)
+router.use('/hr', hrRoutes);
+
+// Logistics (delivery orders, Steadfast + Pathao courier integrations)
+router.use('/logistics', logisticsRoutes);
+
+// Notifications (FCM push, device tokens, notification inbox)
+router.use('/notifications', notificationRoutes);
+
+// Subscription routes (frontend ModuleService: /subscription/plans, /current, /upgrade)
+router.use('/subscription', subscriptionRoutes);
 
 module.exports = router;
 

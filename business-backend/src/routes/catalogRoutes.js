@@ -400,6 +400,20 @@ router.delete(
   (req, res) => productController.deleteUnitConversion(req, res)
 );
 
+// Product Variants (nested under /products/:productUuid/variants)
+const variantRoutes = require('./variantRoutes');
+router.use('/products/:productUuid/variants', variantRoutes);
+
+// Variation Templates (business-type-specific field definitions)
+const variantController = require('../controllers/variantController');
+router.get(
+  '/variation-templates',
+  InputValidation.validate({
+    query: { business_type_uuid: { type: 'string', required: false } },
+  }),
+  (req, res) => variantController.getVariationTemplates(req, res),
+);
+
 module.exports = router;
 
 

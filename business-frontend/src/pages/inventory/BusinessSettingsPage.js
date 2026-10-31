@@ -189,8 +189,8 @@ const BusinessSettingsPage = () => {
 
       <Tabs value={tabValue} onChange={handleTabChange} sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tab icon={<StoreIcon />} iconPosition="start" label="শাখা / দোকান" id="business-settings-tab-0" />
-        <Tab icon={<WarehouseIcon />} iconPosition="start" label="গুদাম" id="business-settings-tab-2" />
         <Tab icon={<SettingsIcon />} iconPosition="start" label="সেটিংস (মুদ্রা, ভ্যাট, রশিদ)" id="business-settings-tab-1" />
+        <Tab icon={<WarehouseIcon />} iconPosition="start" label="গুদাম" id="business-settings-tab-2" />
         <Tab icon={<ExtensionIcon />} iconPosition="start" label="মডিউল সেটিংস" id="business-settings-tab-3" />
       </Tabs>
 

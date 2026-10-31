@@ -43,6 +43,25 @@ class ModuleModel {
   }
 
   /**
+   * Get a module by its code (e.g. 'INV', 'SAP', 'HLK').
+   * @param {string} code
+   * @returns {Promise<Object|null>}
+   */
+  static async getByCode(code) {
+    if (!code) {
+      throw new Error('Module code is required');
+    }
+    const query = `
+      SELECT *
+      FROM core.modules
+      WHERE code = $1
+      LIMIT 1
+    `;
+    const result = await SafeQuery.execute(query, [String(code).trim().toUpperCase()]);
+    return result.rows[0] || null;
+  }
+
+  /**
    * Get all modules (optional filters: is_active, category_uuid)
    * @param {Object} options - { is_active?: boolean, category_uuid?: string }
    * @returns {Promise<Array>}

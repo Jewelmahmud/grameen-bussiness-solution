@@ -35,6 +35,38 @@ class ModuleController {
   }
 
   /**
+   * GET /api/v1/modules/list - all available modules with frontend-compatible ids
+   * (Route: moduleRoutes GET /list; auth required.)
+   */
+  async listModulesWithIds(req, res, codeToIdMap = {}) {
+    try {
+      const modules = await ModuleModel.getAll({ is_active: true });
+      const data = modules.map((m) => ({
+        id: codeToIdMap[String(m.code).toUpperCase()] || String(m.code).toLowerCase(),
+        code: m.code,
+        name: m.name,
+        name_en: m.name_en,
+        description: m.description,
+        description_en: m.description_en,
+        is_active: m.is_active,
+        category: m.category_name_en || null,
+        category_name: m.category_name,
+      }));
+      return res.json({
+        success: true,
+        data,
+        meta: { count: data.length },
+      });
+    } catch (error) {
+      console.error('[Module] List modules error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: error.message || 'Failed to load modules',
+      });
+    }
+  }
+
+  /**
    * GET /api/v1/modules/:moduleUuid - get one module
    */
   async getModule(req, res) {

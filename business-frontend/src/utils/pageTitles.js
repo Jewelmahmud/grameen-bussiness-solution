@@ -1,6 +1,8 @@
 export function getPageTitle(pathname, language = 'bn') {
     const t = {
         bn: {
+            home: 'গ্রামীণ বিজনেস সল্যুশন - অল-ইন-ওয়ান ক্লাউড ইআরপি ও পিওএস',
+            register: 'রেজিস্ট্রেশন - গ্রামীণ বিজনেস সল্যুশন',
             login: 'লগইন',
             businessSetup: 'ব্যবসা সেটআপ',
             inventoryDashboard: 'ইনভেন্টরি ড্যাশবোর্ড',
@@ -26,6 +28,8 @@ export function getPageTitle(pathname, language = 'bn') {
             posSettings: 'POS সেটিংস',
         },
         en: {
+            home: 'Grameen Business Solution - Cloud ERP & POS',
+            register: 'Registration - Grameen Business Solution',
             login: 'Login',
             businessSetup: 'Business Setup',
             inventoryDashboard: 'Inventory Dashboard',
@@ -252,6 +256,7 @@ export function getPageTitle(pathname, language = 'bn') {
 	const map = new Map([
 		['/', L.home],
 		['/login', L.login],
+		['/register', L.register],
 		['/business/setup', L.businessSetup],
 		['/business/dashboard', L.inventoryDashboard],
 		['/business/dashboard/stock', L.stock],

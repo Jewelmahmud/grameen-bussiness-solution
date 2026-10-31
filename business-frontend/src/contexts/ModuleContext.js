@@ -2,13 +2,15 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useAuth } from './AuthContext';
 import axios from 'axios';
 import { getApiBaseUrl } from '../config/api';
-import { MODULES } from '../config/modules';
+import { MODULES, ALL_MODULE_IDS } from '../config/modules';
+
+const defaultAllModules = ALL_MODULE_IDS || Object.values(MODULES).map(m => m.id);
 
 const ModuleContext = createContext(null);
 
 export const ModuleProvider = ({ children }) => {
   const { user, isAuthenticated } = useAuth();
-  const [enabledModules, setEnabledModules] = useState(['inventory']); // Core module always enabled
+  const [enabledModules, setEnabledModules] = useState(defaultAllModules); // All modules enabled by default
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState(null);
   const [error, setError] = useState(null);
@@ -18,7 +20,7 @@ export const ModuleProvider = ({ children }) => {
     if (isAuthenticated && user) {
       fetchEnabledModules();
     } else {
-      setEnabledModules(['inventory']); // Core module always enabled
+      setEnabledModules(defaultAllModules); // All modules enabled by default
       setLoading(false);
     }
   }, [isAuthenticated, user]);
@@ -56,10 +58,10 @@ export const ModuleProvider = ({ children }) => {
             const modules = JSON.parse(storedModules);
             setEnabledModules(modules.includes('inventory') ? modules : ['inventory', ...modules]);
           } catch (e) {
-            setEnabledModules(['inventory']);
+            setEnabledModules(defaultAllModules);
           }
         } else {
-          setEnabledModules(['inventory']);
+          setEnabledModules(defaultAllModules);
         }
       }
     } catch (error) {
@@ -72,10 +74,13 @@ export const ModuleProvider = ({ children }) => {
     }
   };
 
-  // Check if a module is enabled
+  // Check if a module is enabled (all modules enabled by default, subscription systematically overrides later)
   const isModuleEnabled = (moduleId) => {
-    if (!moduleId) return true; // If no module specified, allow access
-    return enabledModules.includes(moduleId);
+    if (!moduleId) return true;
+    if (subscription && Array.isArray(subscription.allowedModules)) {
+      return subscription.allowedModules.includes(moduleId);
+    }
+    return enabledModules.includes(moduleId) || defaultAllModules.includes(moduleId);
   };
 
   // Check if user can enable a module (has subscription/permission)
