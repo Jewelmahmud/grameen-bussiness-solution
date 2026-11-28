@@ -34,7 +34,6 @@ import {
   Delete as DeleteIcon,
   SubdirectoryArrowRight as SubCategoryIcon,
   Folder as FolderIcon,
-  Refresh as RefreshIcon,
 } from '@mui/icons-material';
 import { catalogApi } from '../../services/ErpApiService';
 
@@ -394,9 +393,9 @@ const CategoriesPage = () => {
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenDialog(false)}>বাতিল</Button>
-          <Button onClick={handleSave} variant="contained" color="primary">
-            সংরক্ষণ করুন
+          <Button onClick={() => setOpenDialog(false)} disabled={saving}>বাতিল</Button>
+          <Button onClick={handleSave} variant="contained" color="primary" disabled={saving}>
+            {saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
           </Button>
         </DialogActions>
       </Dialog>
