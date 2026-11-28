@@ -7,8 +7,9 @@ import { Download as DownloadIcon } from '@mui/icons-material';
 import { inventoryApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
 import { downloadCsv } from '../utils/csvExport';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 
 /** Reorder Alerts, Dead-Stock Report, and Warehouse Stock Valuation. */
 const InventoryReportsTab = ({ api = inventoryApi }) => {

@@ -74,12 +74,13 @@ router.get(
   (req, res) => authController.getUsers(req, res),
 );
 
-// POST /api/v1/auth/login
+// POST /api/v1/auth/login  (email or phone; the controller requires one of them)
 router.post('/login',
   authLoginLimiter,
   InputValidation.validate({
     body: {
-      email: { type: 'email', required: true },
+      email: { type: 'email', required: false },
+      phone: { type: 'phone', required: false },
       password: { type: 'string', required: true, minLength: 6 }
     }
   }),
@@ -101,6 +102,21 @@ router.post('/register',
     }
   }),
   (req, res) => authController.register(req, res)
+);
+
+// POST /api/v1/auth/register/customer  (Grameen Bazaar shopper; /register above makes a vendor)
+router.post('/register/customer',
+  authRegisterLimiter,
+  InputValidation.validate({
+    body: {
+      firstName: { type: 'string', required: true, maxLength: 100 },
+      lastName: { type: 'string', required: true, maxLength: 100 },
+      phone: { type: 'phone', required: true },
+      email: { type: 'email', required: false },
+      password: { type: 'string', required: true, minLength: 8 }
+    }
+  }),
+  (req, res) => authController.registerCustomer(req, res)
 );
 
 // POST /api/v1/auth/refresh

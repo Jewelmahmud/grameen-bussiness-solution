@@ -541,7 +541,7 @@ class SaleModel {
     const query = `
       SELECT
         o.order_uuid, o.order_number, o.tenant_uuid, o.business_uuid,
-        o.order_date, o.sale_type, o.subtotal, o.discount_amount,
+        o.order_date::text AS order_date, o.sale_type, o.subtotal, o.discount_amount,
         o.tax_amount, o.total_amount, o.paid_amount, o.due_amount,
         o.status, o.payment_status, o.notes, o.created_at, o.due_date::text AS due_date,
         o.payment_method, o.customer_uuid, o.salesperson_uuid, o.salesperson_name,

@@ -1,5 +1,6 @@
 const axios = require('axios');
 const https = require('https');
+const net = require('net');
 const jwt = require('jsonwebtoken');
 const UserModel = require('../models/UserModel');
 const BusinessModel = require('../models/BusinessModel');
@@ -44,6 +45,36 @@ class AuthService {
     }
   }
 
+  /**
+   * GiLab trusted server client. All shoppers reach GiLab from this server's address, so when
+   * GILAB_APPLICATION_ID and GILAB_CLIENT_SECRET are set we prove who we are and name the end
+   * user's address, and GiLab limits failed logins per shopper instead of for everyone at once.
+   */
+  _trustedApp() {
+    const applicationId = process.env.GILAB_APPLICATION_ID;
+    const clientSecret = process.env.GILAB_CLIENT_SECRET;
+    return applicationId && clientSecret ? { applicationId, clientSecret } : null;
+  }
+
+  /** Axios options for one call to GiLab on behalf of `client` ({ endUserIp }). */
+  _requestConfig(client = {}, { headers = {}, ...options } = {}) {
+    const app = this._trustedApp();
+    const trusted = app && net.isIP(client.endUserIp || '')
+      ? {
+        'X-Application-ID': app.applicationId,
+        'X-Client-Secret': app.clientSecret,
+        'X-End-User-IP': client.endUserIp,
+      }
+      : {};
+    return { ...this.axiosConfig, ...options, headers: { ...this.axiosConfig.headers, ...trusted, ...headers } };
+  }
+
+  /** The application id GiLab expects in login and registration bodies, when configured. */
+  _applicationField() {
+    const app = this._trustedApp();
+    return app ? { applicationId: app.applicationId } : {};
+  }
+
   /** For debugging: which auth server is configured */
   getAuthConfig() {
     const env = (process.env.AUTH_SERVER || 'LOCAL').toUpperCase();
@@ -56,25 +87,27 @@ class AuthService {
 
   /**
    * Login user via auth server
-   * @param {string} email - User email
-   * @param {string} password - User password
+   * @param {{email?: string, phone?: string, password: string}} credentials
+   * @param {{endUserIp?: string}} [client]
    * @returns {Promise<Object>} - User and tokens
    */
-  async login(email, password) {
-    if (!email || !password) {
-      throw new Error('ইমেইল এবং পাসওয়ার্ড প্রয়োজন');
+  async login({ email, phone, password } = {}, client = {}) {
+    if ((!email && !phone) || !password) {
+      throw Object.assign(new Error('ইমেইল বা মোবাইল নম্বর এবং পাসওয়ার্ড প্রয়োজন'), { statusCode: 400 });
     }
+    const identity = email ? { email } : { phone: toLocalBdPhone(phone) };
 
     const loginUrl = `${this.authServerUrl}/oauth/login`;
 
     console.log(`[Auth] Forwarding login request to: ${loginUrl}`);
-    console.log(`[Auth] Login attempt for email: ${email}`);
+    console.log(`[Auth] Login attempt by ${email ? `email: ${email}` : 'phone'}`);
 
     try {
-      const authResponse = await axios.post(loginUrl, {
-        email,
-        password
-      }, { ...this.axiosConfig, timeout: 10000 });
+      const authResponse = await axios.post(
+        loginUrl,
+        { ...identity, password, ...this._applicationField() },
+        this._requestConfig(client, { timeout: 10000 }),
+      );
       
       console.log(`[Auth] Login response status: ${authResponse.status}`);
 
@@ -190,7 +223,7 @@ class AuthService {
    * @param {string} refreshToken - Refresh token
    * @returns {Promise<Object>} - New tokens
    */
-  async refreshToken(refreshToken) {
+  async refreshToken(refreshToken, client = {}) {
     if (!refreshToken) {
       throw new Error('রিফ্রেশ টোকেন প্রয়োজন');
     }
@@ -202,7 +235,7 @@ class AuthService {
     try {
       const authResponse = await axios.post(refreshUrl, {
         refreshToken
-      }, { ...this.axiosConfig, timeout: 10000 });
+      }, this._requestConfig(client, { timeout: 10000 }));
 
       if (authResponse.data && authResponse.data.success) {
         return {
@@ -241,7 +274,7 @@ class AuthService {
    * @param {Object} registrationData - Registration data
    * @returns {Promise<Object>} - Registration response
    */
-  async register(registrationData) {
+  async register(registrationData, client = {}) {
     const {
       firstName,
       lastName,
@@ -282,7 +315,7 @@ class AuthService {
         payload.applicationId = applicationId;
       }
 
-      const authResponse = await axios.post(registerUrl, payload, this.axiosConfig);
+      const authResponse = await axios.post(registerUrl, payload, this._requestConfig(client));
 
       if (authResponse.data && authResponse.data.success) {
         const userData = authResponse.data.data;
@@ -369,16 +402,32 @@ class AuthService {
   }
 
   /**
+   * Grameen Bazaar shopper sign-up. GiLab's /oauth/register only ever makes a `customer`;
+   * only these fields are forwarded, so a role or company sent by the client has no effect.
+   */
+  async registerCustomer({ firstName, lastName, phone, email, password } = {}, client = {}) {
+    const payload = {
+      firstName,
+      lastName,
+      phone: toLocalBdPhone(phone),
+      password,
+      ...(email ? { email } : {}),
+      ...this._applicationField(),
+    };
+    return this._forwardToAuthServer(`${this.authServerUrl}/oauth/register`, payload, 'নিবন্ধন ব্যর্থ হয়েছে', client);
+  }
+
+  /**
    * Forward request to auth server and handle errors consistently
    * @param {string} url - Auth server URL
    * @param {Object} payload - Request payload
    * @param {string} defaultErrorMsg - Default error message
    * @returns {Promise<Object>} - Auth server response
    */
-  async _forwardToAuthServer(url, payload, defaultErrorMsg = 'অনুরোধ ব্যর্থ হয়েছে') {
+  async _forwardToAuthServer(url, payload, defaultErrorMsg = 'অনুরোধ ব্যর্থ হয়েছে', client = {}) {
     console.log(`[Auth] Forwarding request to: ${url}`);
     try {
-      const authResponse = await axios.post(url, payload, this.axiosConfig);
+      const authResponse = await axios.post(url, payload, this._requestConfig(client));
       if (authResponse.data && authResponse.data.success) {
         return authResponse.data;
       }
@@ -398,6 +447,7 @@ class AuthService {
         console.error('[Auth] Auth server error:', { status: statusCode, data: responseData });
         const err = new Error(message);
         err.statusCode = statusCode;
+        err.authResponse = responseData;
         throw err;
       }
       if (error.request) {
@@ -419,10 +469,10 @@ class AuthService {
    * @param {string} token - Email verification token
    * @returns {Promise<Object>} - Verification response
    */
-  async verifyEmail(token) {
+  async verifyEmail(token, client = {}) {
     if (!token) throw new Error('ভেরিফিকেশন টোকেন প্রয়োজন');
     const url = `${this.authServerUrl}/oauth/verify-email`;
-    return this._forwardToAuthServer(url, { token }, 'ইমেইল ভেরিফিকেশন ব্যর্থ হয়েছে');
+    return this._forwardToAuthServer(url, { token }, 'ইমেইল ভেরিফিকেশন ব্যর্থ হয়েছে', client);
   }
 
   /**
@@ -431,10 +481,10 @@ class AuthService {
    * @param {string} code - Verification code
    * @returns {Promise<Object>} - Verification response
    */
-  async verifyPhone(phone, code) {
+  async verifyPhone(phone, code, client = {}) {
     if (!phone || !code) throw new Error('ফোন নম্বর এবং ভেরিফিকেশন কোড প্রয়োজন');
     const url = `${this.authServerUrl}/oauth/verify-phone`;
-    return this._forwardToAuthServer(url, { phone: toLocalBdPhone(phone), code }, 'ফোন ভেরিফিকেশন ব্যর্থ হয়েছে');
+    return this._forwardToAuthServer(url, { phone: toLocalBdPhone(phone), code }, 'ফোন ভেরিফিকেশন ব্যর্থ হয়েছে', client);
   }
 
   /**
@@ -442,7 +492,7 @@ class AuthService {
    * @param {Object} data - { type: 'email'|'phone', email?, phone? }
    * @returns {Promise<Object>} - Resend response
    */
-  async resendVerification(data) {
+  async resendVerification(data, client = {}) {
     const { type, email, phone } = data;
     if (!type) throw new Error('টাইপ (email বা phone) প্রয়োজন');
     const url = `${this.authServerUrl}/oauth/resend-verification`;
@@ -450,6 +500,7 @@ class AuthService {
       url,
       { type, email, phone: phone ? toLocalBdPhone(phone) : phone },
       'ভেরিফিকেশন কোড পুনরায় পাঠানো ব্যর্থ হয়েছে',
+      client,
     );
   }
 
@@ -599,7 +650,7 @@ class AuthService {
    * @param {string} accessToken - Access token
    * @returns {Promise<Object>} - User object (with id and roles)
    */
-  async getProfile(accessToken) {
+  async getProfile(accessToken, client = {}) {
     if (!accessToken) {
       const err = new Error('অনুমোদন টোকেন প্রয়োজন');
       err.statusCode = 401;
@@ -611,11 +662,10 @@ class AuthService {
     const url = `${base}/${mePath}`;
 
     try {
-      const authResponse = await axios.get(url, {
-        ...this.axiosConfig,
-        headers: { ...this.axiosConfig.headers, Authorization: `Bearer ${accessToken}` },
-        timeout: 10000
-      });
+      const authResponse = await axios.get(url, this._requestConfig(client, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        timeout: 10000,
+      }));
 
       const data = authResponse.data;
       if (!data) {
@@ -664,7 +714,7 @@ class AuthService {
    * @param {string} accessToken - Access token
    * @returns {Promise<Object>} - Logout response
    */
-  async logout(accessToken) {
+  async logout(accessToken, refreshToken, client = {}) {
     if (!accessToken) {
       throw new Error('অনুমোদন টোকেন প্রয়োজন');
     }
@@ -674,11 +724,12 @@ class AuthService {
     console.log(`[Auth] Forwarding logout request to: ${logoutUrl}`);
 
     try {
-      const authResponse = await axios.post(logoutUrl, {}, {
-        ...this.axiosConfig,
-        headers: { ...this.axiosConfig.headers, 'Authorization': `Bearer ${accessToken}` },
-        timeout: 10000
-      });
+      // GiLab ends the session behind the refresh token; without one nothing is revoked.
+      const authResponse = await axios.post(
+        logoutUrl,
+        refreshToken ? { refreshToken } : {},
+        this._requestConfig(client, { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 10000 }),
+      );
 
       if (authResponse.data && authResponse.data.success) {
         return {

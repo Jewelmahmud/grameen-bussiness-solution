@@ -6,8 +6,9 @@ import {
 import { reportApi } from '../services/ErpApiService';
 import { monthRange } from '../finance/financeData';
 import { printReportAsPdf } from '../utils/printReport';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (n) => formatMoney(n, { decimals: 2 });
 
 const ProfitabilityBranchTab = ({ api = reportApi }) => {
   const [range, setRange] = useState(monthRange());

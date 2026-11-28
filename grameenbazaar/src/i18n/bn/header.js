@@ -44,6 +44,7 @@ const headerBn = {
 	profileMenu: {
 		login: 'লগইন',
 		register: 'রেজিস্টার',
+		logout: 'লগআউট',
 		myAccount: 'আমার অ্যাকাউন্ট',
 		storeDashboard: 'স্টোর ড্যাশবোর্ড',
 		adminDashboard: 'অ্যাডমিন ড্যাশবোর্ড',

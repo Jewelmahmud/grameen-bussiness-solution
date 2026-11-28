@@ -10,8 +10,9 @@ import { printReportAsPdf } from '../utils/printReport';
 import SerialEntryDialog from '../pos/SerialEntryDialog';
 import PaymentChoice, { EMPTY_PAYMENT, paymentFields } from './PaymentChoice';
 import { challanPrintOptions } from './salesDocData';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 const FIELDS = [['driver_name', 'চালকের নাম'], ['vehicle_number', 'গাড়ি নম্বর'], ['delivery_address', 'ডেলিভারির ঠিকানা']];
 
 /** Delivers part or all of a sales order. The server makes the sale and the challan. */

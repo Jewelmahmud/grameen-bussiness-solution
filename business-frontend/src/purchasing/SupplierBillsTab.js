@@ -7,12 +7,31 @@ import { Add as AddIcon } from '@mui/icons-material';
 import { purchasingApi } from '../services/ErpApiService';
 import { apiMessage } from './purchaseData';
 import { todayInDhaka } from '../finance/financeData';
+import { formatDate, formatMoney } from '../utils/format';
+import AttachmentsDialog from '../attachments/AttachmentsDialog';
+import ListExportButtons from '../components/ListExportButtons';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 const asList = (v) => (Array.isArray(v) ? v : v?.items || []);
 export const differenceText = (difference) => `গ্রহণের চেয়ে ${money(Math.abs(difference))} ${difference > 0 ? 'বেশি' : 'কম'}`;
 const emptyForm = () => ({ order: '', number: '', billDate: todayInDhaka(), dueDate: '', amount: '', notes: '' });
 const native = { native: true };
+
+const COLUMNS = [
+  { label: 'বিল নম্বর', value: (r) => r.bill_number },
+  { label: 'সরবরাহকারী', value: (r) => r.supplier_name || '' },
+  { label: 'ক্রয় আদেশ', value: (r) => r.po_number || '' },
+  { label: 'বিলের তারিখ', value: (r) => r.bill_date || '', text: (r) => formatDate(r.bill_date) },
+  { label: 'পরিশোধের তারিখ', value: (r) => r.due_date || '', text: (r) => formatDate(r.due_date) },
+  { label: 'পরিমাণ', value: (r) => Number(r.amount || 0), text: (r) => formatMoney(r.amount) },
+  {
+    label: 'যাচাই',
+    value: (r) => {
+      if (r.status === 'cancelled') return 'বাতিল';
+      return r.matches ? 'মিলেছে' : differenceText(r.difference);
+    },
+  },
+];
 
 /** The supplier's own invoices, kept to check against what was received. What is owed comes from the order. */
 const SupplierBillsTab = ({ api = purchasingApi }) => {
@@ -23,6 +42,7 @@ const SupplierBillsTab = ({ api = purchasingApi }) => {
   const [formError, setFormError] = useState('');
   const [orders, setOrders] = useState([]);
   const [cancelling, setCancelling] = useState(null);
+  const [files, setFiles] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -87,7 +107,10 @@ const SupplierBillsTab = ({ api = purchasingApi }) => {
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">বিল শুধু মিলিয়ে দেখার জন্য; দেনা ক্রয় আদেশ থেকেই হিসাব হয়।</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>নতুন বিল</Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <ListExportButtons title="সরবরাহকারীর বিল" filename="supplier-bills" columns={COLUMNS} rows={rows || []} />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>নতুন বিল</Button>
+        </Stack>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       {notice && <Alert severity={notice.severity} sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice.text}</Alert>}
@@ -112,8 +135,8 @@ const SupplierBillsTab = ({ api = purchasingApi }) => {
                 <TableCell sx={{ fontWeight: 600 }}>{b.bill_number}</TableCell>
                 <TableCell>{b.supplier_name}</TableCell>
                 <TableCell>{b.po_number}</TableCell>
-                <TableCell>{b.bill_date}</TableCell>
-                <TableCell>{b.due_date || '—'}</TableCell>
+                <TableCell>{formatDate(b.bill_date)}</TableCell>
+                <TableCell>{formatDate(b.due_date) || '—'}</TableCell>
                 <TableCell align="right">{money(b.amount)}</TableCell>
                 <TableCell>
                   {b.status === 'cancelled' && <Chip size="small" label="বাতিল" />}
@@ -121,7 +144,9 @@ const SupplierBillsTab = ({ api = purchasingApi }) => {
                     ? <Chip size="small" color="success" label="মিলেছে" />
                     : <Chip size="small" color="warning" label={differenceText(b.difference)} />)}
                 </TableCell>
-                <TableCell align="right">
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  <Button size="small" aria-label={`ফাইল: ${b.bill_number}`}
+                    onClick={() => setFiles({ type: 'supplier_bill', uuid: b.bill_uuid, title: b.bill_number })}>ফাইল</Button>
                   {b.status !== 'cancelled' && (
                     <Button size="small" color="error" aria-label={`বাতিল: ${b.bill_number}`} onClick={() => setCancelling(b)}>বাতিল</Button>
                   )}
@@ -131,6 +156,7 @@ const SupplierBillsTab = ({ api = purchasingApi }) => {
           </TableBody>
         </Table>
       </TableContainer>
+      <AttachmentsDialog target={files} onClose={() => setFiles(null)} />
 
       {form && (
         <Dialog open onClose={() => setForm(null)} maxWidth="sm" fullWidth>

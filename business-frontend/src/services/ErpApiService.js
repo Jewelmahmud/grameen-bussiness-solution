@@ -716,7 +716,7 @@ export const hrApi = {
     }).then(extractData),
 
   updateLeaveStatus: (leaveUuid, data) =>
-    axios.patch(`${BASE()}/hr/leave-requests/${leaveUuid}/status`, data, {
+    axios.patch(`${BASE()}/hr/leave-requests/${leaveUuid}/action`, data, {
       headers: getHeaders(),
     }).then(extractData),
 
@@ -727,7 +727,7 @@ export const hrApi = {
     }).then(extractData),
 
   processPayroll: (data) =>
-    axios.post(`${BASE()}/hr/payroll`, { ...getTenantParams(), ...data }, {
+    axios.post(`${BASE()}/hr/payroll/process`, { ...getTenantParams(), ...data }, {
       headers: getHeaders(),
     }).then(extractData),
 
@@ -736,10 +736,9 @@ export const hrApi = {
       headers: getHeaders(),
     }).then(extractData),
 
+  /** The employees' lines come with the run. */
   getPayrollItems: (runUuid) =>
-    axios.get(`${BASE()}/hr/payroll/${runUuid}/items`, {
-      headers: getHeaders(),
-    }).then(extractData),
+    hrApi.getPayrollRun(runUuid).then((run) => run?.items || []),
 };
 
 // ── Reports ──────────────────────────────────────────────────────────────────
@@ -1208,6 +1207,37 @@ export const businessSettingsApi = {
     }).then(extractData),
 };
 
+// Files on records (PDF or picture, 5 MB).
+export const attachmentApi = {
+  list: (entityType, entityUuid) =>
+    axios.get(`${BASE()}/attachments`, {
+      headers: getHeaders(),
+      params: { entity_type: entityType, entity_uuid: entityUuid },
+    }).then(extractData),
+
+  upload: ({ entityType, entityUuid, file }) => {
+    const form = new FormData();
+    form.append('entity_type', entityType);
+    form.append('entity_uuid', entityUuid);
+    form.append('file', file);
+    // No fixed Content-Type: the browser writes the multipart boundary.
+    const { 'Content-Type': _json, ...headers } = getHeaders();
+    return axios.post(`${BASE()}/attachments`, form, { headers }).then(extractData);
+  },
+
+  download: (attachmentUuid) =>
+    axios.get(`${BASE()}/attachments/${attachmentUuid}/file`, { headers: getHeaders(), responseType: 'blob' })
+      .then((response) => response.data),
+
+  remove: (attachmentUuid) =>
+    axios.delete(`${BASE()}/attachments/${attachmentUuid}`, { headers: getHeaders() }).then(extractData),
+};
+
+// Header bell: live alerts of the active business.
+export const alertApi = {
+  list: () => axios.get(`${BASE()}/alerts`, { headers: getHeaders() }).then(extractData),
+};
+
 // Approval queue: staff purchase orders and stock adjustments above the owner's limit.
 export const approvalApi = {
   listApprovalRequests: (params = {}) =>
@@ -1369,4 +1399,20 @@ export const onlineChannelApi = {
   createOrder: (data) => axios.post(`${BASE()}/online-channel/orders`, data, { headers: getHeaders() }).then(extractData),
   updateStatus: (orderUuid, data) => axios.patch(`${BASE()}/online-channel/orders/${orderUuid}/status`, data, { headers: getHeaders() }).then(extractData),
   assignCourier: (orderUuid, data) => axios.patch(`${BASE()}/online-channel/orders/${orderUuid}/courier`, data, { headers: getHeaders() }).then(extractData),
+};
+
+// ── Grameen Bazaar Marketplace Seller (Phase 8 S8) ───────────────────────────
+
+export const marketplaceSellerApi = {
+  getStatus: () => axios.get(`${BASE()}/marketplace-seller/status`, { headers: getHeaders() }).then(extractData),
+  updateStatus: (isMarketplaceEnabled) => axios.patch(`${BASE()}/marketplace-seller/status`, { is_marketplace_enabled: Boolean(isMarketplaceEnabled) }, { headers: getHeaders() }).then(extractData),
+  listProducts: (params = {}) => axios.get(`${BASE()}/marketplace-seller/products`, { headers: getHeaders(), params }).then(extractData),
+  updateProductListing: (productUuid, data) => axios.patch(`${BASE()}/marketplace-seller/products/${productUuid}`, data, { headers: getHeaders() }).then(extractData),
+  bulkUpdate: (data) => axios.post(`${BASE()}/marketplace-seller/products/bulk`, data, { headers: getHeaders() }).then(extractData),
+  getKyc: () => axios.get(`${BASE()}/marketplace-seller/kyc`, { headers: getHeaders() }).then(extractData),
+  submitKyc: (data) => axios.put(`${BASE()}/marketplace-seller/kyc`, data, { headers: getHeaders() }).then(extractData),
+  listOrders: (params = {}) => axios.get(`${BASE()}/marketplace-seller/orders`, { headers: getHeaders(), params }).then(extractData),
+  updateOrderFulfillment: (orderUuid, data) => axios.patch(`${BASE()}/marketplace-seller/orders/${orderUuid}/fulfillment`, data, { headers: getHeaders() }).then(extractData),
+  decideOrderReturn: (orderUuid, data) => axios.post(`${BASE()}/marketplace-seller/orders/${orderUuid}/return-decision`, data, { headers: getHeaders() }).then(extractData),
+  getWallet: () => axios.get(`${BASE()}/marketplace-seller/wallet`, { headers: getHeaders() }).then(extractData),
 };

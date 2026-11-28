@@ -6,11 +6,23 @@ import {
 import { Add as AddIcon } from '@mui/icons-material';
 import { purchasingApi } from '../services/ErpApiService';
 import { apiMessage } from './purchaseData';
+import { formatDate, formatMoney } from '../utils/format';
+import ListExportButtons from '../components/ListExportButtons';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 const asList = (v) => (Array.isArray(v) ? v : v?.items || []);
 const EMPTY = { supplier: '', order: '', amount: '', reason: '' };
 const native = { native: true };
+
+const COLUMNS = [
+  { label: 'নম্বর', value: (r) => r.debit_note_number },
+  { label: 'তারিখ', value: (r) => r.debit_date || '', text: (r) => formatDate(r.debit_date) },
+  { label: 'সরবরাহকারী', value: (r) => r.supplier_name || '' },
+  { label: 'ক্রয় আদেশ', value: (r) => r.po_number || '' },
+  { label: 'কারণ', value: (r) => r.reason || '' },
+  { label: 'পরিমাণ', value: (r) => Number(r.amount || 0), text: (r) => formatMoney(r.amount) },
+  { label: 'অবস্থা', value: (r) => (r.status === 'cancelled' ? 'বাতিল' : 'কার্যকর') },
+];
 
 /** Debit notes: what we take off a supplier's bill (damaged or short goods, agreed discounts). */
 const DebitNotesTab = ({ api = purchasingApi, onChanged }) => {
@@ -95,7 +107,10 @@ const DebitNotesTab = ({ api = purchasingApi, onChanged }) => {
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">ডেবিট নোট সরবরাহকারীর দেনা কমায় এবং হিসাবে মজুত পণ্যের মূল্য কমায়।</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>নতুন ডেবিট নোট</Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <ListExportButtons title="ডেবিট নোট" filename="debit-notes" columns={COLUMNS} rows={rows || []} />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>নতুন ডেবিট নোট</Button>
+        </Stack>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
@@ -118,7 +133,7 @@ const DebitNotesTab = ({ api = purchasingApi, onChanged }) => {
             {(rows || []).map((n) => (
               <TableRow key={n.debit_note_uuid}>
                 <TableCell sx={{ fontWeight: 600 }}>{n.debit_note_number}</TableCell>
-                <TableCell>{n.debit_date}</TableCell>
+                <TableCell>{formatDate(n.debit_date)}</TableCell>
                 <TableCell>{n.supplier_name}</TableCell>
                 <TableCell>{n.po_number || '—'}</TableCell>
                 <TableCell>{n.reason}</TableCell>

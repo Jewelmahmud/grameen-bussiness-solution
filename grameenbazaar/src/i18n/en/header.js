@@ -44,6 +44,7 @@ const headerEn = {
   profileMenu: {
     login: 'Login',
     register: 'Register',
+    logout: 'Logout',
     myAccount: 'My Account',
     storeDashboard: 'Store Dashboard',
     adminDashboard: 'Admin Dashboard',

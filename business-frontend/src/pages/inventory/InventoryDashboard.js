@@ -138,6 +138,7 @@ import { industryAllows } from '../../config/packs';
 import { getWebsiteLanguage } from '../../industry/industryData';
 import StaffPage from '../../staff/StaffPage';
 import ApprovalsPage from '../../approvals/ApprovalsPage';
+import MarketplaceListingsPage from '../../marketplace/MarketplaceListingsPage';
 import { filterMenuByMember } from '../../staff/staffData';
 import LockIcon from '@mui/icons-material/Lock';
 import PlanGate from '../../plan/PlanGate';
@@ -147,6 +148,9 @@ import UpcomingPacksCard from '../../plan/UpcomingPacksCard';
 import BillingStatusBanner from '../../plan/BillingStatusBanner';
 import PaymentResultPage from '../../payment/PaymentResultPage';
 import BusinessSwitcher from '../../business/BusinessSwitcher';
+import NotificationBell from '../../notifications/NotificationBell';
+import HeaderSearch from '../../notifications/HeaderSearch';
+import { canSearch } from '../../notifications/searchData';
 import OwnerSummaryPage from '../../business/OwnerSummaryPage';
 import { useOptionalBusiness } from '../../business/BusinessContext';
 
@@ -366,6 +370,7 @@ const InventoryDashboard = () => {
     if (isModuleEnabled('inventory')) {
       items.push(
         { text: t.products, icon: <InventoryIcon />, path: '/business/dashboard/products', moduleId: 'inventory', feature: ['inventory', 'marketplace'] },
+        { text: 'Grameen Bazaar তালিকা', icon: <StorefrontIcon />, path: '/business/dashboard/marketplace', moduleId: 'inventory', feature: 'marketplace' },
         { text: t.stock, icon: <WarehouseIcon />, path: '/business/dashboard/stock', moduleId: 'inventory', feature: 'inventory' },
         { text: t.batchExpiry, icon: <BatchExpiryIcon />, path: '/business/dashboard/batch-expiry', moduleId: 'inventory', feature: 'batch_expiry' }
       );
@@ -641,6 +646,13 @@ const InventoryDashboard = () => {
             {t.title}
           </Typography>
           
+          {/* Search (desktop; phones have it in the drawer) */}
+          {canSearch(entitlements) && (
+            <Box sx={{ display: { xs: 'none', md: 'block' }, mr: 1.5 }}>
+              <HeaderSearch key={activeBusinessId || 'default'} onDark sx={{ width: 260 }} />
+            </Box>
+          )}
+
           {/* Active Business Switcher (desktop/tablet) */}
           <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', mr: 1.5 }}>
             <BusinessSwitcher
@@ -692,6 +704,8 @@ const InventoryDashboard = () => {
             </Button>
           </Box>
           
+          <NotificationBell refreshKey={activeBusinessId} sx={{ mr: 1 }} />
+
           {/* Language Switcher */}
           <IconButton 
             color="inherit" 
@@ -955,6 +969,11 @@ const InventoryDashboard = () => {
               <CloseIcon />
             </IconButton>
           </Box>
+          {canSearch(entitlements) && (
+            <Box sx={{ mt: 1.5 }}>
+              <HeaderSearch key={activeBusinessId || 'default'} onOpened={handleMobileDrawerClose} onDark />
+            </Box>
+          )}
           <Box sx={{ mt: 1.5 }}>
             <BusinessSwitcher
               language={language}
@@ -1562,6 +1581,16 @@ const InventoryDashboard = () => {
                     <ModuleProtectedRoute moduleId="inventory">
                       <PlanGate feature={['inventory', 'marketplace']}>
                         <ProductsPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/marketplace" 
+                  element={
+                    <ModuleProtectedRoute moduleId="inventory">
+                      <PlanGate feature="marketplace">
+                        <MarketplaceListingsPage />
                       </PlanGate>
                     </ModuleProtectedRoute>
                   } 

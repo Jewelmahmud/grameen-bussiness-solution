@@ -6,8 +6,9 @@ import {
 import { Print as PrintIcon } from '@mui/icons-material';
 import { posApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 
 const ZReportDialog = ({ open, sessionUuid, api = posApi, onClose, onClosed }) => {
   const [report, setReport] = useState(null);

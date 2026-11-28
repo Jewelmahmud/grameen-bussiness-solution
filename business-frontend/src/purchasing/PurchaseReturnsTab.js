@@ -39,6 +39,7 @@ import {
   returnStatusColor,
   returnStatusLabel,
 } from './purchaseData';
+import { formatMoney } from '../utils/format';
 
 const RETURN_EXPORT_COLUMNS = [
   { label: 'ফেরত নম্বর', key: 'number' },
@@ -119,7 +120,7 @@ const PurchaseReturnsTab = ({ api = purchasingApi, refreshKey = 0, onExport = do
                     মোট ফেরতের মূল্য
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 600 }} data-testid="returns-total">
-                    ৳{totalAmount.toLocaleString('bn-BD')}
+                    {formatMoney(totalAmount)}
                   </Typography>
                 </Box>
                 <MoneyIcon sx={{ fontSize: 36, color: 'error.main', opacity: 0.8 }} />
@@ -227,7 +228,7 @@ const PurchaseReturnsTab = ({ api = purchasingApi, refreshKey = 0, onExport = do
                   <TableCell>{row.date || '-'}</TableCell>
                   <TableCell>{row.supplierName || '-'}</TableCell>
                   <TableCell>{row.warehouseName || '-'}</TableCell>
-                  <TableCell align="right">৳{row.total.toLocaleString('bn-BD')}</TableCell>
+                  <TableCell align="right">{formatMoney(row.total)}</TableCell>
                   <TableCell align="center">
                     <Chip
                       label={returnStatusLabel(row.status)}

@@ -66,6 +66,19 @@ describe('PurchasingModel.payPurchaseOrder', () => {
     expect(insert.params[9]).toBe(U);
   });
 
+  it('locks the supplier before reading what is owed, so a debit note cannot slip in between', async () => {
+    const client = db();
+    await pay({ amount: 200, method: 'cash' });
+    const sqls = client.sqls();
+    const lock = sqls.findIndex((s) => /^SELECT supplier_uuid FROM purchasing\.suppliers .* FOR UPDATE$/.test(s));
+    const order = sqls.findIndex((s) => /^SELECT \* FROM purchasing\.purchase_orders .* FOR UPDATE/.test(s));
+    const read = sqls.findIndex((s) => /FROM purchasing\.debit_notes/.test(s));
+    expect(order).toBeGreaterThanOrEqual(0);
+    expect(lock).toBeGreaterThan(order);
+    expect(read).toBeGreaterThan(lock);
+    expect(client.log[lock].params).toEqual([T, B, SUP]);
+  });
+
   it('moves the order paid amount and payment status', async () => {
     const client = db();
     const out = await pay({ amount: 200, method: 'cash' });

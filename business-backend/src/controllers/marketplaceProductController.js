@@ -13,6 +13,9 @@ class MarketplaceProductController {
         slug:                       req.query.category || req.query.slug || null,
         marketplace_category_uuid:  req.query.marketplace_category_uuid || null,
         search:                     req.query.search || null,
+        min_price:                  req.query.min_price !== undefined && req.query.min_price !== '' ? Number(req.query.min_price) : null,
+        max_price:                  req.query.max_price !== undefined && req.query.max_price !== '' ? Number(req.query.max_price) : null,
+        sort:                       req.query.sort || null,
         page:                       parseInt(req.query.page  ?? 1,  10),
         limit:                      parseInt(req.query.limit ?? 20, 10),
       };
@@ -58,6 +61,31 @@ class MarketplaceProductController {
     } catch (err) {
       console.error('[Marketplace] GetProductsByBusiness error:', err.message);
       return res.status(500).json({ success: false, message: err.message });
+    }
+  }
+
+  async getReviews(req, res) {
+    try {
+      const data = await MarketplaceProductModel.listReviews(req.params.productUuid);
+      return res.json({ success: true, data });
+    } catch (err) {
+      const status = err.statusCode || 500;
+      return res.status(status).json({ success: false, message: err.message });
+    }
+  }
+
+  async addReview(req, res) {
+    try {
+      const userUuid = req.user?.id || req.user?.userId || req.user?.sub;
+      const reviewerName = [req.user?.firstName, req.user?.lastName].filter(Boolean).join(' ') || req.user?.name || req.body?.reviewer_name;
+      const data = await MarketplaceProductModel.addReview(req.params.productUuid, userUuid, {
+        ...req.body,
+        reviewer_name: reviewerName,
+      });
+      return res.status(201).json({ success: true, data });
+    } catch (err) {
+      const status = err.statusCode || 500;
+      return res.status(status).json({ success: false, message: err.message });
     }
   }
 }

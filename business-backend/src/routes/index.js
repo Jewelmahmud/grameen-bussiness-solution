@@ -146,6 +146,9 @@ router.use('/tenant/modules', tenantModuleRoutes);
 // Catalog / product routes
 router.use('/catalog', requirePermission('catalog'), catalogRoutes);
 
+// Marketplace seller management (publish products to Grameen Bazaar, Phase 8 S8)
+router.use('/marketplace-seller', requireFeature('marketplace'), requirePermission('catalog'), require('./marketplaceSellerRoutes'));
+
 // Payment routes
 router.use('/payment', paymentRoutes);
 
@@ -213,6 +216,12 @@ router.use('/approvals', require('./approvalRoutes'));
 
 // Per business settings: invoice prefix and texts, weekly off days, holidays, warehouse branches
 router.use('/business-settings', require('./businessSettingsRoutes'));
+
+// Header bell: live alerts, limited to what the caller may read
+router.use('/alerts', require('./alertRoutes'));
+
+// Files on records (private storage); rights follow the record
+router.use('/attachments', require('./attachmentRoutes'));
 
 // Promotions, coupons & customer loyalty pack
 router.use('/promotions', requireFeature('promotions'), requirePermission('sales'), require('./promotionRoutes'));

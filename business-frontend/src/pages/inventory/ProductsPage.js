@@ -45,6 +45,10 @@ import {
 import { catalogApi } from '../../services/ErpApiService';
 import ProductWarrantyFields from '../../warranty/ProductWarrantyFields';
 import { warrantyFormFromProduct, warrantyPayload } from '../../warranty/productWarranty';
+import { formatMoney } from '../../utils/format';
+import ListExportButtons from '../../components/ListExportButtons';
+import useUrlParams from '../../utils/useUrlParams';
+import { listAllProducts } from '../../utils/allProducts';
 
 const ProductsPage = () => {
   const [products, setProducts] = useState([]);
@@ -63,6 +67,10 @@ const ProductsPage = () => {
 
   const showSnackbar = (message, severity = 'success') =>
     setSnackbar({ open: true, message, severity });
+
+  useUrlParams((params) => {
+    if (params.get('q') !== null) { setSearchTerm(params.get('q')); setCategoryFilter('all'); setStatusFilter('all'); }
+  });
 
   const getStockStatus = (product) => {
     const qty = Number(product.stock_quantity ?? product.stockLevel ?? 0);
@@ -100,7 +108,7 @@ const ProductsPage = () => {
     setLoading(true);
     try {
       const [productsData, categoriesData, unitsData] = await Promise.all([
-        catalogApi.listProducts(),
+        listAllProducts(catalogApi),
         catalogApi.listCategories(),
         catalogApi.listUnits().catch(() => []),
       ]);
@@ -190,6 +198,15 @@ const ProductsPage = () => {
       <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Typography variant="h4" sx={{ fontWeight: 600 }}>পণ্য ব্যবস্থাপনা</Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
+          <ListExportButtons title="পণ্য তালিকা" filename="products" columns={[
+            { label: 'নাম', value: (r) => r.name },
+            { label: 'SKU', value: (r) => r.sku },
+            { label: 'ক্যাটাগরি', value: (r) => r.category },
+            { label: 'ক্রয়মূল্য', value: (r) => r.cost_price, text: (r) => formatMoney(r.cost_price) },
+            { label: 'বিক্রয়মূল্য', value: (r) => r.price, text: (r) => formatMoney(r.price) },
+            { label: 'স্টক', value: (r) => r.stockLevel },
+            { label: 'অবস্থা', value: (r) => getStatusText(r.status) },
+          ]} rows={filteredProducts} />
           <Tooltip title="রিফ্রেশ">
             <IconButton onClick={fetchData} disabled={loading}>
               <RefreshIcon />
@@ -324,7 +341,7 @@ const ProductsPage = () => {
                       <TableCell>{product.sku}</TableCell>
                       <TableCell>{product.category}</TableCell>
                       <TableCell align="right">
-                        <Typography sx={{ fontWeight: 500 }}>৳{product.price.toLocaleString()}</Typography>
+                        <Typography sx={{ fontWeight: 500 }}>{formatMoney(product.price)}</Typography>
                       </TableCell>
                       <TableCell align="right">
                         {product.stockLevel} {product.unit}

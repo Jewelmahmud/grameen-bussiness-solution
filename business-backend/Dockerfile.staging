@@ -1,4 +1,5 @@
 # Staging/production build for Dokan API (multi-stage, minimal image)
+# Build it with deploy-staging.ps1: that copies the industry list into taxonomy/ first.
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -18,11 +19,15 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3040
+ENV TAXONOMY_FILE=/app/taxonomy/bangladesh_erp_industry_taxonomy.json
 
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/json ./json
+# npm run db:migrate needs the schema, the migrations and the industry list
+COPY --from=builder /app/schemas ./schemas
+COPY --from=builder /app/taxonomy ./taxonomy
 
 RUN addgroup -g 1001 -S nodejs && adduser -S nodejs -u 1001
 RUN chown -R nodejs:nodejs /app

@@ -44,6 +44,7 @@ const headerAf = {
   profileMenu: {
     login: 'ننوتل',
     register: 'ثبتول',
+    logout: 'وتل',
     myAccount: 'زما حساب',
     storeDashboard: 'د پلورنځي ډاشبورډ',
     adminDashboard: 'د ادمین ډاشبورډ',

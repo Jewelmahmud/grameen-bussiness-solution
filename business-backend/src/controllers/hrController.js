@@ -1,6 +1,18 @@
 const HRModel = require('../models/HRModel');
 const TenantContext = require('../utils/tenantContext');
 
+/**
+ * Payroll is run for the whole tenant (one run a month for every business), so staff tied to one business
+ * may neither see it nor run it.
+ */
+async function payrollTenant(req, options) {
+  const { tenantUuid } = await TenantContext.resolve(req, options);
+  if (req.member?.business_uuid) {
+    throw Object.assign(new Error('বেতন সব ব্যবসার জন্য একসাথে হিসাব হয়; এক ব্যবসার স্টাফ এটি দেখতে বা চালাতে পারেন না'), { statusCode: 403 });
+  }
+  return tenantUuid;
+}
+
 class HRController {
 
   // ─── Departments ─────────────────────────────────────────────────────────────
@@ -81,8 +93,9 @@ class HRController {
 
   async listAttendance(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
+      const { tenantUuid, businessUuid } = await TenantContext.resolveScope(req, { requireWrite: false });
       const data = await HRModel.listAttendance(tenantUuid, {
+        businessUuid,
         employeeUuid: req.query.employee_uuid,
         startDate: req.query.start_date,
         endDate: req.query.end_date,
@@ -95,9 +108,10 @@ class HRController {
 
   async markAttendance(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const { tenantUuid, businessUuid } = await TenantContext.resolveScope(req);
       const employeeUuid = req.params.employeeUuid || req.body.employee_uuid;
       const data = await HRModel.upsertAttendance(tenantUuid, employeeUuid, {
+        businessUuid,
         attendanceDate: req.body.attendance_date,
         checkInTime: req.body.check_in_time,
         checkOutTime: req.body.check_out_time,
@@ -147,7 +161,7 @@ class HRController {
 
   async listPayrollRuns(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
+      const tenantUuid = await payrollTenant(req, { requireWrite: false });
       const data = await HRModel.listPayrollRuns(tenantUuid, {
         year: req.query.year,
         month: req.query.month,
@@ -159,7 +173,7 @@ class HRController {
 
   async getPayrollRun(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
+      const tenantUuid = await payrollTenant(req, { requireWrite: false });
       const data = await HRModel.getPayrollRun(tenantUuid, req.params.runUuid);
       return res.json({ success: true, data });
     } catch (e) { return TenantContext.sendError(res, e, 'পে-রোল রান লোড করতে ব্যর্থ'); }
@@ -167,7 +181,7 @@ class HRController {
 
   async processPayroll(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const tenantUuid = await payrollTenant(req);
       const data = await HRModel.processPayroll(tenantUuid, {
         year: req.body.year,
         month: req.body.month,
@@ -178,7 +192,7 @@ class HRController {
 
   async getPayslip(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
+      const tenantUuid = await payrollTenant(req, { requireWrite: false });
       const data = await HRModel.getPayslip(tenantUuid, req.params.runUuid, req.params.employeeUuid);
       return res.json({ success: true, data });
     } catch (e) { return TenantContext.sendError(res, e, 'পে-স্লিপ লোড করতে ব্যর্থ'); }

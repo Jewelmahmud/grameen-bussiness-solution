@@ -57,7 +57,7 @@ const HRPage = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const rowsPerPage = 10;
 
   const normalizeEmployee = (e) => ({
@@ -68,10 +68,10 @@ const HRPage = () => {
     phone: e.phone || '',
     email: e.email || '',
     department: e.department_name || e.department || '',
-    position: e.position || e.job_title || '',
+    position: e.designation || e.position || e.job_title || '',
     joinDate: e.hire_date || e.join_date || '',
     status: e.status || (e.is_active !== false ? 'active' : 'inactive'),
-    salary: Number(e.basic_salary || e.salary || 0),
+    salary: Number(e.base_salary || e.basic_salary || e.salary || 0),
     address: e.address || '',
   });
 

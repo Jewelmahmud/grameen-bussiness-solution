@@ -3,11 +3,10 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const path = require('path');
 const healthController = require('./controllers/healthController');
 const routes = require('./routes');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
-const UploadService = require('./services/uploadService');
+const { getStorage } = require('./storage');
 
 /**
  * Build and return the Express application (no listen).
@@ -15,6 +14,9 @@ const UploadService = require('./services/uploadService');
  */
 function createApp() {
   const app = express();
+  // Behind a reverse proxy, req.ip is the proxy unless we say how many proxies to trust.
+  const proxyHops = Number(process.env.TRUST_PROXY_HOPS);
+  if (Number.isInteger(proxyHops) && proxyHops > 0) app.set('trust proxy', proxyHops);
 
   app.use(helmet());
 
@@ -67,15 +69,13 @@ function createApp() {
     });
   });
 
-  if (UploadService.getDriver() === 'local') {
-    try {
-      const uploadPath = path.resolve(UploadService.getLocalPath());
-      app.use('/uploads', express.static(uploadPath));
-    } catch (e) {
-      if (process.env.NODE_ENV !== 'test') {
-        console.warn('Upload: UPLOAD_LOCAL_PATH not set; /uploads will not serve files.');
-      }
-    }
+  // Local storage driver only: its public folder. The storefront runs on another origin and shows these
+  // images. With R2 they come from the bucket's own domain.
+  const { publicRoot } = getStorage();
+  if (publicRoot) {
+    app.use('/uploads', express.static(publicRoot, {
+      setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+    }));
   }
 
   app.get('/health', (req, res) => healthController.check(req, res));

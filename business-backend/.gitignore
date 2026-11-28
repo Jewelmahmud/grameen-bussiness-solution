@@ -78,3 +78,12 @@ QUICK_START.md
 
 # Local-only test accounts
 *.local.json
+
+# Attached files (ATTACHMENTS_PATH default)
+private_uploads/
+
+# Public files of the local storage driver
+local_storage/
+
+# Industry list copied in by deploy-staging.ps1 for the image
+taxonomy/

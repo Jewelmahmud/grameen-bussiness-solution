@@ -10,14 +10,26 @@ import { printReportAsPdf } from '../utils/printReport';
 import SalesDocumentDialog from './SalesDocumentDialog';
 import OrderDeliveryDialog from './OrderDeliveryDialog';
 import { documentPrintOptions } from './salesDocData';
+import { formatDate, formatMoney } from '../utils/format';
+import ListExportButtons from '../components/ListExportButtons';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 export const ORDER_STATES = {
   open: ['খোলা', 'warning'],
   partial: ['আংশিক ডেলিভারি', 'info'],
   delivered: ['ডেলিভারি সম্পন্ন', 'success'],
   cancelled: ['বাতিল', 'default'],
 };
+
+const COLUMNS = [
+  { label: 'নম্বর', value: (r) => r.order_number },
+  { label: 'তারিখ', value: (r) => r.order_date || '', text: (r) => formatDate(r.order_date) },
+  { label: 'ক্রেতা', value: (r) => r.customer_name || 'সাধারণ ক্রেতা' },
+  { label: 'অর্ডার পরিমাণ', value: (r) => Number(r.ordered_quantity || 0) },
+  { label: 'ডেলিভারি হয়েছে', value: (r) => Number(r.delivered_quantity || 0) },
+  { label: 'মোট', value: (r) => Number(r.total_amount || 0), text: (r) => formatMoney(r.total_amount) },
+  { label: 'অবস্থা', value: (r) => ORDER_STATES[r.state]?.[0] || r.state || '' },
+];
 
 /** Confirmed customer orders. Each delivery makes a sale for the delivered goods. */
 const SalesOrdersTab = ({
@@ -75,7 +87,10 @@ const SalesOrdersTab = ({
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">অর্ডারে স্টক বা টাকা বদলায় না; প্রতিটি ডেলিভারিতে দেওয়া পণ্যের বিক্রয় তৈরি হয়।</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setNotice(''); setAdding(true); }}>নতুন সেলস অর্ডার</Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <ListExportButtons title="সেলস অর্ডার" filename="sales-orders" columns={COLUMNS} rows={rows || []} />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setNotice(''); setAdding(true); }}>নতুন সেলস অর্ডার</Button>
+        </Stack>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
@@ -102,7 +117,7 @@ const SalesOrdersTab = ({
               return (
                 <TableRow key={r.order_uuid}>
                   <TableCell sx={{ fontWeight: 600 }}>{r.order_number}</TableCell>
-                  <TableCell>{r.order_date}</TableCell>
+                  <TableCell>{formatDate(r.order_date)}</TableCell>
                   <TableCell>{r.customer_name || 'সাধারণ ক্রেতা'}</TableCell>
                   <TableCell align="right">{r.delivered_quantity} / {r.ordered_quantity}</TableCell>
                   <TableCell align="right">{money(r.total_amount)}</TableCell>

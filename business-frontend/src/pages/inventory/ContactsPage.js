@@ -44,6 +44,11 @@ import {
 } from '@mui/icons-material';
 import { customerApi, purchasingApi } from '../../services/ErpApiService';
 import { termProblem, termValue } from '../../halkhata/paymentTerms';
+import { formatMoney } from '../../utils/format';
+import ListExportButtons from '../../components/ListExportButtons';
+import useUrlParams from '../../utils/useUrlParams';
+import { AttachFile as AttachIcon } from '@mui/icons-material';
+import AttachmentsDialog from '../../attachments/AttachmentsDialog';
 
 const ContactsPage = () => {
   const [contacts, setContacts] = useState([]);
@@ -52,6 +57,7 @@ const ContactsPage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [tabValue, setTabValue] = useState(0);
   const [openDialog, setOpenDialog] = useState(false);
+  const [files, setFiles] = useState(null);
   const [dialogMode, setDialogMode] = useState('add');
   const [selectedContact, setSelectedContact] = useState(null);
   const [formData, setFormData] = useState({
@@ -62,6 +68,10 @@ const ContactsPage = () => {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   const showSnackbar = (msg, sev = 'success') => setSnackbar({ open: true, message: msg, severity: sev });
+
+  useUrlParams((params) => {
+    if (params.get('q') !== null) { setSearchTerm(params.get('q')); setTabValue(0); setStatusFilter('all'); }
+  });
 
   const normalizeCustomer = (c) => ({
     id: c.user_uuid || c.customer_uuid,
@@ -97,7 +107,7 @@ const ContactsPage = () => {
     setLoading(true);
     try {
       const [customers, suppliers] = await Promise.all([
-        customerApi.listCustomers().catch(() => []),
+        customerApi.listCustomers({ limit: 500 }).catch(() => []),
         purchasingApi.listSuppliers().catch(() => []),
       ]);
       // The suppliers endpoint answers { items, total }; the customers endpoint a plain list.
@@ -340,6 +350,18 @@ const ContactsPage = () => {
       </Paper>
 
       {/* Search and Filter */}
+      <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end' }}>
+        <ListExportButtons title="পরিচিতি তালিকা" filename="contacts" columns={[
+          { label: 'নাম', value: (r) => r.name },
+          { label: 'ধরন', value: (r) => (r.type === 'seller' ? 'সরবরাহকারী' : 'ক্রেতা') },
+          { label: 'ফোন', value: (r) => r.phone },
+          { label: 'ইমেইল', value: (r) => r.email },
+          { label: 'ঠিকানা', value: (r) => r.address },
+          { label: 'মোট অর্ডার', value: (r) => Number(r.totalOrders || 0) },
+          { label: 'মোট পরিমাণ', value: (r) => r.totalAmount, text: (r) => formatMoney(r.totalAmount) },
+        ]} rows={filteredContacts} />
+      </Box>
+
       <Paper sx={{ p: 2, mb: 3 }}>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
           <TextField
@@ -448,7 +470,7 @@ const ContactsPage = () => {
                     </TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        ৳{contact.totalAmount.toLocaleString()}
+                        {formatMoney(contact.totalAmount)}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">
@@ -460,6 +482,17 @@ const ContactsPage = () => {
                     </TableCell>
                     <TableCell align="center">
                       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center' }}>
+                        <Tooltip title="ফাইল">
+                          <IconButton
+                            size="small"
+                            aria-label={`ফাইল: ${contact.name}`}
+                            onClick={() => setFiles(contact.type === 'seller'
+                              ? { type: 'supplier', uuid: contact.supplier_uuid, title: contact.name }
+                              : { type: 'customer', uuid: contact.user_uuid, title: contact.name })}
+                          >
+                            <AttachIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                         <Tooltip title="সম্পাদনা">
                           <IconButton
                             size="small"
@@ -489,6 +522,7 @@ const ContactsPage = () => {
       </Paper>
 
       {/* Add/Edit Dialog */}
+      <AttachmentsDialog target={files} onClose={() => setFiles(null)} />
       <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="md" fullWidth>
         <DialogTitle>
           {dialogMode === 'add' ? 'নতুন পরিচিতি যোগ করুন' : 'পরিচিতি সম্পাদনা করুন'}

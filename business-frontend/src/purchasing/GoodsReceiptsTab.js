@@ -8,6 +8,8 @@ import { useOptionalBusiness } from '../business/BusinessContext';
 import { printHtmlDocument } from '../pos/thermalReceipt';
 import { apiMessage } from './purchaseData';
 import { goodsReceiptHtml, lineName, quantityText } from './documentData';
+import ListExportButtons from '../components/ListExportButtons';
+import { formatDate } from '../utils/format';
 
 const ReceiptDialog = ({ grnUuid, onClose, api, print }) => {
   const business = useOptionalBusiness()?.activeBusiness;
@@ -67,6 +69,16 @@ const ReceiptDialog = ({ grnUuid, onClose, api, print }) => {
   );
 };
 
+const COLUMNS = [
+  { label: 'রশিদ নং', value: (r) => r.grn_number },
+  { label: 'তারিখ', value: (r) => r.received_date || '', text: (r) => formatDate(r.received_date) },
+  { label: 'ক্রয় আদেশ', value: (r) => r.po_number || '' },
+  { label: 'সরবরাহকারী', value: (r) => r.supplier_name || '' },
+  { label: 'চালান নং', value: (r) => r.challan_number || '' },
+  { label: 'গৃহীত', value: (r) => Number(r.received_total || 0), text: (r) => quantityText(r.received_total) },
+  { label: 'বাতিল', value: (r) => Number(r.rejected_total || 0), text: (r) => quantityText(r.rejected_total) },
+];
+
 /** Goods received notes of the business, or of one purchase order (`poId`). */
 const GoodsReceiptsTab = ({ api = purchasingApi, poId, print = printHtmlDocument, refreshKey }) => {
   const [rows, setRows] = useState([]);
@@ -92,6 +104,11 @@ const GoodsReceiptsTab = ({ api = purchasingApi, poId, print = printHtmlDocument
   return (
     <Box>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {!poId && (
+        <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end' }}>
+          <ListExportButtons title="পণ্য গ্রহণ রশিদ" filename="goods-receipts" columns={COLUMNS} rows={rows} />
+        </Box>
+      )}
       <TableContainer component={Paper} variant={poId ? 'outlined' : 'elevation'}>
         <Table size="small">
           <TableHead>
@@ -108,7 +125,7 @@ const GoodsReceiptsTab = ({ api = purchasingApi, poId, print = printHtmlDocument
             {rows.map((r) => (
               <TableRow key={r.grn_uuid}>
                 <TableCell>{r.grn_number}</TableCell>
-                <TableCell>{r.received_date}</TableCell>
+                <TableCell>{formatDate(r.received_date)}</TableCell>
                 {!poId && <><TableCell>{r.po_number}</TableCell><TableCell>{r.supplier_name}</TableCell></>}
                 <TableCell>{r.challan_number || '—'}</TableCell>
                 <TableCell align="right">{quantityText(r.received_total)}</TableCell>

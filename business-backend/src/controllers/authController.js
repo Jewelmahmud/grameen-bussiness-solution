@@ -1,5 +1,8 @@
 const authService = require('../services/authService');
 
+/** Who the request is for. req.ip honours TRUST_PROXY_HOPS only, so it cannot be forged by a header. */
+const clientOf = (req) => ({ endUserIp: req.ip });
+
 /**
  * Auth Controller - Handles HTTP requests/responses for authentication
  */
@@ -22,9 +25,12 @@ class AuthController {
    */
   async login(req, res) {
     try {
-      const { email, password } = req.body;
+      const { email, phone, password } = req.body;
+      if (!email && !phone) {
+        return res.status(400).json({ success: false, message: 'ইমেইল বা মোবাইল নম্বর দিন' });
+      }
 
-      const result = await authService.login(email, password);
+      const result = await authService.login({ email, phone, password }, clientOf(req));
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Login error:', error.message);
@@ -55,7 +61,7 @@ class AuthController {
         });
       }
 
-      const result = await authService.refreshToken(refreshToken);
+      const result = await authService.refreshToken(refreshToken, clientOf(req));
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Refresh token error:', error.message);
@@ -89,11 +95,30 @@ class AuthController {
         phone,
         password,
         applicationId
-      });
+      }, clientOf(req));
 
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Registration error:', error.message);
+      return res.status(error.statusCode || 500).json({
+        success: false,
+        message: error.message || 'নিবন্ধন ব্যর্থ হয়েছে'
+      });
+    }
+  }
+
+  /**
+   * Grameen Bazaar shopper sign-up (a GiLab customer).
+   */
+  async registerCustomer(req, res) {
+    try {
+      const result = await authService.registerCustomer(req.body, clientOf(req));
+      return res.status(201).json(result);
+    } catch (error) {
+      console.error('[Auth] Customer registration error:', error.message);
+      if (error.authResponse) {
+        return res.status(error.statusCode || 500).json(error.authResponse);
+      }
       return res.status(error.statusCode || 500).json({
         success: false,
         message: error.message || 'নিবন্ধন ব্যর্থ হয়েছে'
@@ -109,7 +134,7 @@ class AuthController {
   async verifyEmail(req, res) {
     try {
       const { token } = req.body;
-      const result = await authService.verifyEmail(token);
+      const result = await authService.verifyEmail(token, clientOf(req));
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Verify email error:', error.message);
@@ -128,7 +153,7 @@ class AuthController {
   async verifyPhone(req, res) {
     try {
       const { phone, code } = req.body;
-      const result = await authService.verifyPhone(phone, code);
+      const result = await authService.verifyPhone(phone, code, clientOf(req));
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Verify phone error:', error.message);
@@ -147,7 +172,7 @@ class AuthController {
   async resendVerification(req, res) {
     try {
       const { type, email, phone } = req.body;
-      const result = await authService.resendVerification({ type, email, phone });
+      const result = await authService.resendVerification({ type, email, phone }, clientOf(req));
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Resend verification error:', error.message);
@@ -176,7 +201,7 @@ class AuthController {
 
       const accessToken = authHeader.substring(7); // Remove 'Bearer ' prefix
 
-      const result = await authService.logout(accessToken);
+      const result = await authService.logout(accessToken, req.body?.refreshToken, clientOf(req));
       return res.json(result);
     } catch (error) {
       console.error('[Auth] Logout error:', error.message);

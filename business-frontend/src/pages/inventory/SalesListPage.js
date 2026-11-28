@@ -5,7 +5,6 @@ import {
   Grid,
   Paper,
   TextField,
-  Button,
   Table,
   TableBody,
   TableCell,
@@ -14,9 +13,6 @@ import {
   TableRow,
   IconButton,
   Chip,
-  Dialog,
-  DialogContent,
-  DialogActions,
   InputAdornment,
   Card,
   CardContent,
@@ -32,8 +28,6 @@ import {
 import {
   Search as SearchIcon,
   Visibility as VisibilityIcon,
-  Print as PrintIcon,
-  Download as DownloadIcon,
   MoreVert as MoreVertIcon,
   AttachMoney as MoneyIcon,
   ShoppingCart as CartIcon,
@@ -47,6 +41,12 @@ import DeliveriesDialog from '../../sales/DeliveriesDialog';
 import ProformaTab from '../../sales/ProformaTab';
 import SalesOrdersTab from '../../sales/SalesOrdersTab';
 import Mushak63Dialog from '../../vat/Mushak63Dialog';
+import InvoiceDialog from '../../sales/InvoiceDialog';
+import ListExportButtons from '../../components/ListExportButtons';
+import useUrlParams from '../../utils/useUrlParams';
+import { formatDate, formatMoney, formatTime } from '../../utils/format';
+
+const URL_TABS = { quotations: 1, proformas: 2, orders: 3 };
 
 const SalesListPage = () => {
   const [activeTab, setActiveTab] = useState(0);
@@ -59,13 +59,21 @@ const SalesListPage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sourceFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
-  const [selectedSale, setSelectedSale] = useState(null);
-  const [openDialog, setOpenDialog] = useState(false);
+  const [invoiceUuid, setInvoiceUuid] = useState(null);
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [page, setPage] = useState(1);
   const [, setLoading] = useState(true);
   const rowsPerPage = 10;
+
+  // From the header search: a tab, a number to look for, or one sale's invoice.
+  useUrlParams((params) => {
+    const tab = URL_TABS[params.get('tab')];
+    const q = params.get('q');
+    if (tab !== undefined) setActiveTab(tab);
+    if (q !== null) { setSearchTerm(q); if (tab === undefined) setActiveTab(0); }
+    if (params.get('invoice')) setInvoiceUuid(params.get('invoice'));
+  });
 
   const normalizeSale = (s) => ({
     id: s.order_uuid,
@@ -74,19 +82,9 @@ const SalesListPage = () => {
     customerName: s.customer_name || 'ওয়াক-ইন',
     customerPhone: s.customer_phone || '',
     date: s.order_date || (s.created_at ? s.created_at.slice(0, 10) : ''),
-    time: s.created_at ? new Date(s.created_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }) : '',
-    items: Array.isArray(s.items) ? s.items.map(i => ({
-      name: i.product_name || i.name || '',
-      quantity: Number(i.quantity || 0),
-      unit: i.unit_name || '',
-      price: Number(i.unit_price || i.price || 0),
-      total: Number(i.total_price || i.total || 0),
-    })) : [],
+    time: formatTime(s.created_at),
     itemCount: Number(s.item_count ?? (Array.isArray(s.items) ? s.items.length : 0)),
     salesPerson: s.salesperson_name || '—',
-    subtotal: Number(s.subtotal ?? s.total_amount ?? 0),
-    discount: Number(s.discount_amount ?? 0),
-    tax: Number(s.tax_amount ?? 0),
     total: Number(s.total_amount ?? 0),
     paymentMethod: s.payment_method || 'cash',
     status: s.status || 'completed',
@@ -175,9 +173,8 @@ const SalesListPage = () => {
   );
 
   const handleView = (sale) => {
-    setSelectedSale(sale);
-    setOpenDialog(true);
-    setAnchorEl(null);
+    handleMenuClose();
+    setInvoiceUuid(sale.order_uuid);
   };
 
   const handleMenuOpen = (event, sale) => {
@@ -188,17 +185,6 @@ const SalesListPage = () => {
   const handleMenuClose = () => {
     setAnchorEl(null);
     setSelectedRow(null);
-  };
-
-  const handlePrint = (sale) => {
-    window.print();
-    handleMenuClose();
-  };
-
-  const handleDownload = (sale) => {
-    // In real app, trigger download
-    console.log('Download invoice:', sale.invoiceNumber);
-    handleMenuClose();
   };
 
   const getStatusColor = (status) => {
@@ -234,7 +220,16 @@ const SalesListPage = () => {
       case 'card':
         return 'কার্ড';
       case 'mobile':
+      case 'mobile_banking':
         return 'মোবাইল';
+      case 'bank':
+      case 'bank_transfer':
+        return 'ব্যাংক';
+      case 'halkhata':
+      case 'credit':
+        return 'বাকি';
+      case 'split':
+        return 'একাধিক';
       default:
         return method;
     }
@@ -265,6 +260,17 @@ const SalesListPage = () => {
         return 'default';
     }
   };
+
+  const exportColumns = [
+    { label: 'ইনভয়েস নম্বর', value: (s) => s.invoiceNumber },
+    { label: 'গ্রাহক', value: (s) => s.customerName },
+    { label: 'ফোন', value: (s) => s.customerPhone },
+    { label: 'তারিখ', value: (s) => s.date, text: (s) => formatDate(s.date) },
+    { label: 'বিক্রয়কর্মী', value: (s) => s.salesPerson },
+    { label: 'মোট', value: (s) => s.total, text: (s) => formatMoney(s.total) },
+    { label: 'পেমেন্ট', value: (s) => getPaymentMethodText(s.paymentMethod) },
+    { label: 'স্ট্যাটাস', value: (s) => getStatusText(s.status) },
+  ];
 
   return (
     <Box>
@@ -324,7 +330,7 @@ const SalesListPage = () => {
                     মোট পরিমাণ
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    ৳{totalAmount.toLocaleString('bn-BD')}
+                    {formatMoney(totalAmount)}
                   </Typography>
                 </Box>
                 <MoneyIcon sx={{ fontSize: 40, color: 'success.main', opacity: 0.7 }} />
@@ -430,13 +436,7 @@ const SalesListPage = () => {
           </Grid>
           
           <Grid item xs={12} md={4} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              onClick={() => handleDownload(null)}
-            >
-              এক্সপোর্ট
-            </Button>
+            <ListExportButtons title="বিক্রয় তালিকা" filename="sales" columns={exportColumns} rows={filteredSales} />
           </Grid>
         </Grid>
       </Paper>
@@ -488,7 +488,7 @@ const SalesListPage = () => {
                   <TableCell>
                     <Box>
                       <Typography variant="body2">
-                        {new Date(sale.date).toLocaleDateString('bn-BD')}
+                        {formatDate(sale.date)}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
                         {sale.time}
@@ -513,7 +513,7 @@ const SalesListPage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      ৳{sale.total.toLocaleString('bn-BD')}
+                      {formatMoney(sale.total)}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -531,9 +531,10 @@ const SalesListPage = () => {
                     />
                   </TableCell>
                   <TableCell align="right">
-                    <Tooltip title="দেখুন">
+                    <Tooltip title="ইনভয়েস">
                       <IconButton
                         size="small"
+                        aria-label={`ইনভয়েস: ${sale.invoiceNumber}`}
                         onClick={() => handleView(sale)}
                         color="primary"
                       >
@@ -579,25 +580,7 @@ const SalesListPage = () => {
           <ListItemIcon>
             <VisibilityIcon fontSize="small" />
           </ListItemIcon>
-          দেখুন
-        </MenuItem>
-        <MenuItem onClick={() => {
-          const sale = sales.find(s => s.id === selectedRow);
-          if (sale) handlePrint(sale);
-        }}>
-          <ListItemIcon>
-            <PrintIcon fontSize="small" />
-          </ListItemIcon>
-          প্রিন্ট করুন
-        </MenuItem>
-        <MenuItem onClick={() => {
-          const sale = sales.find(s => s.id === selectedRow);
-          if (sale) handleDownload(sale);
-        }}>
-          <ListItemIcon>
-            <DownloadIcon fontSize="small" />
-          </ListItemIcon>
-          ডাউনলোড করুন
+          ইনভয়েস, প্রিন্ট ও শেয়ার
         </MenuItem>
         <MenuItem onClick={() => {
           const sale = sales.find(s => s.id === selectedRow);
@@ -621,1027 +604,6 @@ const SalesListPage = () => {
         </MenuItem>
       </Menu>
 
-      {/* View Sale Details Dialog - Invoice Format */}
-      <Dialog
-        open={openDialog}
-        onClose={() => setOpenDialog(false)}
-        maxWidth="sm"
-        fullWidth
-        disableScrollLock={true}
-      >
-        <DialogContent sx={{ p: 0 }}>
-          {selectedSale && (
-            <Box
-              id="invoice-to-print"
-              sx={{
-                px: 3,
-                py: 2,
-                '@media print': {
-                  width: '80mm',
-                  maxWidth: '80mm',
-                  padding: '5mm 3mm',
-                  fontSize: '10px',
-                  '@page': {
-                    size: '80mm auto',
-                    margin: '0mm',
-                  },
-                },
-              }}
-            >
-              {/* Invoice Header */}
-              <Box
-                sx={{
-                  textAlign: 'center',
-                  borderBottom: '1px solid',
-                  borderColor: 'primary.main',
-                  pb: 1,
-                  mb: 1,
-                  '@media print': {
-                    pb: '3mm',
-                    mb: '3mm',
-                  },
-                }}
-              >
-                <Typography 
-                  variant="h6" 
-                  sx={{ 
-                    fontWeight: 700, 
-                    mb: 0.5,
-                    fontSize: '16px',
-                    '@media print': {
-                      fontSize: '14px',
-                      mb: '2mm',
-                    },
-                  }}
-                >
-                  হাবিব ট্রেডার্স
-                </Typography>
-                <Typography 
-                  variant="body2" 
-                  color="text.secondary"
-                  sx={{
-                    fontSize: '11px',
-                    '@media print': {
-                      fontSize: '9px',
-                      lineHeight: 1.2,
-                    },
-                  }}
-                >
-                  ধানমন্ডি, ঢাকা-১২০৫, বাংলাদেশ
-                </Typography>
-                <Typography 
-                  variant="body2" 
-                  color="text.secondary"
-                  sx={{
-                    fontSize: '11px',
-                    '@media print': {
-                      fontSize: '9px',
-                      lineHeight: 1.2,
-                    },
-                  }}
-                >
-                  ফোন: +৮৮০ ১৭১২-৩৪৫৬৭৮
-                </Typography>
-                <Typography 
-                  variant="body2" 
-                  color="text.secondary"
-                  sx={{
-                    fontSize: '11px',
-                    '@media print': {
-                      fontSize: '9px',
-                      lineHeight: 1.2,
-                      display: 'none',
-                    },
-                  }}
-                >
-                  ইমেইল: info@habibtraders.com
-                </Typography>
-                {selectedSale.source === 'grameen_bazar' && (
-                  <Typography 
-                    variant="body2" 
-                    color="text.secondary" 
-                    sx={{ 
-                      mt: 0.5,
-                      fontSize: '11px',
-                      '@media print': {
-                        fontSize: '9px',
-                        mt: '1mm',
-                      },
-                    }}
-                  >
-                    BIN: ১২৩-৪৫৬-৭৮৯
-                  </Typography>
-                )}
-              </Box>
-
-              {/* Invoice Details */}
-              <TableContainer sx={{ mb: 1, '@media print': { mb: '3mm' } }}>
-                <Table size="small" sx={{ border: 'none', '@media print': { fontSize: '9px' } }}>
-                  <TableBody>
-                    <TableRow sx={{ border: 'none' }}>
-                      <TableCell 
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '8px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          চালান নম্বর
-                        </Typography>
-                        <Typography 
-                          variant="body2" 
-                          sx={{ 
-                            fontWeight: 600,
-                            fontSize: '11px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          {selectedSale.invoiceNumber}
-                        </Typography>
-                      </TableCell>
-                      <TableCell 
-                        align="right" 
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '8px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          তারিখ ও সময়
-                        </Typography>
-                        <Typography 
-                          variant="body2" 
-                          sx={{ 
-                            fontWeight: 600,
-                            fontSize: '11px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          {new Date(selectedSale.date).toLocaleDateString('bn-BD')} {selectedSale.time}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              <Box 
-                sx={{ 
-                  borderBottom: '1px dashed', 
-                  borderColor: 'divider',
-                  mb: 1,
-                  pb: 1,
-                  '@media print': {
-                    mb: '3mm',
-                    pb: '3mm',
-                  },
-                }}
-              />
-
-              {/* Customer Information */}
-              <TableContainer sx={{ mb: 1, '@media print': { mb: '3mm' } }}>
-                <Table size="small" sx={{ border: 'none', '@media print': { fontSize: '9px' } }}>
-                  <TableBody>
-                    <TableRow sx={{ border: 'none' }}>
-                      <TableCell 
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '8px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          গ্রাহকের নাম: {selectedSale.customerName}
-                        </Typography>
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '8px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          {selectedSale.customerPhone}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              <Box 
-                sx={{ 
-                  borderBottom: '1px dashed', 
-                  borderColor: 'divider',
-                  mb: 1,
-                  pb: 1,
-                  '@media print': {
-                    mb: '3mm',
-                    pb: '3mm',
-                  },
-                }}
-              />
-
-              {/* Items Table */}
-              <TableContainer>
-                <Table 
-                  size="small" 
-                  sx={{ 
-                    border: '1px solid', 
-                    borderColor: 'divider',
-                    '@media print': {
-                      fontSize: '9px',
-                      '& th, & td': {
-                        padding: '2mm 1mm',
-                        fontSize: '9px',
-                      },
-                    },
-                  }}
-                >
-                  <TableHead>
-                    <TableRow sx={{ bgcolor: 'grey.100' }}>
-                      <TableCell 
-                        sx={{ 
-                          fontWeight: 600, 
-                          py: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '2mm 1mm',
-                            py: '2mm',
-                          },
-                        }}
-                      >
-                        পণ্য
-                      </TableCell>
-                      <TableCell 
-                        align="right" 
-                        sx={{ 
-                          fontWeight: 600, 
-                          py: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '2mm 1mm',
-                            py: '2mm',
-                          },
-                        }}
-                      >
-                        পরিমাণ
-                      </TableCell>
-                      <TableCell 
-                        align="right" 
-                        sx={{ 
-                          fontWeight: 600, 
-                          py: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '2mm 1mm',
-                            py: '2mm',
-                          },
-                        }}
-                      >
-                        দর
-                      </TableCell>
-                      <TableCell 
-                        align="right" 
-                        sx={{ 
-                          fontWeight: 600, 
-                          py: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '2mm 1mm',
-                            py: '2mm',
-                          },
-                        }}
-                      >
-                        মোট
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {selectedSale.items.map((item, index) => (
-                      <TableRow key={index}>
-                        <TableCell 
-                          sx={{ 
-                            py: 0.5,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              padding: '2mm 1mm',
-                              py: '2mm',
-                            },
-                          }}
-                        >
-                          {item.name}
-                        </TableCell>
-                        <TableCell 
-                          align="right" 
-                          sx={{ 
-                            py: 0.5,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              padding: '2mm 1mm',
-                              py: '2mm',
-                            },
-                          }}
-                        >
-                          {item.quantity} {item.unit}
-                        </TableCell>
-                        <TableCell 
-                          align="right" 
-                          sx={{ 
-                            py: 0.5,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              padding: '2mm 1mm',
-                              py: '2mm',
-                            },
-                          }}
-                        >
-                          ৳{item.price.toLocaleString('bn-BD')}
-                        </TableCell>
-                        <TableCell 
-                          align="right" 
-                          sx={{ 
-                            py: 0.5,
-                            fontWeight: 500,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              padding: '2mm 1mm',
-                              py: '2mm',
-                            },
-                          }}
-                        >
-                          ৳{item.total.toLocaleString('bn-BD')}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-
-              {/* Summary Section */}
-              <TableContainer sx={{ mt: 1, '@media print': { mt: '3mm' } }}>
-                <Table 
-                  size="small" 
-                  sx={{ 
-                    border: '1px solid', 
-                    borderColor: 'divider', 
-                    borderTop: 'none',
-                    '@media print': { 
-                      fontSize: '9px',
-                      border: '1px solid #ddd',
-                      borderTop: 'none',
-                    },
-                  }}
-                >
-                  <TableBody>
-                    <TableRow>
-                      <TableCell 
-                        sx={{ 
-                          border: 'none',
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '9px',
-                            padding: '2mm 1mm',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          উপমোট:
-                        </Typography>
-                      </TableCell>
-                      <TableCell 
-                        align="right"
-                        sx={{ 
-                          border: 'none',
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '9px',
-                            padding: '2mm 1mm',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          sx={{ 
-                            fontWeight: 500,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          ৳{selectedSale.subtotal.toLocaleString('bn-BD')}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                    {selectedSale.discount > 0 && (
-                      <TableRow>
-                        <TableCell 
-                          sx={{ 
-                            border: 'none',
-                            p: 0.5,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              padding: '2mm 1mm',
-                            },
-                          }}
-                        >
-                          <Typography 
-                            variant="body2"
-                            sx={{
-                              fontSize: '10px',
-                              '@media print': {
-                                fontSize: '9px',
-                                lineHeight: 1.2,
-                              },
-                            }}
-                          >
-                            ছাড়:
-                          </Typography>
-                        </TableCell>
-                        <TableCell 
-                          align="right"
-                          sx={{ 
-                            border: 'none',
-                            p: 0.5,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              padding: '2mm 1mm',
-                            },
-                          }}
-                        >
-                          <Typography 
-                            variant="body2" 
-                            sx={{ 
-                              fontWeight: 500,
-                              fontSize: '10px',
-                              '@media print': {
-                                fontSize: '9px',
-                                lineHeight: 1.2,
-                              },
-                            }}
-                          >
-                            ৳{selectedSale.discount.toLocaleString('bn-BD')}
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    <TableRow>
-                      <TableCell 
-                        sx={{ 
-                          border: 'none',
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '9px',
-                            padding: '2mm 1mm',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          ভ্যাট/কর:
-                        </Typography>
-                      </TableCell>
-                      <TableCell 
-                        align="right"
-                        sx={{ 
-                          border: 'none',
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '9px',
-                            padding: '2mm 1mm',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          sx={{ 
-                            fontWeight: 500,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          ৳{selectedSale.tax.toLocaleString('bn-BD')}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell 
-                        colSpan={2}
-                        sx={{ 
-                          border: 'none',
-                          borderTop: '2px solid',
-                          borderColor: 'primary.main',
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '9px',
-                            padding: '3mm 1mm',
-                          },
-                        }}
-                      >
-                        <Table size="small" sx={{ border: 'none' }}>
-                          <TableBody>
-                            <TableRow sx={{ border: 'none' }}>
-                              <TableCell 
-                                sx={{ 
-                                  border: 'none',
-                                  p: 0,
-                                  '@media print': {
-                                    padding: 0,
-                                  },
-                                }}
-                              >
-                                <Typography 
-                                  variant="h6" 
-                                  sx={{ 
-                                    fontWeight: 700,
-                                    fontSize: '16px',
-                                    '@media print': {
-                                      fontSize: '12px',
-                                      lineHeight: 1.2,
-                                    },
-                                  }}
-                                >
-                                  সর্বমোট:
-                                </Typography>
-                              </TableCell>
-                              <TableCell 
-                                align="right"
-                                sx={{ 
-                                  border: 'none',
-                                  p: 0,
-                                  '@media print': {
-                                    padding: 0,
-                                  },
-                                }}
-                              >
-                                <Typography 
-                                  variant="h6" 
-                                  sx={{ 
-                                    fontWeight: 700, 
-                                    color: 'primary.main',
-                                    fontSize: '16px',
-                                    '@media print': {
-                                      fontSize: '12px',
-                                      lineHeight: 1.2,
-                                    },
-                                  }}
-                                >
-                                  ৳{selectedSale.total.toLocaleString('bn-BD')}
-                                </Typography>
-                              </TableCell>
-                            </TableRow>
-                          </TableBody>
-                        </Table>
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-
-              {/* Payment Information */}
-              <TableContainer sx={{ mt: 1, '@media print': { mt: '3mm' } }}>
-                <Table size="small" sx={{ border: 'none', '@media print': { fontSize: '9px' } }}>
-                  <TableBody>
-                    <TableRow sx={{ border: 'none' }}>
-                      <TableCell 
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          পেমেন্ট: {getPaymentMethodText(selectedSale.paymentMethod)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell 
-                        align="right" 
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          sx={{ 
-                            fontWeight: 600,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          পরিশোধিত: ৳{selectedSale.total.toLocaleString('bn-BD')}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                    {selectedSale.paymentMethod === 'cash' && (
-                      <TableRow sx={{ border: 'none' }}>
-                        <TableCell 
-                          sx={{ 
-                            border: 'none', 
-                            p: 0.5,
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '8px',
-                              padding: '1mm 0',
-                            },
-                          }}
-                        >
-                          <Typography 
-                            variant="body2" 
-                            color="text.secondary"
-                            sx={{
-                              fontSize: '10px',
-                              '@media print': {
-                                fontSize: '9px',
-                                lineHeight: 1.2,
-                              },
-                            }}
-                          >
-                            ফেরত: ৳০.০০
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ border: 'none', p: 0.5 }} />
-                      </TableRow>
-                    )}
-                    <TableRow sx={{ border: 'none' }}>
-                      <TableCell 
-                        colSpan={2}
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '10px',
-                            '@media print': {
-                              fontSize: '9px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          মোট আইটেম: {selectedSale.items.reduce((sum, item) => sum + item.quantity, 0)} টি
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-
-              {/* Transaction Details */}
-              <TableContainer sx={{ mt: 1, '@media print': { mt: '3mm' } }}>
-                <Table size="small" sx={{ border: 'none', '@media print': { fontSize: '9px' } }}>
-                  <TableBody>
-                    <TableRow sx={{ border: 'none' }}>
-                      <TableCell 
-                        colSpan={2}
-                        align="center"
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          borderTop: '1px dashed',
-                          borderColor: 'divider',
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '3mm 0 1mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '9px',
-                            '@media print': {
-                              fontSize: '8px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          বিক্রয়কারী: {selectedSale.salesPerson}
-                        </Typography>
-                        {selectedSale.source && (
-                          <Typography 
-                            variant="body2" 
-                            color="text.secondary" 
-                            sx={{ 
-                              mt: 0.5,
-                              fontSize: '9px',
-                              '@media print': {
-                                fontSize: '8px',
-                                mt: '1mm',
-                                lineHeight: 1.2,
-                              },
-                            }}
-                          >
-                            সোর্স: {getSourceText(selectedSale.source)}
-                          </Typography>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-
-              {/* Footer */}
-              <TableContainer sx={{ mt: 1, '@media print': { mt: '3mm' } }}>
-                <Table size="small" sx={{ border: 'none', '@media print': { fontSize: '9px' } }}>
-                  <TableBody>
-                    <TableRow sx={{ border: 'none' }}>
-                      <TableCell 
-                        colSpan={2}
-                        align="center"
-                        sx={{ 
-                          border: 'none', 
-                          p: 0.5,
-                          borderTop: '1px solid',
-                          borderColor: 'primary.main',
-                          fontSize: '10px',
-                          '@media print': {
-                            fontSize: '8px',
-                            padding: '3mm 0',
-                          },
-                        }}
-                      >
-                        <Typography 
-                          variant="body2" 
-                          sx={{ 
-                            fontWeight: 600, 
-                            mb: 0.5,
-                            fontSize: '11px',
-                            '@media print': {
-                              fontSize: '9px',
-                              mb: '2mm',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          আপনার ব্যবসায়িক কার্যক্রমে ধন্যবাদ
-                        </Typography>
-                        <Typography 
-                          variant="caption" 
-                          color="text.secondary"
-                          sx={{
-                            fontSize: '9px',
-                            '@media print': {
-                              fontSize: '8px',
-                              lineHeight: 1.2,
-                            },
-                          }}
-                        >
-                          www.habibtraders.com
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Box>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ borderTop: '1px solid', borderColor: 'divider', p: 2 }}>
-          <Button onClick={() => setOpenDialog(false)}>বন্ধ করুন</Button>
-          <Button
-            variant="contained"
-            startIcon={<PrintIcon />}
-            onClick={() => {
-              const printContent = document.getElementById('invoice-to-print');
-              const printWindow = window.open('', '_blank');
-              printWindow.document.write(`
-                <html>
-                  <head>
-                    <title>Invoice - ${selectedSale?.invoiceNumber}</title>
-                    <style>
-                      @media print {
-                        @page {
-                          size: 80mm auto;
-                          margin: 0mm;
-                        }
-                        * {
-                          margin: 0;
-                          padding: 0;
-                          box-sizing: border-box;
-                        }
-                        body {
-                          margin: 0;
-                          padding: 0;
-                          width: 80mm;
-                          font-family: 'Kalpurush', 'SolaimanLipi', Arial, sans-serif;
-                          font-size: 10px;
-                          line-height: 1.2;
-                        }
-                      }
-                      body {
-                        font-family: 'Kalpurush', 'SolaimanLipi', Arial, sans-serif;
-                        padding: 0;
-                        width: 80mm;
-                        max-width: 80mm;
-                        margin: 0 auto;
-                        font-size: 10px;
-                      }
-                      #invoice-to-print {
-                        padding: 5mm 3mm;
-                        width: 80mm;
-                        max-width: 80mm;
-                        font-size: 10px;
-                      }
-                      #invoice-to-print * {
-                        font-size: inherit;
-                      }
-                      table {
-                        width: 100% !important;
-                        border-collapse: collapse !important;
-                        font-size: 9px;
-                        margin: 3mm 0;
-                        table-layout: fixed;
-                      }
-                      th, td {
-                        padding: 2mm 1mm !important;
-                        text-align: left;
-                        border-bottom: 1px solid #ddd;
-                        font-size: 9px;
-                        line-height: 1.2;
-                        word-wrap: break-word;
-                        overflow-wrap: break-word;
-                      }
-                      th {
-                        background-color: #f5f5f5;
-                        font-weight: bold;
-                        font-size: 8px;
-                      }
-                      td[align="right"] {
-                        text-align: right !important;
-                      }
-                      td[align="center"] {
-                        text-align: center !important;
-                      }
-                      .text-right {
-                        text-align: right;
-                      }
-                      .text-center {
-                        text-align: center;
-                      }
-                      h1, h2, h3, h4, h5, h6 {
-                        margin: 2mm 0;
-                        line-height: 1.2;
-                      }
-                      p {
-                        margin: 1mm 0;
-                        line-height: 1.2;
-                      }
-                      .MuiTableCell-root {
-                        padding: 2mm 1mm !important;
-                      }
-                    </style>
-                  </head>
-                  <body>
-                    ${printContent.innerHTML}
-                  </body>
-                </html>
-              `);
-              printWindow.document.close();
-              printWindow.focus();
-              setTimeout(() => {
-                printWindow.print();
-                printWindow.close();
-              }, 250);
-            }}
-            sx={{
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #5568d3 0%, #6a4190 100%)',
-              },
-            }}
-          >
-            প্রিন্ট করুন
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={() => handleDownload(selectedSale)}
-          >
-            ডাউনলোড
-          </Button>
-        </DialogActions>
-      </Dialog>
         </>
       )}
 
@@ -1656,6 +618,7 @@ const SalesListPage = () => {
         orderUuid={challanOrderUuid}
         onClose={() => setChallanOrderUuid(null)}
       />
+      <InvoiceDialog orderUuid={invoiceUuid} onClose={() => setInvoiceUuid(null)} />
       <Mushak63Dialog
         open={Boolean(mushakOrderUuid)}
         orderUuid={mushakOrderUuid}

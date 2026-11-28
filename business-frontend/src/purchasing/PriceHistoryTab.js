@@ -5,8 +5,9 @@ import {
 import { catalogApi, purchasingApi } from '../services/ErpApiService';
 import { listAllProducts } from '../utils/allProducts';
 import { apiMessage } from './purchaseData';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 
 /** What was paid for a product on earlier purchase orders, newest first. */
 const PriceHistoryTab = ({ api = purchasingApi, catalog = catalogApi }) => {

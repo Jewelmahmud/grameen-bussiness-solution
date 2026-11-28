@@ -44,7 +44,6 @@ import {
   Inventory as InventoryIcon,
   TrendingUp as TrendingUpIcon,
   MoreVert as MoreVertIcon,
-  Download as DownloadIcon,
   Print as PrintIcon,
   Refresh as RefreshIcon
 } from '@mui/icons-material';
@@ -52,10 +51,12 @@ import { inventoryApi } from '../../services/ErpApiService';
 import { usePlan } from '../../contexts/PlanContext';
 import { planAllows } from '../../config/planFeatures';
 import { industryAllows, isPackMode } from '../../config/packs';
-import { downloadCsv } from '../../utils/csvExport';
 import StockTransfersTab from '../../inventory/StockTransfersTab';
 import StockCountTab from '../../inventory/StockCountTab';
 import InventoryReportsTab from '../../inventory/InventoryReportsTab';
+import { formatDate, formatMoney } from '../../utils/format';
+import ListExportButtons from '../../components/ListExportButtons';
+import useUrlParams from '../../utils/useUrlParams';
 
 const StockPage = () => {
   const { entitlements } = usePlan();
@@ -76,6 +77,11 @@ const StockPage = () => {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const rowsPerPage = 10;
+
+  useUrlParams((params) => {
+    const tab = params.get('tab');
+    if (['stock', 'transfers', 'count', 'reports'].includes(tab)) setActiveTab(tab);
+  });
 
   const getStockStatus = (item) => {
     const qty = Number(item.available_quantity ?? item.quantity ?? 0);
@@ -248,17 +254,16 @@ const StockPage = () => {
           >
             রিফ্রেশ করুন
           </Button>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={() => downloadCsv(
-              'stock-list.csv',
-              ['পণ্য', 'SKU', 'ক্যাটাগরি', 'গুদাম', 'বর্তমান স্টক', 'রিওর্ডার পয়েন্ট', 'একক মূল্য', 'মোট মূল্য'],
-              filteredStock.map((s) => [s.productName, s.sku, s.category, s.warehouse, s.currentStock, s.reorderPoint, s.unitPrice, s.totalValue]),
-            )}
-          >
-            এক্সপোর্ট
-          </Button>
+          <ListExportButtons title="স্টক তালিকা" filename="stock" columns={[
+            { label: 'পণ্য', value: (r) => r.productName },
+            { label: 'SKU', value: (r) => r.sku },
+            { label: 'ক্যাটাগরি', value: (r) => r.category },
+            { label: 'গুদাম', value: (r) => r.warehouse },
+            { label: 'বর্তমান স্টক', value: (r) => r.currentStock },
+            { label: 'রিওর্ডার পয়েন্ট', value: (r) => r.reorderPoint },
+            { label: 'একক মূল্য', value: (r) => r.unitPrice, text: (r) => formatMoney(r.unitPrice) },
+            { label: 'মোট মূল্য', value: (r) => r.totalValue, text: (r) => formatMoney(r.totalValue) },
+          ]} rows={filteredStock} />
           <Button
             variant="contained"
             startIcon={<AddIcon />}
@@ -324,7 +329,7 @@ const StockPage = () => {
                     মোট মূল্য
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    ৳{totalValue.toLocaleString('bn-BD')}
+                    {formatMoney(totalValue)}
                   </Typography>
                 </Box>
                 <TrendingUpIcon sx={{ fontSize: 40, color: 'success.main', opacity: 0.7 }} />
@@ -514,17 +519,17 @@ const StockPage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      ৳{item.unitPrice.toLocaleString('bn-BD')}
+                      {formatMoney(item.unitPrice)}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      ৳{item.totalValue.toLocaleString('bn-BD')}
+                      {formatMoney(item.totalValue)}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" color="text.secondary">
-                      {new Date(item.lastUpdated).toLocaleDateString('bn-BD')}
+                      {formatDate(item.lastUpdated)}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
@@ -671,7 +676,7 @@ const StockPage = () => {
                   একক মূল্য
                 </Typography>
                 <Typography variant="body1">
-                  ৳{selectedItem.unitPrice.toLocaleString('bn-BD')}
+                  {formatMoney(selectedItem.unitPrice)}
                 </Typography>
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -679,7 +684,7 @@ const StockPage = () => {
                   মোট মূল্য
                 </Typography>
                 <Typography variant="body1" sx={{ fontWeight: 600, fontSize: '1.1rem' }}>
-                  ৳{selectedItem.totalValue.toLocaleString('bn-BD')}
+                  {formatMoney(selectedItem.totalValue)}
                 </Typography>
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -695,7 +700,7 @@ const StockPage = () => {
                   সর্বশেষ আপডেট
                 </Typography>
                 <Typography variant="body1">
-                  {new Date(selectedItem.lastUpdated).toLocaleDateString('bn-BD')}
+                  {formatDate(selectedItem.lastUpdated)}
                 </Typography>
               </Grid>
             </Grid>

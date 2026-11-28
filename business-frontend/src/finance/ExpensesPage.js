@@ -3,7 +3,10 @@ import {
   Alert, Box, Button, Card, CardContent, Grid, IconButton, MenuItem, Paper, Stack, Tab, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
-import { Add as AddIcon, Delete as DeleteIcon, Download as DownloadIcon, Edit as EditIcon } from '@mui/icons-material';
+import {
+  Add as AddIcon, AttachFile as AttachIcon, Delete as DeleteIcon, Download as DownloadIcon, Edit as EditIcon,
+} from '@mui/icons-material';
+import AttachmentsDialog from '../attachments/AttachmentsDialog';
 import { financeApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
 import { downloadCsv } from '../utils/csvExport';
@@ -45,6 +48,7 @@ const ExpensesPage = ({ api = financeApi, onExport = downloadCsv }) => {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState('');
+  const [files, setFiles] = useState(null);
 
   const loadExpenses = useCallback(async () => {
     setLoading(true);
@@ -156,7 +160,9 @@ const ExpensesPage = ({ api = financeApi, onExport = downloadCsv }) => {
                     <TableCell>{e.description}</TableCell>
                     <TableCell>{e.methodName}</TableCell>
                     <TableCell align="right">{money(e.amount)}</TableCell>
-                    <TableCell align="right">
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      <IconButton size="small" aria-label={`ফাইল: ${e.number}`}
+                        onClick={() => setFiles({ type: 'expense', uuid: e.id, title: e.number })}><AttachIcon fontSize="small" /></IconButton>
                       <IconButton size="small" aria-label="সম্পাদনা" onClick={() => { setEditing(e); setAdding(true); }}><EditIcon fontSize="small" /></IconButton>
                       <IconButton size="small" aria-label="মুছুন" onClick={() => remove(e)}><DeleteIcon fontSize="small" /></IconButton>
                     </TableCell>
@@ -214,6 +220,7 @@ const ExpensesPage = ({ api = financeApi, onExport = downloadCsv }) => {
         </>
       )}
 
+      <AttachmentsDialog target={files} onClose={() => setFiles(null)} />
       <ExpenseDialog
         open={adding}
         expense={editing}

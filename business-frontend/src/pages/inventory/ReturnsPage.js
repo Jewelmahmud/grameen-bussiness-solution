@@ -36,12 +36,14 @@ import {
   Search as SearchIcon,
   Visibility as VisibilityIcon,
   Print as PrintIcon,
-  Download as DownloadIcon,
   MoreVert as MoreVertIcon,
   AssignmentReturn as ReturnsIcon,
   AttachMoney as MoneyIcon,
   Add as AddIcon
 } from '@mui/icons-material';
+import { formatDate, formatMoney } from '../../utils/format';
+import ListExportButtons from '../../components/ListExportButtons';
+import { printReportAsPdf } from '../../utils/printReport';
 
 const ReturnsPage = () => {
   // Returns from the Grameen Business API (GET /sales/returns)
@@ -137,15 +139,19 @@ const ReturnsPage = () => {
     setSelectedRow(null);
   };
 
+  /** One return on its own page. */
   const handlePrint = (returnItem) => {
-    window.print();
     handleMenuClose();
-  };
-
-  const handleDownload = (returnItem) => {
-    // In real app, trigger download
-    console.log('Download return:', returnItem.returnNumber);
-    handleMenuClose();
+    printReportAsPdf({
+      title: `বিক্রয় ফেরত ${returnItem.returnNumber}`,
+      subtitle: [`তারিখ: ${formatDate(returnItem.date)}`, `ইনভয়েস: ${returnItem.originalInvoice}`, returnItem.reason && `কারণ: ${returnItem.reason}`]
+        .filter(Boolean).join(' · '),
+      headers: ['পণ্য', 'পরিমাণ', 'দর', 'মোট'],
+      rows: [
+        ...returnItem.items.map((i) => [i.name, i.returnedQuantity, formatMoney(i.price), formatMoney(i.total)]),
+        ['মোট ফেরত', '', '', formatMoney(returnItem.refundAmount)],
+      ],
+    });
   };
 
   const decide = async (action, returnItem, okMessage) => {
@@ -265,7 +271,7 @@ const ReturnsPage = () => {
                     মোট ফেরত পরিমাণ
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    ৳{totalRefundAmount.toLocaleString('bn-BD')}
+                    {formatMoney(totalRefundAmount)}
                   </Typography>
                 </Box>
                 <MoneyIcon sx={{ fontSize: 40, color: 'error.main', opacity: 0.7 }} />
@@ -371,13 +377,15 @@ const ReturnsPage = () => {
           </Grid>
           
           <Grid item xs={12} md={4} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              onClick={() => handleDownload(null)}
-            >
-              এক্সপোর্ট
-            </Button>
+            <ListExportButtons title="বিক্রয় ফেরত" filename="sales-returns" columns={[
+              { label: 'ফেরত নম্বর', value: (r) => r.returnNumber },
+              { label: 'মূল ইনভয়েস', value: (r) => r.originalInvoice },
+              { label: 'তারিখ', value: (r) => r.date, text: (r) => formatDate(r.date) },
+              { label: 'কারণ', value: (r) => r.reason },
+              { label: 'আইটেম', value: (r) => r.items.length },
+              { label: 'ফেরত পরিমাণ', value: (r) => r.refundAmount, text: (r) => formatMoney(r.refundAmount) },
+              { label: 'স্ট্যাটাস', value: (r) => getStatusText(r.status) },
+            ]} rows={filteredReturns} />
           </Grid>
         </Grid>
       </Paper>
@@ -433,7 +441,7 @@ const ReturnsPage = () => {
                   <TableCell>
                     <Box>
                       <Typography variant="body2">
-                        {new Date(returnItem.date).toLocaleDateString('bn-BD')}
+                        {formatDate(returnItem.date)}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
                         {returnItem.time}
@@ -455,7 +463,7 @@ const ReturnsPage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600, color: 'error.main' }}>
-                      ৳{returnItem.refundAmount.toLocaleString('bn-BD')}
+                      {formatMoney(returnItem.refundAmount)}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -551,15 +559,6 @@ const ReturnsPage = () => {
           </ListItemIcon>
           প্রিন্ট করুন
         </MenuItem>
-        <MenuItem onClick={() => {
-          const returnItem = returns.find(r => r.id === selectedRow);
-          if (returnItem) handleDownload(returnItem);
-        }}>
-          <ListItemIcon>
-            <DownloadIcon fontSize="small" />
-          </ListItemIcon>
-          ডাউনলোড করুন
-        </MenuItem>
       </Menu>
 
       {/* View Return Details Dialog */}
@@ -653,7 +652,7 @@ const ReturnsPage = () => {
                     তারিখ ও সময়
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                    {new Date(selectedReturn.date).toLocaleDateString('bn-BD')} {selectedReturn.time}
+                    {formatDate(selectedReturn.date)} {selectedReturn.time}
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: 'right' }}>
@@ -709,8 +708,8 @@ const ReturnsPage = () => {
                         <TableCell align="right" sx={{ py: 1 }}>
                           {item.returnedQuantity} {item.unit}
                         </TableCell>
-                        <TableCell align="right" sx={{ py: 1 }}>৳{item.price.toLocaleString('bn-BD')}</TableCell>
-                        <TableCell align="right" sx={{ py: 1, fontWeight: 500 }}>৳{(item.price * item.returnedQuantity).toLocaleString('bn-BD')}</TableCell>
+                        <TableCell align="right" sx={{ py: 1 }}>{formatMoney(item.price)}</TableCell>
+                        <TableCell align="right" sx={{ py: 1, fontWeight: 500 }}>{formatMoney((item.price * item.returnedQuantity))}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -733,7 +732,7 @@ const ReturnsPage = () => {
                     ফেরত পরিমাণ:
                   </Typography>
                   <Typography variant="h6" sx={{ fontWeight: 700, color: 'error.main' }}>
-                    ৳{selectedReturn.refundAmount.toLocaleString('bn-BD')}
+                    {formatMoney(selectedReturn.refundAmount)}
                   </Typography>
                 </Box>
               </Box>
@@ -749,7 +748,7 @@ const ReturnsPage = () => {
                   </Typography>
                   {selectedReturn.approvedDate && (
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                      তারিখ: {new Date(selectedReturn.approvedDate).toLocaleDateString('bn-BD')}
+                      তারিখ: {formatDate(selectedReturn.approvedDate)}
                     </Typography>
                   )}
                 </Box>
@@ -765,7 +764,7 @@ const ReturnsPage = () => {
                   </Typography>
                   {selectedReturn.approvedDate && (
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                      তারিখ: {new Date(selectedReturn.approvedDate).toLocaleDateString('bn-BD')}
+                      তারিখ: {formatDate(selectedReturn.approvedDate)}
                     </Typography>
                   )}
                 </Box>
@@ -902,13 +901,6 @@ const ReturnsPage = () => {
             }}
           >
             প্রিন্ট করুন
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={() => handleDownload(selectedReturn)}
-          >
-            ডাউনলোড
           </Button>
         </DialogActions>
       </Dialog>

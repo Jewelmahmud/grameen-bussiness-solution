@@ -19,6 +19,9 @@ export function normalizeProduct(row) {
     mrp,
     discountPercent,
     featured: Boolean(row.is_featured),
+    onlineStock: row.online_stock != null ? Number(row.online_stock) : null,
+    averageRating: row.average_rating != null ? Number(row.average_rating) : 0,
+    reviewCount: row.review_count != null ? Number(row.review_count) : 0,
     seller: { id: row.business_uuid, name: row.business_name, logo: row.business_logo || null },
     category: {
       slug: row.marketplace_category_slug || null,
@@ -57,10 +60,13 @@ export function normalizeStore(row) {
 
 export function createMarketplaceApi(http) {
   return {
-    async listProducts({ category, search, page = 1, limit = PAGE_SIZE } = {}) {
+    async listProducts({ category, search, minPrice, maxPrice, sort, page = 1, limit = PAGE_SIZE } = {}) {
       const params = {};
       if (category) params.category = category;
       if (search && search.trim()) params.search = search.trim();
+      if (minPrice !== '' && minPrice != null) params.min_price = minPrice;
+      if (maxPrice !== '' && maxPrice != null) params.max_price = maxPrice;
+      if (sort) params.sort = sort;
       params.page = page;
       params.limit = limit;
 
@@ -105,6 +111,36 @@ export function createMarketplaceApi(http) {
     async listCategories() {
       const { data } = await http.get('/marketplace/categories');
       return (data.data || []).map(normalizeCategory);
+    },
+
+    async placeOrder(payload) {
+      const { data } = await http.post('/marketplace/checkout', payload);
+      return data.data;
+    },
+
+    async listBuyerOrders(params = {}) {
+      const { data } = await http.get('/marketplace/orders', { params });
+      return data.data || { items: [], total: 0 };
+    },
+
+    async getBuyerOrder(orderUuid) {
+      const { data } = await http.get(`/marketplace/orders/${encodeURIComponent(orderUuid)}`);
+      return data.data || null;
+    },
+
+    async requestReturn(orderUuid, reason) {
+      const { data } = await http.post(`/marketplace/orders/${encodeURIComponent(orderUuid)}/return`, { reason });
+      return data.data;
+    },
+
+    async listProductReviews(productId) {
+      const { data } = await http.get(`/marketplace/products/${encodeURIComponent(productId)}/reviews`);
+      return data.data || { items: [], average_rating: 0, review_count: 0 };
+    },
+
+    async submitProductReview(productId, payload) {
+      const { data } = await http.post(`/marketplace/products/${encodeURIComponent(productId)}/reviews`, payload);
+      return data.data;
     },
   };
 }

@@ -1,6 +1,7 @@
 /**
- * GiLab Auth server (single sign-on for the Grameen ecosystem).
- * Shoppers register and log in here; the access token is then sent to Grameen Business.
+ * Sign-in for the shopper's GiLab account (single sign-on for the Grameen ecosystem).
+ * The storefront never calls GiLab itself: these requests go to the Grameen Business API
+ * (/auth/...), which talks to GiLab and returns its access token.
  */
 export class GilabError extends Error {
   constructor(message, { code = 'UNKNOWN', status = null } = {}) {
@@ -32,12 +33,9 @@ function toGilabError(error) {
   });
 }
 
-export function createGilabApi(http, applicationId) {
+export function createGilabApi(http) {
   const headers = (accessToken) => ({
-    headers: {
-      'X-Application-ID': applicationId,
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
   });
 
   const post = async (path, body, accessToken) => {
@@ -56,7 +54,7 @@ export function createGilabApi(http, applicationId) {
       const credentials = phone
         ? { phone, password }
         : { email: String(identifier || '').trim().toLowerCase(), password };
-      const data = await post('/oauth/login', credentials);
+      const data = await post('/auth/login', credentials);
       return { user: data.user, tokens: data.tokens };
     },
 
@@ -67,32 +65,32 @@ export function createGilabApi(http, applicationId) {
       }
       const body = { phone: normalized, password, firstName, lastName };
       if (email && email.trim()) body.email = email.trim().toLowerCase();
-      const data = await post('/oauth/register', body);
+      const data = await post('/auth/register/customer', body);
       return data.user;
     },
 
     async verifyPhone({ phone, code }) {
-      return post('/oauth/verify-phone', { phone: normalizeBdPhone(phone) || phone, code });
+      return post('/auth/verify-phone', { phone: normalizeBdPhone(phone) || phone, code });
     },
 
     async resendPhoneCode(phone) {
-      return post('/oauth/resend-verification', { type: 'phone', phone: normalizeBdPhone(phone) || phone });
+      return post('/auth/resend-verification', { type: 'phone', phone: normalizeBdPhone(phone) || phone });
     },
 
     /** GiLab does not rotate refresh tokens, so the same one is kept. */
     async refresh(refreshToken) {
-      const data = await post('/oauth/refresh', { refreshToken });
+      const data = await post('/auth/refresh', { refreshToken });
       return { ...data.tokens, refreshToken };
     },
 
     async logout({ accessToken, refreshToken }) {
-      return post('/oauth/logout', { refreshToken }, accessToken);
+      return post('/auth/logout', { refreshToken }, accessToken);
     },
 
     async me(accessToken) {
       try {
-        const { data } = await http.get('/oauth/me', headers(accessToken));
-        return data.data;
+        const { data } = await http.get('/auth/me', headers(accessToken));
+        return data.user;
       } catch (error) {
         throw toGilabError(error);
       }

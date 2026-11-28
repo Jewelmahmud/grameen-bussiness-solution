@@ -407,18 +407,7 @@ const DeliveryPolicy = () => {
               গুরুত্বপূর্ণ তথ্য
             </Typography>
             <Grid container spacing={4}>
-              <Grid item xs={12} md={6}>
-                <Alert severity="info" sx={{ mb: 3 }}>
-                  <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-                    বিনামূল্যে ডেলিভারি
-                  </Typography>
-                  <Typography variant="body2">
-                    ৫০০ টাকার উপরে অর্ডারে একই বাজার থেকে বিনামূল্যে ডেলিভারি। 
-                    ১০০০ টাকার উপরে অর্ডারে একই উপজেলায় বিনামূল্যে ডেলিভারি।
-                  </Typography>
-                </Alert>
-              </Grid>
-              <Grid item xs={12} md={6}>
+              <Grid item xs={12}>
                 <Alert severity="success" sx={{ mb: 3 }}>
                   <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
                     যাতায়াত খরচ ভিত্তিক চার্জ

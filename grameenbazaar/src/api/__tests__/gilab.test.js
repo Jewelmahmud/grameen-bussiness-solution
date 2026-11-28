@@ -22,89 +22,104 @@ describe('normalizeBdPhone', () => {
   });
 });
 
-describe('GiLab API', () => {
-  const app = 'app-123';
-
-  it('logs in with a phone number and sends the application id', async () => {
+describe('sign-in API (the Grameen Business backend, which talks to GiLab)', () => {
+  it('logs in with a phone number', async () => {
     const http = fakeHttp({ success: true, user: USER, tokens: TOKENS });
-    const result = await createGilabApi(http, app).login({ identifier: '+8801712345678', password: 'secret12' });
-    expect(http.post).toHaveBeenCalledWith(
-      '/oauth/login',
-      { phone: '01712345678', password: 'secret12' },
-      { headers: { 'X-Application-ID': app } },
-    );
+    const result = await createGilabApi(http).login({ identifier: '+8801712345678', password: 'secret12' });
+    expect(http.post).toHaveBeenCalledWith('/auth/login', { phone: '01712345678', password: 'secret12' }, { headers: {} });
     expect(result).toEqual({ user: USER, tokens: TOKENS });
   });
 
   it('logs in with an email address', async () => {
     const http = fakeHttp({ success: true, user: USER, tokens: TOKENS });
-    await createGilabApi(http, app).login({ identifier: 'Rahima@Example.com ', password: 'secret12' });
+    await createGilabApi(http).login({ identifier: 'Rahima@Example.com ', password: 'secret12' });
     expect(http.post.mock.calls[0][1]).toEqual({ email: 'rahima@example.com', password: 'secret12' });
   });
 
-  it('turns GiLab errors into a GilabError with the code and server message', async () => {
+  it('turns server errors into a GilabError with the code and server message', async () => {
     const http = { post: jest.fn().mockRejectedValue(gilabError(401, 'VERIFICATION_REQUIRED', 'ফোন যাচাই করুন')) };
-    const error = await createGilabApi(http, app).login({ identifier: '01712345678', password: 'x' }).catch((e) => e);
+    const error = await createGilabApi(http).login({ identifier: '01712345678', password: 'x' }).catch((e) => e);
     expect(error).toBeInstanceOf(GilabError);
     expect(error.code).toBe('VERIFICATION_REQUIRED');
     expect(error.status).toBe(401);
     expect(error.message).toBe('ফোন যাচাই করুন');
   });
 
+  it('shows the backend message when there is no GiLab error code', async () => {
+    const http = { post: jest.fn().mockRejectedValue({ response: { status: 429, data: { success: false, code: 'RATE_LIMITED', message: 'পরে চেষ্টা করুন' } } }) };
+    const error = await createGilabApi(http).login({ identifier: '01712345678', password: 'x' }).catch((e) => e);
+    expect(error).toMatchObject({ code: 'RATE_LIMITED', status: 429, message: 'পরে চেষ্টা করুন' });
+  });
+
   it('reports a network failure as NETWORK_ERROR', async () => {
     const http = { post: jest.fn().mockRejectedValue(new Error('Network Error')) };
-    const error = await createGilabApi(http, app).login({ identifier: '01712345678', password: 'x' }).catch((e) => e);
+    const error = await createGilabApi(http).login({ identifier: '01712345678', password: 'x' }).catch((e) => e);
     expect(error.code).toBe('NETWORK_ERROR');
   });
 
   it('registers a shopper with a normalised phone number', async () => {
     const http = fakeHttp({ success: true, user: { ...USER, status: 'PENDING_VERIFICATION' } });
-    await createGilabApi(http, app).register({
+    await createGilabApi(http).register({
       phone: '+8801712345678', password: 'secret12', firstName: 'Rahima', lastName: 'Begum', email: '',
     });
     expect(http.post).toHaveBeenCalledWith(
-      '/oauth/register',
+      '/auth/register/customer',
       { phone: '01712345678', password: 'secret12', firstName: 'Rahima', lastName: 'Begum' },
-      { headers: { 'X-Application-ID': app } },
+      { headers: {} },
     );
   });
 
-  it('rejects registration with an invalid phone before calling GiLab', async () => {
+  it('rejects registration with an invalid phone before calling the server', async () => {
     const http = fakeHttp();
-    const error = await createGilabApi(http, app).register({ phone: '123', password: 'secret12' }).catch((e) => e);
+    const error = await createGilabApi(http).register({ phone: '123', password: 'secret12' }).catch((e) => e);
     expect(error.code).toBe('INVALID_PHONE');
     expect(http.post).not.toHaveBeenCalled();
   });
 
   it('verifies a phone with the SMS code', async () => {
     const http = fakeHttp({ success: true });
-    await createGilabApi(http, app).verifyPhone({ phone: '01712345678', code: '1234' });
-    expect(http.post).toHaveBeenCalledWith('/oauth/verify-phone', { phone: '01712345678', code: '1234' }, { headers: { 'X-Application-ID': app } });
+    await createGilabApi(http).verifyPhone({ phone: '01712345678', code: '1234' });
+    expect(http.post).toHaveBeenCalledWith('/auth/verify-phone', { phone: '01712345678', code: '1234' }, { headers: {} });
   });
 
   it('resends the phone code', async () => {
     const http = fakeHttp({ success: true });
-    await createGilabApi(http, app).resendPhoneCode('01712345678');
-    expect(http.post).toHaveBeenCalledWith('/oauth/resend-verification', { type: 'phone', phone: '01712345678' }, { headers: { 'X-Application-ID': app } });
+    await createGilabApi(http).resendPhoneCode('01712345678');
+    expect(http.post).toHaveBeenCalledWith('/auth/resend-verification', { type: 'phone', phone: '01712345678' }, { headers: {} });
   });
 
   it('refreshes the access token and keeps the same refresh token', async () => {
     const http = fakeHttp({ success: true, tokens: { accessToken: 'acc2', expiresIn: 900 } });
-    await expect(createGilabApi(http, app).refresh('ref')).resolves.toEqual({ accessToken: 'acc2', refreshToken: 'ref', expiresIn: 900 });
-    expect(http.post).toHaveBeenCalledWith('/oauth/refresh', { refreshToken: 'ref' }, { headers: { 'X-Application-ID': app } });
+    await expect(createGilabApi(http).refresh('ref')).resolves.toEqual({ accessToken: 'acc2', refreshToken: 'ref', expiresIn: 900 });
+    expect(http.post).toHaveBeenCalledWith('/auth/refresh', { refreshToken: 'ref' }, { headers: {} });
   });
 
   it('logs out by ending the session of the refresh token', async () => {
     const http = fakeHttp({ success: true });
-    await createGilabApi(http, app).logout({ accessToken: 'acc', refreshToken: 'ref' });
-    expect(http.post).toHaveBeenCalledWith('/oauth/logout', { refreshToken: 'ref' }, {
-      headers: { 'X-Application-ID': app, Authorization: 'Bearer acc' },
+    await createGilabApi(http).logout({ accessToken: 'acc', refreshToken: 'ref' });
+    expect(http.post).toHaveBeenCalledWith('/auth/logout', { refreshToken: 'ref' }, {
+      headers: { Authorization: 'Bearer acc' },
     });
   });
 
   it('loads the current user', async () => {
-    const http = fakeHttp({ success: true, data: USER });
-    await expect(createGilabApi(http, app).me('acc')).resolves.toEqual(USER);
-    expect(http.get).toHaveBeenCalledWith('/oauth/me', { headers: { 'X-Application-ID': app, Authorization: 'Bearer acc' } });
+    const http = fakeHttp({ success: true, user: USER });
+    await expect(createGilabApi(http).me('acc')).resolves.toEqual(USER);
+    expect(http.get).toHaveBeenCalledWith('/auth/me', { headers: { Authorization: 'Bearer acc' } });
+  });
+});
+
+describe('storefront servers', () => {
+  it('uses the Grameen Business API for sign-in and shopping, and no other server', () => {
+    const axios = require('axios');
+    const create = jest.spyOn(axios, 'create');
+    jest.isolateModules(() => {
+      jest.doMock('axios', () => axios);
+      require('../index');
+    });
+    const servers = create.mock.calls.map(([config]) => config.baseURL);
+    expect(servers.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(servers)).toEqual(new Set(['http://localhost:3040/api/v1']));
+    create.mockRestore();
   });
 });

@@ -14,6 +14,7 @@ import {
 import { batchApi, catalogApi, inventoryApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
 import { downloadCsv } from '../utils/csvExport';
+import { listAllProducts } from '../utils/allProducts';
 
 const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
 const bnNum = (n) => Number(Math.abs(n || 0)).toLocaleString('bn-BD');
@@ -105,7 +106,7 @@ const BatchExpiryPage = ({ api = batchApi, catalog = catalogApi, inventory = inv
     setAddOpen(true);
     try {
       const [prods, whs] = await Promise.all([
-        products.length ? Promise.resolve(products) : catalog.listProducts({ limit: 500 }),
+        products.length ? Promise.resolve(products) : listAllProducts(catalog),
         warehouses.length ? Promise.resolve(warehouses) : inventory.listWarehouses(),
       ]);
       setProducts(Array.isArray(prods) ? prods : []);

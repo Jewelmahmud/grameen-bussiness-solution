@@ -1,5 +1,5 @@
 const ModuleCategoryModel = require('../models/ModuleCategoryModel');
-const UploadService = require('../services/uploadService');
+const { storeCategoryImage } = require('../storage/categoryImage');
 
 /**
  * Module Category Controller - Resource endpoints for core.module_categories
@@ -64,13 +64,9 @@ class ModuleCategoryController {
       const payload = req.body || {};
       if (req.file) {
         try {
-          payload.image_url = await UploadService.upload(req.file.buffer, {
-            subdir: 'categories',
-            mimetype: req.file.mimetype,
-            originalName: req.file.originalname,
-          });
+          payload.image_url = await storeCategoryImage(req.file.buffer);
         } catch (uploadErr) {
-          return res.status(400).json({
+          return res.status(uploadErr.statusCode || 400).json({
             success: false,
             message: uploadErr.message || 'Image upload failed',
           });
@@ -100,13 +96,9 @@ class ModuleCategoryController {
       const payload = req.body || {};
       if (req.file) {
         try {
-          payload.image_url = await UploadService.upload(req.file.buffer, {
-            subdir: 'categories',
-            mimetype: req.file.mimetype,
-            originalName: req.file.originalname,
-          });
+          payload.image_url = await storeCategoryImage(req.file.buffer);
         } catch (uploadErr) {
-          return res.status(400).json({
+          return res.status(uploadErr.statusCode || 400).json({
             success: false,
             message: uploadErr.message || 'Image upload failed',
           });

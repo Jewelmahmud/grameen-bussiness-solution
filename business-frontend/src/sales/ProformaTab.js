@@ -8,8 +8,19 @@ import { apiMessage } from '../purchasing/purchaseData';
 import { printReportAsPdf } from '../utils/printReport';
 import SalesDocumentDialog from './SalesDocumentDialog';
 import { documentPrintOptions } from './salesDocData';
+import { formatDate, formatMoney } from '../utils/format';
+import ListExportButtons from '../components/ListExportButtons';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
+
+const COLUMNS = [
+  { label: 'নম্বর', value: (r) => r.order_number },
+  { label: 'তারিখ', value: (r) => r.order_date || '', text: (r) => formatDate(r.order_date) },
+  { label: 'ক্রেতা', value: (r) => r.customer_name || 'সাধারণ ক্রেতা' },
+  { label: 'বিক্রয়কর্মী', value: (r) => r.salesperson_name || '' },
+  { label: 'আইটেম', value: (r) => Number(r.item_count || 0) },
+  { label: 'মোট', value: (r) => Number(r.total_amount || 0), text: (r) => formatMoney(r.total_amount) },
+];
 
 /** Proforma invoices: a priced offer. It moves no stock, money or dues. */
 const ProformaTab = ({ api = salesApi, catalog = catalogApi, customers = customerApi, print = printReportAsPdf }) => {
@@ -51,7 +62,10 @@ const ProformaTab = ({ api = salesApi, catalog = catalogApi, customers = custome
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">প্রোফর্মা শুধু দামের প্রস্তাব: স্টক, টাকা বা বাকি বদলায় না।</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setNotice(''); setOpen(true); }}>নতুন প্রোফর্মা</Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <ListExportButtons title="প্রোফর্মা ইনভয়েস" filename="proformas" columns={COLUMNS} rows={rows || []} />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setNotice(''); setOpen(true); }}>নতুন প্রোফর্মা</Button>
+        </Stack>
       </Stack>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
@@ -75,7 +89,7 @@ const ProformaTab = ({ api = salesApi, catalog = catalogApi, customers = custome
             {(rows || []).map((r) => (
               <TableRow key={r.order_uuid}>
                 <TableCell sx={{ fontWeight: 600 }}>{r.order_number}</TableCell>
-                <TableCell>{r.order_date}</TableCell>
+                <TableCell>{formatDate(r.order_date)}</TableCell>
                 <TableCell>{r.customer_name || 'সাধারণ ক্রেতা'}</TableCell>
                 <TableCell>{r.salesperson_name || '—'}</TableCell>
                 <TableCell align="right">{r.item_count}</TableCell>

@@ -10,6 +10,7 @@ import CollectDueDialog from './CollectDueDialog';
 import WriteOffDialog from './WriteOffDialog';
 import ReceivableAgeingTab from './ReceivableAgeingTab';
 import AdvanceTab from './AdvanceTab';
+import useUrlParams from '../utils/useUrlParams';
 import ReminderDialog from './ReminderDialog';
 import {
   buildCustomerPayload, customerProblem, eventLabel, money, monthRange, normalizeDueRow, normalizeStatement,
@@ -135,6 +136,10 @@ const NewCustomerDialog = ({ open, onClose, onSaved, api }) => {
 const HalkhataPage = ({ api = defaultApi }) => {
   const [activeTab, setActiveTab] = useState(0);
   const [ageingVersion, setAgeingVersion] = useState(0);
+  useUrlParams((params) => {
+    const tab = ['dues', 'ageing', 'advance'].indexOf(params.get('tab'));
+    if (tab >= 0) setActiveTab(tab);
+  });
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState([]);
   const [loaded, setLoaded] = useState(false);

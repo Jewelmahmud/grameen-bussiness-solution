@@ -7,13 +7,14 @@ import ApprovalRulesForm from './ApprovalRulesForm';
 import { canDecide, kindLabel, statusColor, statusLabel } from './approvalData';
 import { approvalApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
+import { formatMoney } from '../utils/format';
 
 const ACTIONS = {
   approve: { label: 'অনুমোদন দিন', done: 'অনুমোদন দেওয়া হয়েছে', color: 'success' },
   reject: { label: 'প্রত্যাখ্যান', done: 'প্রত্যাখ্যান করা হয়েছে', color: 'error' },
 };
 
-const money = (v) => `৳${Number(v || 0).toLocaleString('bn-BD')}`;
+const money = (v) => formatMoney(v);
 
 /** The approval queue of the active business. `member` is the staff membership, or null for the owner. */
 const ApprovalsPage = ({ api = approvalApi, member = null }) => {

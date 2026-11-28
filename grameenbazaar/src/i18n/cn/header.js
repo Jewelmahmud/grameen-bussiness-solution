@@ -44,6 +44,7 @@ const headerCn = {
   profileMenu: {
     login: '登录',
     register: '注册',
+    logout: '退出登录',
     myAccount: '我的账户',
     storeDashboard: '商店仪表板',
     adminDashboard: '管理员仪表板',

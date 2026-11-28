@@ -113,12 +113,25 @@ describe('marketplace API: stores', () => {
 });
 
 describe('Shopper account page', () => {
-  it('shows the signed-in account and says what is not open yet', () => {
+  it('shows the signed-in account and loads buyer orders', async () => {
     mockUser = { firstName: 'রহিমা', lastName: 'বেগম', phone: '01712345678', email: 'r@example.com' };
-    at('/customer/dashboard', <CustomerDashboard />, '/customer/dashboard');
+    const fakeApi = {
+      listBuyerOrders: jest.fn().mockResolvedValue({
+        items: [{
+          order_uuid: 'o1',
+          order_number: 'GB-202611-0001',
+          business_name: 'Karim Store',
+          order_date: '2026-11-28',
+          item_count: 2,
+          total_amount: 500,
+          fulfillment_status: 'placed',
+        }],
+      }),
+    };
+    at('/customer/dashboard', <CustomerDashboard api={fakeApi} />, '/customer/dashboard');
     expect(screen.getByText('রহিমা বেগম')).toBeInTheDocument();
     expect(screen.getByText('01712345678')).toBeInTheDocument();
-    expect(screen.getByText(/অর্ডার, ঠিকানা ও পেমেন্ট এখনো চালু হয়নি/)).toBeInTheDocument();
+    expect(await screen.findByText('GB-202611-0001')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'কার্ট দেখুন' })).toHaveAttribute('href', '/cart');
   });
 });

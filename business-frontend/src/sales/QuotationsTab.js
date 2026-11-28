@@ -11,8 +11,19 @@ import SalesDocumentDialog from './SalesDocumentDialog';
 import SerialEntryDialog from '../pos/SerialEntryDialog';
 import PaymentChoice, { EMPTY_PAYMENT, paymentFields } from './PaymentChoice';
 import { documentPrintOptions } from './salesDocData';
+import { formatDate, formatMoney } from '../utils/format';
+import ListExportButtons from '../components/ListExportButtons';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
+
+const COLUMNS = [
+  { label: 'নম্বর', value: (r) => r.order_number },
+  { label: 'তারিখ', value: (r) => r.order_date || '', text: (r) => formatDate(r.order_date) },
+  { label: 'ক্রেতা', value: (r) => r.customer_name || 'সাধারণ ক্রেতা' },
+  { label: 'আইটেম', value: (r) => Number(r.item_count || 0) },
+  { label: 'মোট', value: (r) => Number(r.total_amount || 0), text: (r) => formatMoney(r.total_amount) },
+  { label: 'অবস্থা', value: (r) => (r.status === 'confirmed' ? 'রূপান্তরিত' : 'অপেক্ষমাণ') },
+];
 
 const QuotationsTab = ({
   api = salesApi, catalog = catalogApi, customers = customerApi, print = printReportAsPdf, onConverted,
@@ -110,9 +121,12 @@ const QuotationsTab = ({
         <Typography variant="body2" color="text.secondary">
           কোটেশন স্টক কমায় না; বিক্রয়ে রূপান্তর করলে স্টক ও হিসাব আপডেট হবে।
         </Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <ListExportButtons title="কোটেশন" filename="quotations" columns={COLUMNS} rows={quotations} />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
           নতুন কোটেশন
         </Button>
+        </Stack>
       </Stack>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -137,7 +151,7 @@ const QuotationsTab = ({
             ) : quotations.map((q) => (
               <TableRow key={q.order_uuid}>
                 <TableCell sx={{ fontWeight: 600 }}>{q.order_number}</TableCell>
-                <TableCell>{q.order_date}</TableCell>
+                <TableCell>{formatDate(q.order_date)}</TableCell>
                 <TableCell>{q.customer_name || 'সাধারণ ক্রেতা'}</TableCell>
                 <TableCell align="right">{q.item_count}</TableCell>
                 <TableCell align="right">{money(q.total_amount)}</TableCell>

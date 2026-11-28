@@ -5,18 +5,18 @@ import { marketplace } from '../api';
  * Products from the Grameen Business marketplace API, with paging.
  * `api` can be replaced in tests.
  */
-export function useProducts({ category, search } = {}, api = marketplace) {
+export function useProducts({ category, search, minPrice, maxPrice, sort } = {}, api = marketplace) {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ items: [], total: 0, limit: 20, loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
 
   // New filters start again from the first page.
-  useEffect(() => { setPage(1); }, [category, search]);
+  useEffect(() => { setPage(1); }, [category, search, minPrice, maxPrice, sort]);
 
   useEffect(() => {
     let current = true;
     setState((s) => ({ ...s, loading: true, error: null }));
-    api.listProducts({ category, search, page })
+    api.listProducts({ category, search, minPrice, maxPrice, sort, page })
       .then((result) => {
         if (current) setState({ items: result.items, total: result.total, limit: result.limit || 20, loading: false, error: null });
       })
@@ -24,7 +24,7 @@ export function useProducts({ category, search } = {}, api = marketplace) {
         if (current) setState((s) => ({ ...s, items: [], loading: false, error }));
       });
     return () => { current = false; };
-  }, [api, category, search, page, attempt]);
+  }, [api, category, search, minPrice, maxPrice, sort, page, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

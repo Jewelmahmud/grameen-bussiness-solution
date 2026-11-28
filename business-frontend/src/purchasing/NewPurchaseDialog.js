@@ -6,6 +6,7 @@ import { Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import { catalogApi, inventoryApi, purchasingApi } from '../services/ErpApiService';
 import { apiMessage, buildPurchasePayload } from './purchaseData';
 import { defaultDueDate } from '../halkhata/paymentTerms';
+import { formatMoney } from '../utils/format';
 
 /** What the dialog calls by default: suppliers and the order from purchasing, warehouses from inventory, products from the catalog. */
 export const defaultPurchaseApi = {
@@ -135,7 +136,7 @@ const NewPurchaseDialog = ({ open, onClose, onCreated, order = null, api = defau
         <TextField type="date" label="পরিশোধের তারিখ" InputLabelProps={{ shrink: true }} sx={{ mt: 2, minWidth: 240 }}
           value={dueDate ?? termDate} onChange={(e) => setDueDate(e.target.value)}
           helperText={termDate ? 'ফাঁকা রাখলে সরবরাহকারীর মেয়াদ অনুযায়ী' : 'ফাঁকা রাখলে কোনো তারিখ থাকবে না'} />
-        <Typography sx={{ mt: 2, fontWeight: 600 }}>মোট: ৳{total.toLocaleString('bn-BD')}</Typography>
+        <Typography sx={{ mt: 2, fontWeight: 600 }}>মোট: {formatMoney(total)}</Typography>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>বাতিল</Button>

@@ -1,4 +1,5 @@
 const ProductModel = require('../models/ProductModel');
+const ProductImageModel = require('../models/ProductImageModel');
 
 /**
  * Product Controller - Handles catalog/product-related requests
@@ -142,6 +143,8 @@ class ProductController {
     try {
       const { productUuid } = req.params;
 
+      // Read first: once the product is gone its image rows may be gone with it.
+      const imageKeys = await ProductImageModel.keysOf(productUuid);
       const deleted = await ProductModel.deleteProduct(productUuid);
       if (!deleted) {
         return res.status(404).json({
@@ -149,6 +152,9 @@ class ProductController {
           message: 'পণ্য পাওয়া যায়নি'
         });
       }
+      // The product is deleted either way; a failed clean-up only leaves unused files behind.
+      await ProductImageModel.purge(productUuid, imageKeys)
+        .catch((error) => console.error('[Catalog] Image clean-up error:', error.message));
 
       return res.json({
         success: true,

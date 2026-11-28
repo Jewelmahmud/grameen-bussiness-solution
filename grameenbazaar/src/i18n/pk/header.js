@@ -44,6 +44,7 @@ const headerPk = {
 	profileMenu: {
 		login: 'لاگ اِن',
 		register: 'رجسٹر',
+		logout: 'لاگ آؤٹ',
 		myAccount: 'میرا اکاؤنٹ',
 		storeDashboard: 'اسٹور ڈیش بورڈ',
 		adminDashboard: 'ایڈمن ڈیش بورڈ',

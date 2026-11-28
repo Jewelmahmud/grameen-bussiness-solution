@@ -3,6 +3,7 @@ const router = express.Router();
 const marketplaceCategoryController = require('../controllers/marketplaceCategoryController');
 const marketplaceBrandController    = require('../controllers/marketplaceBrandController');
 const marketplaceProductController  = require('../controllers/marketplaceProductController');
+const MarketplaceOrderController    = require('../controllers/marketplaceOrderController');
 const InputValidation = require('../middleware/inputValidation');
 
 /**
@@ -33,11 +34,38 @@ router.get(
   (req, res) => marketplaceProductController.getProduct(req, res),
 );
 
+router.get(
+  '/products/:productUuid/reviews',
+  InputValidation.validate({ params: { productUuid: { type: 'uuid' } } }),
+  (req, res) => marketplaceProductController.getReviews(req, res),
+);
+
+router.post(
+  '/products/:productUuid/reviews',
+  InputValidation.validate({ params: { productUuid: { type: 'uuid' } } }),
+  (req, res) => marketplaceProductController.addReview(req, res),
+);
+
 // GET /api/v1/marketplace/businesses/:businessUuid/products
 router.get(
   '/businesses/:businessUuid/products',
   InputValidation.validate({ params: { businessUuid: { type: 'uuid' } } }),
   (req, res) => marketplaceProductController.getProductsByBusiness(req, res),
+);
+
+// ── Authenticated Buyer Checkout & Orders (Phase 8 S10) ──────────────────────
+
+router.post('/checkout', (req, res) => MarketplaceOrderController.checkout(req, res));
+router.get('/orders', (req, res) => MarketplaceOrderController.listBuyerOrders(req, res));
+router.get(
+  '/orders/:orderUuid',
+  InputValidation.validate({ params: { orderUuid: { type: 'uuid' } } }),
+  (req, res) => MarketplaceOrderController.getBuyerOrder(req, res),
+);
+router.post(
+  '/orders/:orderUuid/return',
+  InputValidation.validate({ params: { orderUuid: { type: 'uuid' } } }),
+  (req, res) => MarketplaceOrderController.requestReturn(req, res),
 );
 
 module.exports = router;

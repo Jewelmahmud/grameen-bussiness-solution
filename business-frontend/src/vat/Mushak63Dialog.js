@@ -6,8 +6,9 @@ import {
 import { Print as PrintIcon } from '@mui/icons-material';
 import { reportApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 
 const Mushak63Dialog = ({ open, orderUuid, api = reportApi, onClose }) => {
   const [doc, setDoc] = useState(null);

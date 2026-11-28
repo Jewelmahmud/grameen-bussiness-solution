@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import { purchasingApi } from '../services/ErpApiService';
 import { PAYMENT_METHODS, apiMessage, buildPaymentPayload } from './purchaseData';
+import { formatMoney } from '../utils/format';
 
 /** Pay the supplier against an order: starts at everything still owed, never above it. */
 const PayPurchaseDialog = ({ open, po, onClose, onPaid, api = purchasingApi }) => {
@@ -41,7 +42,7 @@ const PayPurchaseDialog = ({ open, po, onClose, onPaid, api = purchasingApi }) =
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {po && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            মোট ৳{po.total.toLocaleString('bn-BD')} · পরিশোধ ৳{po.paid.toLocaleString('bn-BD')} · বাকি ৳{po.payable.toLocaleString('bn-BD')}
+            মোট {formatMoney(po.total)} · পরিশোধ {formatMoney(po.paid)} · বাকি {formatMoney(po.payable)}
           </Typography>
         )}
         <Stack spacing={2}>

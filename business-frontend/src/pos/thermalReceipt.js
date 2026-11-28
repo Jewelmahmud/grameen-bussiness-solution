@@ -2,17 +2,21 @@
  * Pure thermal receipt layout builder (80mm / 58mm) and browser print helper for Web POS.
  */
 import { SPLIT_METHODS } from './splitPayment';
+import { formatDate, formatMoney, formatTime } from '../utils/format';
 
 export const RECEIPT_PROFILES = {
   '80mm': { id: '80mm', label: '৮০ মিমি (স্ট্যান্ডার্ড)', widthMm: 80, contentMm: 72, fontSizePx: 12 },
   '58mm': { id: '58mm', label: '৫৮ মিমি (মিনি)', widthMm: 58, contentMm: 50, fontSizePx: 10 },
 };
 
-const PAYMENT_LABELS = {
+export const PAYMENT_LABELS = {
   cash: 'নগদ (Cash)',
   card: 'কার্ড (Card)',
   mobile: 'মোবাইল ব্যাংকিং',
   mobile_banking: 'মোবাইল ব্যাংকিং',
+  bank: 'ব্যাংক ট্রান্সফার',
+  bank_transfer: 'ব্যাংক ট্রান্সফার',
+  credit: 'বাকি',
   halkhata: 'বাকি (হালখাতা)',
   split: 'একাধিক পেমেন্ট (Split)',
 };
@@ -52,24 +56,12 @@ export function saveReceiptProfile(businessId, profileId) {
   return safe;
 }
 
-function formatMoney(n) {
-  return `৳${Number(n || 0).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+const money = (n) => formatMoney(n, { decimals: 2 });
 
 function formatDateTime(value) {
   const d = value ? new Date(value) : new Date();
   if (Number.isNaN(d.getTime())) return '';
-  try {
-    return d.toLocaleString('bn-BD', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return d.toISOString().slice(0, 16).replace('T', ' ');
-  }
+  return `${formatDate(d)} ${formatTime(d)}`;
 }
 
 export function buildReceiptData({
@@ -83,6 +75,8 @@ export function buildReceiptData({
   business = null,
   cashierName = '',
   printedAt = null,
+  texts = null,
+  taxAmount = 0,
 } = {}) {
   const items = (cart || []).map((item) => {
     const qty = Number(item.quantity || 0);
@@ -103,7 +97,8 @@ export function buildReceiptData({
 
   const subtotal = Number(items.reduce((s, it) => s + it.lineTotal, 0).toFixed(2));
   const discount = Number(Math.max(0, Number(discountAmount || 0)).toFixed(2));
-  const computedTotal = Number(Math.max(0, subtotal - discount).toFixed(2));
+  const tax = Number(Math.max(0, Number(taxAmount || 0)).toFixed(2));
+  const computedTotal = Number(Math.max(0, subtotal - discount + tax).toFixed(2));
   const serverTotal = order && order.total_amount !== undefined && order.total_amount !== null
     ? Number(order.total_amount)
     : null;
@@ -122,7 +117,8 @@ export function buildReceiptData({
   return {
     orderNumber: order?.order_number || order?.invoice_number || 'POS-RECEIPT',
     createdAt: formatDateTime(printedAt || order?.created_at),
-    businessName: business?.business_name_bn || business?.business_name_en || business?.name || 'গ্রামীণ বিজনেস',
+    businessName: business?.business_name_bn || business?.business_name || business?.business_name_en || business?.name
+      || 'গ্রামীণ বিজনেস',
     businessAddress: business?.address || '',
     businessPhone: business?.phone || business?.contact_phone || '',
     businessBin: business?.bin_number || business?.tax_id || '',
@@ -135,8 +131,10 @@ export function buildReceiptData({
     items,
     subtotal,
     discount,
+    tax,
     total,
-    footerNote: 'ধন্যবাদ! আবার আসবেন।',
+    headerNote: texts?.header || '',
+    footerNote: texts?.footer || 'ধন্যবাদ! আবার আসবেন।',
   };
 }
 
@@ -150,16 +148,16 @@ export function buildThermalReceiptHtml(receipt, profileId = '80mm') {
       <tr>
         <td class="col-item">
           <div class="item-name">${escapeHtml(item.name)}</div>
-          <div class="item-meta">${escapeHtml(item.quantity)} × ${escapeHtml(formatMoney(item.price))}</div>
+          <div class="item-meta">${escapeHtml(item.quantity)} × ${escapeHtml(money(item.price))}</div>
           ${serialsHtml}
         </td>
-        <td class="col-amt">${escapeHtml(formatMoney(item.lineTotal))}</td>
+        <td class="col-amt">${escapeHtml(money(item.lineTotal))}</td>
       </tr>`;
   }).join('');
 
   const splitHtml = receipt.splitBreakdown && receipt.splitBreakdown.length > 0
     ? `<div class="split-box">${receipt.splitBreakdown.map((s) => (
-      `<div class="row"><span>${escapeHtml(s.label)}</span><span>${escapeHtml(formatMoney(s.amount))}</span></div>`
+      `<div class="row"><span>${escapeHtml(s.label)}</span><span>${escapeHtml(money(s.amount))}</span></div>`
     )).join('')}</div>`
     : '';
 
@@ -195,6 +193,7 @@ export function buildThermalReceiptHtml(receipt, profileId = '80mm') {
     .total-row { font-size: ${profile.fontSizePx + 2}px; font-weight: 700; margin-top: 2px; }
     .split-box { margin-top: 3px; padding-left: 6px; font-size: ${Math.max(9, profile.fontSizePx - 1)}px; }
     .footer { margin-top: 8px; text-align: center; font-size: ${Math.max(9, profile.fontSizePx - 1)}px; }
+    .note, .footer { white-space: pre-line; }
   </style>
 </head>
 <body>
@@ -203,6 +202,7 @@ export function buildThermalReceiptHtml(receipt, profileId = '80mm') {
     ${receipt.businessAddress ? `<div class="muted">${escapeHtml(receipt.businessAddress)}</div>` : ''}
     ${receipt.businessPhone ? `<div class="muted">ফোন: ${escapeHtml(receipt.businessPhone)}</div>` : ''}
     ${receipt.businessBin ? `<div class="muted">BIN: ${escapeHtml(receipt.businessBin)}</div>` : ''}
+    ${receipt.headerNote ? `<div class="muted note">${escapeHtml(receipt.headerNote)}</div>` : ''}
   </div>
   <div class="sep"></div>
   <div class="row"><span>রসিদ নং:</span><span class="bold">${escapeHtml(receipt.orderNumber)}</span></div>
@@ -216,9 +216,10 @@ export function buildThermalReceiptHtml(receipt, profileId = '80mm') {
     </tbody>
   </table>
   <div class="sep"></div>
-  <div class="row"><span>উপ-মোট:</span><span>${escapeHtml(formatMoney(receipt.subtotal))}</span></div>
-  ${receipt.discount > 0 ? `<div class="row"><span>ছাড়:</span><span>-${escapeHtml(formatMoney(receipt.discount))}</span></div>` : ''}
-  <div class="row total-row"><span>সর্বমোট:</span><span>${escapeHtml(formatMoney(receipt.total))}</span></div>
+  <div class="row"><span>উপ-মোট:</span><span>${escapeHtml(money(receipt.subtotal))}</span></div>
+  ${receipt.discount > 0 ? `<div class="row"><span>ছাড়:</span><span>-${escapeHtml(money(receipt.discount))}</span></div>` : ''}
+  ${receipt.tax > 0 ? `<div class="row"><span>ভ্যাট/কর:</span><span>${escapeHtml(money(receipt.tax))}</span></div>` : ''}
+  <div class="row total-row"><span>সর্বমোট:</span><span>${escapeHtml(money(receipt.total))}</span></div>
   <div class="sep"></div>
   <div class="row"><span>পেমেন্ট:</span><span class="bold">${escapeHtml(receipt.paymentLabel)}</span></div>
   ${splitHtml}

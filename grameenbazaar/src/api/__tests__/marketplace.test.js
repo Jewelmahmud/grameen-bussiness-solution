@@ -33,6 +33,9 @@ describe('normalizeProduct', () => {
       mrp: 500,
       discountPercent: 14,
       featured: true,
+      onlineStock: null,
+      averageRating: 0,
+      reviewCount: 0,
       seller: { id: 'b-1', name: 'Karim Store', logo: 'https://cdn.example/logo.png' },
       category: { slug: 'food-bazar', name: 'খাদ্য বাজার', nameEn: 'Food Bazar' },
     });

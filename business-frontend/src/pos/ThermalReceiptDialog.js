@@ -11,8 +11,9 @@ import {
   printHtmlDocument,
   saveReceiptProfile,
 } from './thermalReceipt';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (n) => formatMoney(n, { decimals: 2 });
 
 const ThermalReceiptDialog = ({
   open,
@@ -93,6 +94,11 @@ const ThermalReceiptDialog = ({
                 ফোন: {receipt.businessPhone}
               </Typography>
             )}
+            {receipt.headerNote && (
+              <Typography variant="caption" display="block" sx={{ fontFamily: 'inherit', whiteSpace: 'pre-line' }}>
+                {receipt.headerNote}
+              </Typography>
+            )}
           </Box>
 
           <Divider sx={{ borderStyle: 'dashed', my: 1 }} />
@@ -152,6 +158,12 @@ const ThermalReceiptDialog = ({
                 <span>-{money(receipt.discount)}</span>
               </Box>
             )}
+            {receipt.tax > 0 && (
+              <Box display="flex" justifyContent="space-between">
+                <span>ভ্যাট/কর:</span>
+                <span>{money(receipt.tax)}</span>
+              </Box>
+            )}
             <Box display="flex" justifyContent="space-between" fontWeight={700} fontSize="1.05em" pt={0.5}>
               <span>সর্বমোট:</span>
               <span>{money(receipt.total)}</span>
@@ -176,7 +188,7 @@ const ThermalReceiptDialog = ({
           )}
 
           <Divider sx={{ borderStyle: 'dashed', my: 1 }} />
-          <Typography variant="caption" display="block" textAlign="center" sx={{ fontFamily: 'inherit' }}>
+          <Typography variant="caption" display="block" textAlign="center" sx={{ fontFamily: 'inherit', whiteSpace: 'pre-line' }}>
             {receipt.footerNote}
           </Typography>
         </Paper>

@@ -44,6 +44,7 @@ const headerDe = {
 	profileMenu: {
 		login: 'Anmelden',
 		register: 'Registrieren',
+		logout: 'Abmelden',
 		myAccount: 'Mein Konto',
 		storeDashboard: 'Store-Dashboard',
 		adminDashboard: 'Admin-Dashboard',

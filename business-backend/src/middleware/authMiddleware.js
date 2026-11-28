@@ -77,7 +77,7 @@ class AuthMiddleware {
     }
 
     return authService
-      .getProfile(accessToken)
+      .getProfile(accessToken, { endUserIp: req.ip })
       .then((user) => {
         if (user && user.id) {
           meCache.set(key, user, ME_CACHE_TTL_MS);
@@ -107,7 +107,7 @@ class AuthMiddleware {
     let profile = profileCache.get(user.id);
     if (!profile) {
       try {
-        profile = await authService.getProfile(bearerToken(req));
+        profile = await authService.getProfile(bearerToken(req), { endUserIp: req.ip });
       } catch (err) {
         return res.status(502).json({ success: false, message: 'প্রোফাইল লোড করা যায়নি, পরে আবার চেষ্টা করুন' });
       }

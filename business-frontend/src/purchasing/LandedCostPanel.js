@@ -4,8 +4,9 @@ import {
 } from '@mui/material';
 import { purchasingApi } from '../services/ErpApiService';
 import { PAYMENT_METHODS, apiMessage } from './purchaseData';
+import { formatMoney } from '../utils/format';
 
-const money = (n) => `৳${Number(n || 0).toLocaleString('bn-BD')}`;
+const money = (n) => formatMoney(n);
 export const COST_TYPES = [
   ['freight', 'পরিবহন'], ['customs', 'শুল্ক'], ['insurance', 'বীমা'], ['handling', 'ওঠানামা'], ['other', 'অন্যান্য'],
 ];

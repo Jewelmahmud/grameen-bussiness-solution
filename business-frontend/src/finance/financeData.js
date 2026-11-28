@@ -1,5 +1,6 @@
 /** Expenses and the cash book: mapping the API shapes and building what the pages send. */
 import { PAYMENT_METHODS } from '../purchasing/purchaseData';
+import { formatMoney } from '../utils/format';
 
 export { PAYMENT_METHODS };
 
@@ -73,7 +74,4 @@ export function monthRange(now = new Date()) {
   return { start: `${end.slice(0, 7)}-01`, end };
 }
 
-export const money = (n) => {
-  const v = Number(n || 0);
-  return `${v < 0 ? '-' : ''}৳${Math.abs(v).toLocaleString('bn-BD')}`;
-};
+export const money = (n) => formatMoney(n);

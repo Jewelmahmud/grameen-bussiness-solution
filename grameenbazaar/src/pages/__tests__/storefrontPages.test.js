@@ -9,6 +9,7 @@ import ProductPage from '../ProductPage';
 
 jest.mock('../../components/Header', () => () => null);
 jest.mock('../../components/Footer', () => () => null);
+jest.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 
 const RICE = {
   id: '0f4c3a8e-1111-4c1d-9a7a-000000000001',
@@ -84,14 +85,14 @@ describe('SearchPage', () => {
     const api = fakeApi();
     renderAt(`/search?${param}=rice`, api);
     expect(await screen.findByText('Miniket Rice 5kg')).toBeInTheDocument();
-    expect(api.listProducts).toHaveBeenCalledWith({ category: undefined, search: 'rice', page: 1 });
+    expect(api.listProducts).toHaveBeenCalledWith(expect.objectContaining({ category: undefined, search: 'rice', page: 1 }));
     expect(screen.getByRole('heading', { name: /rice/ })).toBeInTheDocument();
   });
 
   it('asks for a search term and does not call the API without one', () => {
     const api = fakeApi();
     renderAt('/search', api);
-    expect(screen.getByText('কী খুঁজছেন লিখুন')).toBeInTheDocument();
+    expect(screen.getByText(/কী খুঁজছেন লিখুন/)).toBeInTheDocument();
     expect(api.listProducts).not.toHaveBeenCalled();
   });
 

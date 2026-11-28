@@ -127,6 +127,17 @@ describe('AuthProvider (GiLab)', () => {
     expect(store.get()).toBeNull();
   });
 
+  it('gets a new access token to end the server session when the old one has expired', async () => {
+    let t = 1_000_000;
+    const { result, gilab, store } = setup({ now: () => t, prefill: (s) => s.save(TOKENS, USER) });
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+    t += 901_000;
+    await act(() => result.current.logout());
+    expect(gilab.refresh).toHaveBeenCalledWith('ref');
+    expect(gilab.logout).toHaveBeenCalledWith({ accessToken: 'acc2', refreshToken: 'ref' });
+    expect(store.get()).toBeNull();
+  });
+
   it('becomes signed out when the API client reports a failed refresh', async () => {
     const { result } = setup({ prefill: (s) => s.save(TOKENS, USER) });
     await waitFor(() => expect(result.current.isAuthenticated).toBe(true));

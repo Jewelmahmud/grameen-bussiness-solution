@@ -14,7 +14,10 @@
     "db:migrate": "node src/database/migrate.js",
     "db:seed": "node src/database/seed.js",
     "db:seed:taxonomy": "node scripts/seedTaxonomy.js",
-    "db:reset": "node src/database/reset.js"
+    "db:reset": "node src/database/reset.js",
+    "db:counts": "node src/database/rowCounts.js",
+    "db:relink": "node src/database/relink.js",
+    "storage:smoke": "node src/storage/smoke.js"
   },
   "keywords": [
     "inventory",
@@ -25,6 +28,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
     "axios": "^1.13.2",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
@@ -35,7 +39,8 @@
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "multer": "^2.1.1",
-    "pg": "^8.11.3"
+    "pg": "^8.11.3",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "eslint": "^8.56.0",

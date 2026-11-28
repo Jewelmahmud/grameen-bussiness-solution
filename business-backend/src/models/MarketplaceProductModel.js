@@ -1,5 +1,24 @@
 const SafeQuery = require('../utils/safeQuery');
 const SecurityUtils = require('../utils/security');
+const marketplaceRules = require('../marketplace/marketplaceRules');
+
+function enrichPublicProduct(row) {
+  if (!row) return row;
+  const attrs = row.attributes && typeof row.attributes === 'object' ? row.attributes : {};
+  const mpConfig = attrs.marketplace && typeof attrs.marketplace === 'object' ? attrs.marketplace : {};
+  const sellingPrice = Number(row.selling_price) || 0;
+  const onlinePrice = row.online_price != null ? Number(row.online_price) : null;
+  const liveStock = Number(row.live_stock) || 0;
+  const reviews = Array.isArray(mpConfig.reviews) ? mpConfig.reviews : [];
+  const revSummary = marketplaceRules.summarizeReviews(reviews);
+  return {
+    ...row,
+    effective_price: onlinePrice != null ? onlinePrice : sellingPrice,
+    online_stock: marketplaceRules.computeOnlineStock(liveStock, mpConfig),
+    average_rating: revSummary.average_rating,
+    review_count: revSummary.review_count,
+  };
+}
 
 /**
  * Marketplace Product Model
@@ -53,6 +72,24 @@ class MarketplaceProductModel {
       idx++;
     }
 
+    // Price range filters (effective online price)
+    if (options.min_price != null && Number.isFinite(Number(options.min_price))) {
+      conditions.push(`COALESCE(p.online_price, p.selling_price) >= $${idx++}`);
+      params.push(Number(options.min_price));
+    }
+    if (options.max_price != null && Number.isFinite(Number(options.max_price))) {
+      conditions.push(`COALESCE(p.online_price, p.selling_price) <= $${idx++}`);
+      params.push(Number(options.max_price));
+    }
+
+    const SORT_SQL = {
+      featured: 'p.is_featured DESC, p.created_at DESC',
+      newest: 'p.created_at DESC',
+      price_asc: 'COALESCE(p.online_price, p.selling_price) ASC, p.created_at DESC',
+      price_desc: 'COALESCE(p.online_price, p.selling_price) DESC, p.created_at DESC',
+    };
+    const orderBy = SORT_SQL[options.sort] || SORT_SQL.featured;
+
     const where = 'WHERE ' + conditions.join(' AND ');
     const limit  = Math.min(parseInt(options.limit  ?? 20, 10), 100);
     const offset = (Math.max(parseInt(options.page ?? 1, 10), 1) - 1) * limit;
@@ -79,7 +116,8 @@ class MarketplaceProductModel {
         mc.name_en AS marketplace_category_name_en,
         mc.slug    AS marketplace_category_slug,
         cm.confidence,
-        cm.mapping_source
+        cm.mapping_source,
+        COALESCE((SELECT SUM(s.quantity) FROM inventory.stock s WHERE s.product_uuid = p.product_uuid AND s.business_uuid = p.business_uuid), 0) AS live_stock
       FROM catalog.products p
       JOIN business.businesses b ON b.business_uuid = p.business_uuid
       LEFT JOIN catalog.category_marketplace_mapping cm
@@ -89,7 +127,7 @@ class MarketplaceProductModel {
       LEFT JOIN marketplace.categories mc
         ON mc.category_uuid = COALESCE(cm.marketplace_category_uuid, btm.marketplace_category_uuid)
       ${where}
-      ORDER BY p.is_featured DESC, p.created_at DESC
+      ORDER BY ${orderBy}
       LIMIT $${idx} OFFSET $${idx + 1}
     `;
     params.push(limit, offset);
@@ -111,7 +149,7 @@ class MarketplaceProductModel {
     ]);
 
     return {
-      products: data.rows || [],
+      products: (data.rows || []).map(enrichPublicProduct),
       total: parseInt(count.rows[0]?.total ?? 0, 10),
       page:  Math.max(parseInt(options.page ?? 1, 10), 1),
       limit,
@@ -138,7 +176,8 @@ class MarketplaceProductModel {
         COALESCE(cm.marketplace_category_uuid, btm.marketplace_category_uuid) AS marketplace_category_uuid,
         mc.name    AS marketplace_category_name,
         mc.name_en AS marketplace_category_name_en,
-        mc.slug    AS marketplace_category_slug
+        mc.slug    AS marketplace_category_slug,
+        COALESCE((SELECT SUM(s.quantity) FROM inventory.stock s WHERE s.product_uuid = p.product_uuid AND s.business_uuid = p.business_uuid), 0) AS live_stock
       FROM catalog.products p
       JOIN business.businesses b ON b.business_uuid = p.business_uuid
       LEFT JOIN catalog.category_marketplace_mapping cm ON cm.category_uuid = p.category_uuid
@@ -153,7 +192,14 @@ class MarketplaceProductModel {
       LIMIT 1
     `;
     const result = await SafeQuery.execute(query, [productUuid]);
-    return result.rows[0] || null;
+    const row = result.rows[0];
+    if (!row) return null;
+    const uploaded = await SafeQuery.execute(
+      'SELECT image_url FROM catalog.product_images WHERE product_uuid = $1 ORDER BY display_order, id',
+      [productUuid],
+    );
+    const urls = (uploaded.rows || []).map((r) => r.image_url);
+    return { ...enrichPublicProduct(row), images: urls.length ? urls : [row.primary_image_url].filter(Boolean) };
   }
 
   /**
@@ -202,6 +248,50 @@ class MarketplaceProductModel {
 
     const result = await SafeQuery.execute(query, params);
     return result.rows || [];
+  }
+
+  static async listReviews(productUuid) {
+    if (!SecurityUtils.isValidUUID(productUuid)) throw Object.assign(new Error('Invalid product UUID'), { statusCode: 400 });
+    const res = await SafeQuery.execute(
+      `SELECT attributes FROM catalog.products WHERE product_uuid = $1 AND is_active = true LIMIT 1`,
+      [productUuid],
+    );
+    if (!res.rows[0]) return { items: [], average_rating: 0, review_count: 0 };
+    const attrs = res.rows[0].attributes && typeof res.rows[0].attributes === 'object' ? res.rows[0].attributes : {};
+    const mp = attrs.marketplace && typeof attrs.marketplace === 'object' ? attrs.marketplace : {};
+    const reviews = Array.isArray(mp.reviews) ? mp.reviews : [];
+    const summary = marketplaceRules.summarizeReviews(reviews);
+    return { items: reviews, ...summary };
+  }
+
+  static async addReview(productUuid, userUuid, input = {}) {
+    if (!SecurityUtils.isValidUUID(productUuid)) throw Object.assign(new Error('Invalid product UUID'), { statusCode: 400 });
+    const rev = marketplaceRules.planReviewSubmission(input);
+    const res = await SafeQuery.execute(
+      `SELECT attributes FROM catalog.products
+       WHERE product_uuid = $1 AND is_active = true AND is_marketplace_enabled = true LIMIT 1`,
+      [productUuid],
+    );
+    if (!res.rows[0]) throw Object.assign(new Error('পণ্য পাওয়া যায়নি'), { statusCode: 404 });
+
+    const attrs = res.rows[0].attributes && typeof res.rows[0].attributes === 'object' ? res.rows[0].attributes : {};
+    const mp = attrs.marketplace && typeof attrs.marketplace === 'object' ? attrs.marketplace : {};
+    const prev = Array.isArray(mp.reviews) ? mp.reviews : [];
+    const entry = {
+      user_uuid: userUuid,
+      reviewer_name: rev.reviewer_name,
+      rating: rev.rating,
+      comment: rev.comment,
+      created_at: new Date().toISOString(),
+    };
+    const nextReviews = [entry, ...prev.filter((r) => r.user_uuid !== userUuid)].slice(0, 100);
+    const merged = { ...attrs, marketplace: { ...mp, reviews: nextReviews } };
+
+    await SafeQuery.execute(
+      `UPDATE catalog.products SET attributes = $2::jsonb, updated_at = NOW() WHERE product_uuid = $1`,
+      [productUuid, JSON.stringify(merged)],
+    );
+    return { items: nextReviews, ...marketplaceRules.summarizeReviews(nextReviews) };
   }
 }
 

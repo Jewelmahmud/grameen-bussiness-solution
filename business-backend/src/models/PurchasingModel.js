@@ -768,6 +768,13 @@ class PurchasingModel {
     if (!po) { const err = new Error('ক্রয় আদেশ পাওয়া যায়নি'); err.statusCode = 404; throw err; }
     await ApprovalModel.assertNotPending(client, scope, 'purchase_order', poUuid);
 
+    // The supplier too (the order first, as for debit notes): what is owed is then read with no debit note
+    // or other payment of this supplier slipping in between.
+    await client.query(
+      `SELECT supplier_uuid FROM purchasing.suppliers WHERE tenant_uuid=$1 AND business_uuid=$2 AND supplier_uuid=$3 FOR UPDATE`,
+      [tenantUuid, businessUuid, po.supplier_uuid],
+    );
+
     const { returned, debited } = await orderCredits(client, scope, poUuid);
     const cap = await payableCap(client, scope, po.supplier_uuid);
     const plan = planPayment({ po, returnedAmount: returned, debitedAmount: debited, cap, amount: data.amount, method: data.method });

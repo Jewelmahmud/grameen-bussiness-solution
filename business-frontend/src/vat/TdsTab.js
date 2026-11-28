@@ -22,8 +22,9 @@ import {
   Typography,
 } from '@mui/material';
 import { reportApi } from '../services/ErpApiService';
+import { formatMoney } from '../utils/format';
 
-const fmtMoney = (n) => `৳${Number(n || 0).toLocaleString('bn-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtMoney = (n) => formatMoney(n, { decimals: 2 });
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
 const DEFAULT_SECTIONS = [

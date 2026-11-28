@@ -32,6 +32,16 @@ function badRequest(msg) {
   const err = new Error(msg); err.statusCode = 400; return err;
 }
 
+const ATTENDANCE_STATUSES = ['present', 'late', 'half_day', 'absent', 'leave', 'holiday', 'weekend'];
+
+/** A real calendar date written YYYY-MM-DD. */
+function assertDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw badRequest('তারিখ সঠিক নয় (YYYY-MM-DD)');
+  }
+}
+
 class HRModel {
 
   // ─── Departments ────────────────────────────────────────────────────────────
@@ -204,11 +214,13 @@ class HRModel {
 
   // ─── Attendance ─────────────────────────────────────────────────────────────
 
-  static async listAttendance(tenantUuid, { employeeUuid, startDate, endDate, limit = 100, offset = 0 } = {}) {
+  static async listAttendance(tenantUuid, { businessUuid, employeeUuid, startDate, endDate, limit = 100, offset = 0 } = {}) {
     if (!SecurityUtils.isValidUUID(tenantUuid)) throw badRequest('Invalid tenant UUID');
+    for (const date of [startDate, endDate]) if (date) assertDate(date);
     const conditions = ['a.tenant_uuid = $1'];
     const params = [tenantUuid];
 
+    if (businessUuid) { params.push(businessUuid); conditions.push(`e.business_uuid = $${params.length}`); }
     if (employeeUuid && SecurityUtils.isValidUUID(employeeUuid)) { params.push(employeeUuid); conditions.push(`a.employee_uuid = $${params.length}`); }
     if (startDate) { params.push(startDate); conditions.push(`a.attendance_date >= $${params.length}`); }
     if (endDate) { params.push(endDate); conditions.push(`a.attendance_date <= $${params.length}`); }
@@ -216,7 +228,7 @@ class HRModel {
     params.push(Number(limit) || 100, Number(offset) || 0);
     const res = await SafeQuery.execute(
       `SELECT a.attendance_uuid, a.employee_uuid, e.name AS employee_name,
-              a.attendance_date, a.check_in_time, a.check_out_time, a.status, a.notes
+              a.attendance_date::text AS attendance_date, a.check_in_time, a.check_out_time, a.status, a.notes
          FROM hr.attendance a
          JOIN hr.employees e ON e.employee_uuid = a.employee_uuid
         WHERE ${conditions.join(' AND ')}
@@ -245,12 +257,14 @@ class HRModel {
     });
   }
 
-  static async upsertAttendance(tenantUuid, employeeUuid, { attendanceDate, checkInTime, checkOutTime, status, notes } = {}) {
+  static async upsertAttendance(tenantUuid, employeeUuid, { businessUuid, attendanceDate, checkInTime, checkOutTime, status, notes } = {}) {
     if (!SecurityUtils.isValidUUID(tenantUuid) || !SecurityUtils.isValidUUID(employeeUuid)) throw badRequest('Invalid UUID');
     const date = attendanceDate || todayInDhaka();
+    assertDate(date);
+    if (status && !ATTENDANCE_STATUSES.includes(status)) throw badRequest('উপস্থিতির অবস্থা সঠিক নয়');
     const employee = (await SafeQuery.execute(
-      'SELECT business_uuid FROM hr.employees WHERE tenant_uuid = $1 AND employee_uuid = $2',
-      [tenantUuid, employeeUuid],
+      `SELECT business_uuid FROM hr.employees WHERE tenant_uuid = $1 AND employee_uuid = $2${businessUuid ? ' AND business_uuid = $3' : ''}`,
+      businessUuid ? [tenantUuid, employeeUuid, businessUuid] : [tenantUuid, employeeUuid],
     )).rows[0];
     if (!employee) throw notFound('কর্মচারী পাওয়া যায়নি');
     // A day off is saved as one unless the status says otherwise (someone may have worked).
@@ -270,7 +284,8 @@ class HRModel {
          status         = COALESCE($6, EXCLUDED.status),
          notes          = COALESCE($7, EXCLUDED.notes),
          updated_at     = CURRENT_TIMESTAMP
-       RETURNING *`,
+       RETURNING attendance_uuid, employee_uuid, attendance_date::text AS attendance_date,
+                 check_in_time, check_out_time, status, notes`,
       [tenantUuid, employeeUuid, date, checkInTime || null, checkOutTime || null, saved, notes || null],
     );
     return res.rows[0];

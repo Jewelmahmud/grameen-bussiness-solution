@@ -6,8 +6,11 @@ import {
 import { Print as PrintIcon } from '@mui/icons-material';
 import { salesApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
+import { printHtmlDocument } from '../pos/thermalReceipt';
+import { formatDate } from '../utils/format';
+import { challanHtml } from './challanHtml';
 
-const DeliveryChallanDialog = ({ open, orderUuid, api = salesApi, onClose }) => {
+const DeliveryChallanDialog = ({ open, orderUuid, api = salesApi, onClose, print = printHtmlDocument }) => {
   const [challan, setChallan] = useState(null);
   const [error, setError] = useState('');
 
@@ -28,7 +31,7 @@ const DeliveryChallanDialog = ({ open, orderUuid, api = salesApi, onClose }) => 
             <Stack alignItems="center" sx={{ mb: 2 }}>
               <Typography variant="h6" fontWeight={700}>{challan.business?.name}</Typography>
               <Typography variant="body2" color="text.secondary">{`চালান নং: ${challan.challan_number} · অর্ডার: ${challan.order_number}`}</Typography>
-              <Typography variant="caption" color="text.secondary">{`তারিখ: ${challan.challan_date} · গুদাম: ${challan.warehouse?.name}`}</Typography>
+              <Typography variant="caption" color="text.secondary">{`তারিখ: ${formatDate(challan.challan_date)} · গুদাম: ${challan.warehouse?.name}`}</Typography>
             </Stack>
             <Divider sx={{ mb: 2 }} />
             <Box sx={{ mb: 2 }}>
@@ -69,7 +72,7 @@ const DeliveryChallanDialog = ({ open, orderUuid, api = salesApi, onClose }) => 
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>বন্ধ করুন</Button>
-        <Button variant="contained" startIcon={<PrintIcon />} onClick={() => window.print()} disabled={!challan}>
+        <Button variant="contained" startIcon={<PrintIcon />} onClick={() => print(challanHtml(challan))} disabled={!challan}>
           প্রিন্ট করুন
         </Button>
       </DialogActions>

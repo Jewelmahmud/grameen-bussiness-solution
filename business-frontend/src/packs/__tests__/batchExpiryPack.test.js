@@ -64,6 +64,20 @@ describe('batch_serial_expiry Pack Frontend', () => {
     expect(FEATURE_TO_MODULE.batch_expiry).toBe('inventory');
   });
 
+  it('offers every product, reading the catalog in pages it accepts', async () => {
+    const first = Array.from({ length: 100 }, (_, i) => ({ product_uuid: `p-${i}`, name: `পণ্য ${i}` }));
+    const listProducts = jest.fn(async ({ page }) => (page === 1 ? first : [{ product_uuid: 'p-last', name: 'শেষ পণ্য' }]));
+    const api = makeApi({ listProducts });
+    render(<BatchExpiryPage api={api} catalog={api} inventory={api} />);
+    await screen.findByText('EXP-2026-01');
+
+    await userEvent.click(screen.getByRole('button', { name: 'নতুন ব্যাচ যোগ করুন' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByRole('option', { name: /শেষ পণ্য/ })).toBeInTheDocument();
+    expect(listProducts.mock.calls.every(([params]) => params.limit <= 100)).toBe(true);
+  });
+
   it('BatchExpiryPage renders summary cards, FEFO rows, adds a batch and writes off expired stock', async () => {
     const api = makeApi();
     render(<BatchExpiryPage api={api} catalog={api} inventory={api} />);

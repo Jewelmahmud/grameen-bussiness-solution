@@ -6,8 +6,6 @@ import {
   Button, 
   Container, 
   Box, 
-  TextField, 
-  InputAdornment,
   IconButton,
   Menu,
   MenuItem,
@@ -29,6 +27,7 @@ import {
   Search as SearchIcon, 
   ShoppingCart as CartIcon,
   Person as PersonIcon,
+  Logout as LogoutIcon,
   Menu as MenuIcon,
   Home as HomeIcon,
   Store as StoreIcon,
@@ -69,6 +68,7 @@ import headerCn from '../i18n/cn/header';
 import { useCart } from '../contexts/CartContext';
 import { useLocation as useUserLocation } from '../contexts/LocationContext';
 import { useAuthPopup } from '../contexts/AuthPopupContext';
+import { useAuth } from '../contexts/AuthContext';
 import LocationSelectionPopup from './LocationSelectionPopup';
 
 const Header = () => {
@@ -78,7 +78,6 @@ const Header = () => {
   const isMdUp = useMediaQuery(theme.breakpoints.up('md'));
   const { cartCount } = useCart();
   const { getFormattedLocation, getShortFormattedLocation, userLocation, updateLocation } = useUserLocation();
-  const [searchQuery, setSearchQuery] = useState('');
   const [anchorEl, setAnchorEl] = useState(null);
   const [languageAnchorEl, setLanguageAnchorEl] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -86,12 +85,10 @@ const Header = () => {
   const [currentLanguage, setCurrentLanguage] = useState('en');
   const [showLocationPopup, setShowLocationPopup] = useState(false);
   const { openAuthPopup } = useAuthPopup();
+  const { isAuthenticated, logout } = useAuth();
 
-  // Define routes where you want to show the search box
-  const showSearchRoutes = ['/categories', '/stores', '/products'];
-  
-  // Check if search box should be displayed on current route
-  const shouldShowSearch = showSearchRoutes.includes(location.pathname);
+  // The search page has its own search box.
+  const showSearchButton = location.pathname !== '/search';
   
   // Fetch languages from API on component mount
   useEffect(() => {
@@ -124,6 +121,13 @@ const Header = () => {
     setAnchorEl(null);
   };
   
+  const handleLogout = () => {
+    handleMenuClose();
+    // Leave the account page first, or it would ask the shopper to log in again.
+    if (location.pathname.startsWith('/customer')) navigate('/');
+    logout();
+  };
+  
   const handleLanguageMenuOpen = (event) => {
     setLanguageAnchorEl(event.currentTarget);
   };
@@ -152,13 +156,6 @@ const Header = () => {
             currentLanguage === 'af' ? headerAf : 
             currentLanguage === 'cn' ? headerCn : 
             headerBn;
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?query=${encodeURIComponent(searchQuery)}`);
-    }
-  };
 
   const toggleDrawer = (open) => (event) => {
     if (event.type === 'keydown' && (event.key === 'Tab' || event.key === 'Shift')) {
@@ -360,7 +357,8 @@ const Header = () => {
               </Typography>
             </Box>
 
-            <Box sx={{ flexGrow: 1, display: { xs: 'none', md: 'flex' } }}>
+            {/* The bazar links scroll sideways so search, cart and profile stay on screen. */}
+            <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'thin', display: { xs: 'none', md: 'flex' } }}>
               <Button
                 component={Link}
                 to="/daily-bazar"
@@ -674,38 +672,6 @@ const Header = () => {
               </Button>
             </Box>
 
-            {/* Conditionally render the search box */}
-            {shouldShowSearch && (
-              <Box component="form" onSubmit={handleSearch} sx={{ 
-                flexGrow: 1, 
-                maxWidth: 500, 
-                mx: 'auto',
-                display: { xs: 'none', md: 'block' }
-              }}>
-                <TextField
-                  fullWidth
-                  placeholder={t.search.placeholder}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  size="small"
-                  variant="outlined"
-                  sx={{
-                    bgcolor: 'white',
-                    borderRadius: 1,
-                  }}
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton type="submit" edge="end">
-                          <SearchIcon />
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Box>
-            )}
-
             {/* Right side - Language selector, cart, and profile */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {/* Language Selector */}
@@ -727,12 +693,11 @@ const Header = () => {
                 {getCurrentLanguageDisplay()}
               </Button>
               
-              {/* Mobile search button */}
-              {shouldShowSearch && (
+              {/* Search button */}
+              {showSearchButton && (
                 <IconButton
                   color="inherit"
                   aria-label="search"
-                  sx={{ display: { xs: 'flex', md: 'none' } }}
                   onClick={() => navigate('/search')}
                 >
                   <SearchIcon />
@@ -831,29 +796,33 @@ const Header = () => {
         onClose={handleMenuClose}
         disableScrollLock={true}
       >
-        <MenuItem
-          onClick={() => {
-            handleMenuClose();
-            openAuthPopup('login');
-          }}
-        >
-          <ListItemIcon>
-            <PersonIcon fontSize="small" />
-          </ListItemIcon>
-          {t.profileMenu.login}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            handleMenuClose();
-            openAuthPopup('register');
-          }}
-        >
-          <ListItemIcon>
-            <PersonIcon fontSize="small" />
-          </ListItemIcon>
-          {t.profileMenu.register}
-        </MenuItem>
-        <Divider />
+        {!isAuthenticated && (
+          <MenuItem
+            onClick={() => {
+              handleMenuClose();
+              openAuthPopup('login');
+            }}
+          >
+            <ListItemIcon>
+              <PersonIcon fontSize="small" />
+            </ListItemIcon>
+            {t.profileMenu.login}
+          </MenuItem>
+        )}
+        {!isAuthenticated && (
+          <MenuItem
+            onClick={() => {
+              handleMenuClose();
+              openAuthPopup('register');
+            }}
+          >
+            <ListItemIcon>
+              <PersonIcon fontSize="small" />
+            </ListItemIcon>
+            {t.profileMenu.register}
+          </MenuItem>
+        )}
+        {!isAuthenticated && <Divider />}
         <MenuItem component={Link} to="/customer/dashboard" onClick={handleMenuClose}>
           <ListItemIcon>
             <PersonIcon fontSize="small" />
@@ -866,6 +835,15 @@ const Header = () => {
           </ListItemIcon>
           {t.profileMenu.storeDashboard}
         </MenuItem>
+        {isAuthenticated && <Divider />}
+        {isAuthenticated && (
+          <MenuItem onClick={handleLogout}>
+            <ListItemIcon>
+              <LogoutIcon fontSize="small" />
+            </ListItemIcon>
+            {t.profileMenu.logout}
+          </MenuItem>
+        )}
       </Menu>
 
       <Drawer
@@ -881,7 +859,7 @@ const Header = () => {
         >
           <List>
             {/* Mobile search in drawer */}
-            {shouldShowSearch && (
+            {showSearchButton && (
               <ListItem button onClick={() => {
                 navigate('/search');
                 toggleDrawer(false)();

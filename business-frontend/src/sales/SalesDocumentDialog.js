@@ -8,6 +8,7 @@ import { apiMessage } from '../purchasing/purchaseData';
 import SalespersonSelect from './SalespersonSelect';
 import { listAllProducts } from '../utils/allProducts';
 import { EMPTY_LINE, buildDocumentPayload, previewTotal } from './salesDocData';
+import { formatMoney } from '../utils/format';
 
 const asList = (v) => (Array.isArray(v) ? v : (v && Array.isArray(v.items) ? v.items : []));
 const native = { native: true };
@@ -99,7 +100,7 @@ const SalesDocumentDialog = ({
           <TextField type="number" label="ছাড় (৳)" value={discount} onChange={(e) => setDiscount(e.target.value)} inputProps={{ min: 0, step: 'any' }} />
           <TextField fullWidth label="নোট" value={note} onChange={(e) => setNote(e.target.value)} />
         </Stack>
-        <Typography sx={{ mt: 2, fontWeight: 600 }}>মোট: ৳{previewTotal(lines, discount).toLocaleString('bn-BD')}</Typography>
+        <Typography sx={{ mt: 2, fontWeight: 600 }}>মোট: {formatMoney(previewTotal(lines, discount))}</Typography>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>বাতিল</Button>

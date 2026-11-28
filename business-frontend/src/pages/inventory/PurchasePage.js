@@ -67,6 +67,12 @@ import { approvalNotice } from '../../approvals/approvalData';
 import { purchasePrintOptions } from '../../purchasing/purchasePrint';
 import { printReportAsPdf } from '../../utils/printReport';
 import { downloadCsv } from '../../utils/csvExport';
+import useUrlParams from '../../utils/useUrlParams';
+import AttachmentsPanel from '../../attachments/AttachmentsPanel';
+import { formatDate, formatMoney } from '../../utils/format';
+
+// Tab names the address may carry, in the order the tabs are shown.
+const URL_TABS = ['orders', 'returns', 'payables', 'requisitions', 'receipts', 'debit-notes', 'bills', 'prices'];
 
 const PurchasePage = () => {
   const [purchases, setPurchases] = useState([]);
@@ -90,6 +96,10 @@ const PurchasePage = () => {
   const [activeTab, setActiveTab] = useState(0);
   const [returnsVersion, setReturnsVersion] = useState(0);
   const rowsPerPage = 10;
+  useUrlParams((params) => {
+    const tab = URL_TABS.indexOf(params.get('tab'));
+    if (tab >= 0) setActiveTab(tab);
+  });
 
   // List rows come from GET /purchasing/purchase-orders (no items); the detail dialog loads them.
   const normalizePurchase = (p) => ({
@@ -376,7 +386,7 @@ const PurchasePage = () => {
                     মোট পরিমাণ
                   </Typography>
                   <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    ৳{totalAmount.toLocaleString('bn-BD')}
+                    {formatMoney(totalAmount)}
                   </Typography>
                 </Box>
                 <MoneyIcon sx={{ fontSize: 40, color: 'success.main', opacity: 0.7 }} />
@@ -527,7 +537,7 @@ const PurchasePage = () => {
                   <TableCell>
                     <Box>
                       <Typography variant="body2">
-                        {new Date(purchase.date).toLocaleDateString('bn-BD')}
+                        {formatDate(purchase.date)}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
                         {purchase.time}
@@ -541,12 +551,12 @@ const PurchasePage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      ৳{purchase.total.toLocaleString('bn-BD')}
+                      {formatMoney(purchase.total)}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      ৳{purchase.payable.toLocaleString('bn-BD')}
+                      {formatMoney(purchase.payable)}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -662,16 +672,16 @@ const PurchasePage = () => {
                     ক্রয় তথ্য
                   </Typography>
                   <Typography variant="body2">
-                    তারিখ: {new Date(selectedPurchase.date).toLocaleDateString('bn-BD')} {selectedPurchase.time}
+                    তারিখ: {formatDate(selectedPurchase.date)} {selectedPurchase.time}
                   </Typography>
                   {selectedPurchase.deliveryDate && (
                     <Typography variant="body2">
-                      ডেলিভারি তারিখ: {new Date(selectedPurchase.deliveryDate).toLocaleDateString('bn-BD')}
+                      ডেলিভারি তারিখ: {formatDate(selectedPurchase.deliveryDate)}
                     </Typography>
                   )}
                   {selectedPurchase.dueDate && (
                     <Typography variant="body2">
-                      পরিশোধের তারিখ: {new Date(selectedPurchase.dueDate).toLocaleDateString('bn-BD')}
+                      পরিশোধের তারিখ: {formatDate(selectedPurchase.dueDate)}
                     </Typography>
                   )}
                 </Grid>
@@ -698,8 +708,8 @@ const PurchasePage = () => {
                         <TableCell>{item.name}</TableCell>
                         <TableCell align="right">{item.ordered}</TableCell>
                         <TableCell align="right">{item.received}</TableCell>
-                        <TableCell align="right">৳{item.unitCost.toLocaleString('bn-BD')}</TableCell>
-                        <TableCell align="right">৳{item.total.toLocaleString('bn-BD')}</TableCell>
+                        <TableCell align="right">{formatMoney(item.unitCost)}</TableCell>
+                        <TableCell align="right">{formatMoney(item.total)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -709,7 +719,7 @@ const PurchasePage = () => {
                         মোট:
                       </TableCell>
                       <TableCell align="right" sx={{ fontWeight: 600, fontSize: '1.1rem' }}>
-                        ৳{selectedPurchase.total.toLocaleString('bn-BD')}
+                        {formatMoney(selectedPurchase.total)}
                       </TableCell>
                     </TableRow>
                   </TableBody>
@@ -735,7 +745,7 @@ const PurchasePage = () => {
                   পেমেন্ট তথ্য
                 </Typography>
                 <Typography variant="body2">
-                  মোট: ৳{selectedPurchase.total.toLocaleString('bn-BD')} · পরিশোধ: ৳{selectedPurchase.paid.toLocaleString('bn-BD')} · বাকি: ৳{selectedPurchase.payable.toLocaleString('bn-BD')}
+                  মোট: {formatMoney(selectedPurchase.total)} · পরিশোধ: {formatMoney(selectedPurchase.paid)} · বাকি: {formatMoney(selectedPurchase.payable)}
                 </Typography>
                 {(selectedPurchase.payments || []).length > 0 && (
                   <Table size="small" sx={{ mt: 1 }}>
@@ -743,9 +753,9 @@ const PurchasePage = () => {
                       {selectedPurchase.payments.map((pay) => (
                         <TableRow key={pay.id}>
                           <TableCell>{pay.number}</TableCell>
-                          <TableCell>{pay.date ? new Date(pay.date).toLocaleDateString('bn-BD') : ''}</TableCell>
+                          <TableCell>{pay.date ? formatDate(pay.date) : ''}</TableCell>
                           <TableCell>{pay.methodName}{pay.reference ? ` · ${pay.reference}` : ''}</TableCell>
-                          <TableCell align="right">৳{pay.amount.toLocaleString('bn-BD')}</TableCell>
+                          <TableCell align="right">{formatMoney(pay.amount)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -762,6 +772,7 @@ const PurchasePage = () => {
                 {selectedPurchase.detail && selectedPurchase.status !== 'cancelled' && (
                   <ApplyAdvancePanel order={selectedPurchase.detail} onApplied={handleAdvanceApplied} />
                 )}
+                <AttachmentsPanel entityType="purchase_order" entityUuid={selectedPurchase.id} />
               </Box>
             </Box>
           )}

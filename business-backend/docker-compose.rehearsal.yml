@@ -1,0 +1,29 @@
+# Try the staging setup on a developer's machine without touching anything real: own container names, own
+# network, no .env inside the API, files on the container's disk, port 3041.
+#
+#   docker compose -p gb-rehearsal --env-file <temporary env file> \
+#     -f docker-compose.staging.yml -f docker-compose.rehearsal.yml up -d postgres
+#
+# The env file needs only POSTGRES_PASSWORD. Remove everything afterwards with `down -v` and the same flags.
+
+services:
+  postgres:
+    container_name: gb-rehearsal-postgres
+    restart: "no"
+
+  app:
+    container_name: gb-rehearsal-apis
+    env_file: !reset []
+    environment:
+      NODE_ENV: development
+      STORAGE_DRIVER: local
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dokan_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@gb-rehearsal-postgres:5432/${POSTGRES_DB:-dokan_db}
+      POSTGRES_HOST: gb-rehearsal-postgres
+    ports: !override
+      - "127.0.0.1:3041:3040"
+    restart: "no"
+
+networks:
+  auth_network:
+    external: false
+    name: gb-rehearsal-auth

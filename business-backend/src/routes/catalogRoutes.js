@@ -6,6 +6,8 @@ const AuthMiddleware = require('../middleware/authMiddleware');
 const { resolveCatalogTenant, requireOwned } = require('../middleware/catalogTenantGuard');
 const { enforceLimit } = require('../middleware/entitlements');
 const PlanModel = require('../models/PlanModel');
+const productImageController = require('../controllers/productImageController');
+const { singleFile } = require('../middleware/singleFile');
 
 /**
  * Catalog Routes
@@ -156,6 +158,13 @@ router.delete(
   }),
   (req, res) => productController.deleteProduct(req, res)
 );
+
+// Product images (public storage). The first one is the product's main image.
+const productParam = InputValidation.validate({ params: { productUuid: { type: 'uuid', required: true } } });
+router.get('/products/:productUuid/images', productParam, productImageController.list);
+router.post('/products/:productUuid/images', productParam, singleFile('image'), productImageController.add);
+router.put('/products/:productUuid/images/order', productParam, productImageController.reorder);
+router.delete('/products/:productUuid/images/:imageId', productParam, productImageController.remove);
 
 // Brands
 router.get(

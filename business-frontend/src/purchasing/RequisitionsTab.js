@@ -9,6 +9,8 @@ import { REQUISITION_STATUS, quantityText } from './documentData';
 import NewRequisitionDialog from './NewRequisitionDialog';
 import RequisitionDialog from './RequisitionDialog';
 import { orderedMessage } from '../approvals/approvalData';
+import ListExportButtons from '../components/ListExportButtons';
+import { formatDate } from '../utils/format';
 
 /** Requisitions and the order come from purchasing, warehouses from inventory, products from the catalog. */
 export const defaultRequisitionApi = {
@@ -16,6 +18,15 @@ export const defaultRequisitionApi = {
   listWarehouses: inventoryApi.listWarehouses,
   listProducts: catalogApi.listProducts,
 };
+
+const COLUMNS = [
+  { label: 'নম্বর', value: (r) => r.requisition_number },
+  { label: 'কে চাইলেন', value: (r) => r.requested_by_name || '' },
+  { label: 'কবে দরকার', value: (r) => r.needed_by || '', text: (r) => formatDate(r.needed_by) },
+  { label: 'পণ্য', value: (r) => Number(r.item_count || 0), text: (r) => quantityText(r.item_count) },
+  { label: 'অবস্থা', value: (r) => REQUISITION_STATUS[r.status]?.label || r.status || '' },
+  { label: 'ক্রয় আদেশ', value: (r) => r.po_number || '' },
+];
 
 /** Requests to buy: ask, decide, and turn an approved one into a purchase order. */
 const RequisitionsTab = ({ api = defaultRequisitionApi, onOrdered }) => {
@@ -47,7 +58,10 @@ const RequisitionsTab = ({ api = defaultRequisitionApi, onOrdered }) => {
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2} sx={{ mb: 2 }}>
         <Typography variant="body2" color="text.secondary">কোন পণ্য লাগবে তা জানান; অনুমোদনের পর সেখান থেকেই ক্রয় আদেশ হবে।</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>নতুন চাহিদাপত্র</Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <ListExportButtons title="চাহিদাপত্র" filename="requisitions" columns={COLUMNS} rows={rows} />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>নতুন চাহিদাপত্র</Button>
+        </Stack>
       </Stack>
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -65,7 +79,7 @@ const RequisitionsTab = ({ api = defaultRequisitionApi, onOrdered }) => {
               <TableRow key={r.requisition_uuid} hover>
                 <TableCell>{r.requisition_number}</TableCell>
                 <TableCell>{r.requested_by_name || '—'}</TableCell>
-                <TableCell>{r.needed_by || '—'}</TableCell>
+                <TableCell>{formatDate(r.needed_by) || '—'}</TableCell>
                 <TableCell align="right">{quantityText(r.item_count)}</TableCell>
                 <TableCell>
                   <Chip size="small" color={REQUISITION_STATUS[r.status]?.color} label={REQUISITION_STATUS[r.status]?.label || r.status} />

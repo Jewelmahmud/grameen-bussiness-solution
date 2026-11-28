@@ -1,6 +1,10 @@
 require('dotenv').config();
+const { assertStorageConfig } = require('./storage/config');
 const createApp = require('./app');
 const pool = require('./config/database');
+
+// Stops here, naming the missing settings, rather than failing at the first upload.
+assertStorageConfig();
 
 const app = createApp();
 const PORT = process.env.PORT || 3040;

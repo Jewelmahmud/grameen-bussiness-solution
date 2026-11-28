@@ -66,6 +66,7 @@ import ShiftBar from '../../pos/ShiftBar';
 import { SPLIT_METHODS, splitPaymentProblem, formatSplitNote } from '../../pos/splitPayment';
 import { buildReceiptData } from '../../pos/thermalReceipt';
 import ThermalReceiptDialog from '../../pos/ThermalReceiptDialog';
+import useInvoiceBusiness, { withShopDetails } from '../../sales/useInvoiceBusiness';
 import BarcodeLabelDialog from '../../pos/BarcodeLabelDialog';
 import PosLoyaltyPanel from '../../pos/PosLoyaltyPanel';
 import SalespersonSelect from '../../sales/SalespersonSelect';
@@ -136,6 +137,7 @@ const StyledTableRow = styled(TableRow)(({ theme }) => ({
 const SalesPage = () => {
   const theme = useTheme();
   const businessCtx = useOptionalBusiness();
+  const shop = useInvoiceBusiness();
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState([]);
   const [isScanning, setIsScanning] = useState(false);
@@ -1275,7 +1277,7 @@ const SalesPage = () => {
       {/* Thermal receipt preview & 58mm / 80mm print */}
       <ThermalReceiptDialog
         open={showReceiptDialog}
-        receipt={lastReceipt}
+        receipt={withShopDetails(lastReceipt, shop)}
         businessId={businessCtx?.activeBusinessId}
         onClose={() => setShowReceiptDialog(false)}
       />

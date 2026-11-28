@@ -13,6 +13,7 @@ import { posApi } from '../services/ErpApiService';
 import { apiMessage } from '../purchasing/purchaseData';
 import { holdBill, listHeldBills, removeHeldBill } from './heldBills';
 import ZReportDialog from './ZReportDialog';
+import { formatMoney } from '../utils/format';
 
 const bnNum = (n) => Number(n || 0).toLocaleString('bn-BD');
 
@@ -152,7 +153,7 @@ const ShiftBar = ({
                 >
                   <ListItemText
                     primary={`${b.note} (${b.itemCount} টি আইটেম)`}
-                    secondary={`মোট: ৳${Number(b.subtotal || 0).toLocaleString('bn-BD')}`}
+                    secondary={`মোট: ${formatMoney(Number(b.subtotal || 0))}`}
                   />
                 </ListItem>
               ))}

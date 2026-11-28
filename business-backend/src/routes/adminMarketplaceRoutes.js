@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const marketplaceCategoryController = require('../controllers/marketplaceCategoryController');
 const marketplaceBrandController    = require('../controllers/marketplaceBrandController');
+const MarketplaceSellerController   = require('../controllers/marketplaceSellerController');
+const kycDocuments                  = require('../controllers/kycDocumentController');
 const InputValidation = require('../middleware/inputValidation');
 const AuthMiddleware  = require('../middleware/authMiddleware');
 
@@ -236,5 +238,56 @@ router.delete(
   '/brand-aliases/:aliasId',
   (req, res) => marketplaceBrandController.deleteAlias(req, res),
 );
+
+// ── Phase 8 (S8): Listing moderation queue ───────────────────────────────────
+
+router.get('/listings', (req, res) => MarketplaceSellerController.listModerationQueue(req, res));
+
+router.post(
+  '/listings/:productUuid/moderate',
+  InputValidation.validate({
+    params: { productUuid: { type: 'uuid' } },
+    body: {
+      action: { type: 'string', required: true, maxLength: 30 },
+      reason: { type: 'string', required: false, maxLength: 500 },
+    },
+  }),
+  (req, res) => MarketplaceSellerController.moderateProduct(req, res),
+);
+
+// ── Phase 8 (S9): Vendor KYC review queue ────────────────────────────────────
+
+router.get('/kyc', (req, res) => MarketplaceSellerController.listKycQueue(req, res));
+
+// A shop's verification files, replaced ones included.
+const kycDocumentParams = { businessUuid: { type: 'uuid' } };
+router.get(
+  '/kyc/:businessUuid/documents',
+  InputValidation.validate({ params: kycDocumentParams }),
+  kycDocuments.adminList,
+);
+router.get(
+  '/kyc/:businessUuid/documents/:documentUuid/file',
+  InputValidation.validate({ params: { ...kycDocumentParams, documentUuid: { type: 'uuid' } } }),
+  kycDocuments.adminDownload,
+);
+
+router.post(
+  '/kyc/:businessUuid/review',
+  InputValidation.validate({
+    params: { businessUuid: { type: 'uuid' } },
+    body: {
+      action: { type: 'string', required: true, maxLength: 30 },
+      reason: { type: 'string', required: false, maxLength: 500 },
+    },
+  }),
+  (req, res) => MarketplaceSellerController.reviewKyc(req, res),
+);
+
+// ── Phase 8 (S13–S14): Admin Marketplace Summary & Disputes ──────────────────
+
+const MarketplaceOrderController = require('../controllers/marketplaceOrderController');
+router.get('/summary', (req, res) => MarketplaceOrderController.getAdminSummary(req, res));
+router.get('/disputes', (req, res) => MarketplaceOrderController.listDisputes(req, res));
 
 module.exports = router;

@@ -1,5 +1,6 @@
 import { todayInDhaka } from '../finance/financeData';
 import { methodLabel } from '../finance/financeData';
+import { formatMoney } from '../utils/format';
 
 const parseUtc = (iso) => new Date(`${iso}T00:00:00Z`);
 const toIso = (d) => d.toISOString().slice(0, 10);
@@ -20,8 +21,7 @@ export function rangeForPreset(preset = '30d', endDate = todayInDhaka()) {
 }
 
 export function formatBdt(amount) {
-  const n = Number(amount || 0);
-  return `${n < 0 ? '-' : ''}৳${Math.abs(Math.round(n)).toLocaleString('bn-BD')}`;
+  return formatMoney(Math.round(Number(amount || 0)));
 }
 
 export function formatPct(val) {

@@ -56,3 +56,11 @@ tmp
 temp
 *.tmp
 
+# Local files, test accounts and build output
+private_uploads
+local_storage
+*.local.json
+*.tar
+*.zip
+grameen-business-api
+

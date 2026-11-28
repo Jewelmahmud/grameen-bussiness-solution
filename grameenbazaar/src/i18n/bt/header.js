@@ -44,6 +44,7 @@ const headerBt = {
 	profileMenu: {
 		login: 'ཐོ་འགོད་',
 		register: 'ཐོ་བཀོད་',
+		logout: 'ཕྱིར་ཐོན།',
 		myAccount: 'ངའི་རྩིས་ཐོ་',
 		storeDashboard: 'སོར་ཚོང་ལྟ་སྟོན་',
 		adminDashboard: 'དོ་དམ་པའི་ལྟ་སྟོན་'

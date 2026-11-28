@@ -917,7 +917,8 @@ class ReportModel {
     const { tenantUuid, businessUuid } = assertScope(scope);
     const q = String(rawQuery || '').trim();
     if (!q) return { query: '', products: [], customers: [], suppliers: [], orders: [] };
-    const like = `%${q.toLowerCase()}%`;
+    // % and _ typed by the user are ordinary characters, not wildcards.
+    const like = `%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
 
     const [productsRes, customersRes, suppliersRes, ordersRes] = await Promise.all([
       pool.query(
@@ -948,7 +949,8 @@ class ReportModel {
         [tenantUuid, businessUuid, like],
       ),
       pool.query(
-        `SELECT order_uuid, order_number, order_date::text AS order_date, total_amount, status::text AS status
+        `SELECT order_uuid, order_number, order_date::text AS order_date, total_amount, status::text AS status,
+                COALESCE(sale_type, 'pos') AS sale_type
          FROM sales.orders
          WHERE tenant_uuid = $1 AND business_uuid = $2
            AND LOWER(order_number) LIKE $3

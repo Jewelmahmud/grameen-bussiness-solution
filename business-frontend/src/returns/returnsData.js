@@ -1,4 +1,6 @@
 /** API return (GET /sales/returns) → what the Returns page shows. */
+import { formatTime } from '../utils/format';
+
 export function normalizeReturn(row) {
   const created = row.created_at ? new Date(row.created_at) : null;
   return {
@@ -7,7 +9,7 @@ export function normalizeReturn(row) {
     originalInvoice: row.order_number || '',
     orderId: row.order_uuid,
     date: String(row.return_date || '').slice(0, 10),
-    time: created ? created.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }) : '',
+    time: formatTime(created),
     reason: row.reason || '',
     notes: row.notes || '',
     // Customer details are not linked to POS sales yet.

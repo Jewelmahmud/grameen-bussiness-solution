@@ -3,9 +3,8 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation as useRou
 import { AuthProvider } from './contexts/AuthContext';
 import { AuthPopupProvider } from './contexts/AuthPopupContext';
 import { CartProvider } from './contexts/CartContext';
-import { LocationProvider, useLocation } from './contexts/LocationContext';
+import { LocationProvider } from './contexts/LocationContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import LocationSelectionPopup from './components/LocationSelectionPopup';
 import EmergencyServiceButton from './components/EmergencyServiceButton';
 import MusicPlayer from './components/MusicPlayer';
 
@@ -60,29 +59,8 @@ const OpenAuthPopupAndRedirect = ({ tab = 'login' }) => {
 
 // Create a separate component for the app content to use the location context
 const AppContent = () => {
-  const { userLocation, updateLocation, isLoading } = useLocation();
-  const [showLocationPopup, setShowLocationPopup] = useState(false);
   const routerLocation = useRouterLocation();
   const [currentLanguage, setCurrentLanguage] = useState((typeof window !== 'undefined' && localStorage.getItem('preferredLanguage')) || 'bn');
-
-  // Check for existing location data on app mount
-  useEffect(() => {
-    // Wait for loading to complete before showing popup
-    if (!isLoading) {
-      if (!userLocation) {
-        // First time user - show location popup
-        setShowLocationPopup(true);
-      } else {
-        setShowLocationPopup(false);
-      }
-    }
-  }, [userLocation, isLoading]);
-
-  // Handle location selection
-  const handleLocationSelected = (locationData) => {
-    updateLocation(locationData);
-    setShowLocationPopup(false);
-  };
 
   // Update page title on route or language change
   useEffect(() => {
@@ -111,12 +89,6 @@ const AppContent = () => {
 
   return (
     <>
-      {/* Location Selection Popup - appears on all pages */}
-      <LocationSelectionPopup
-        open={showLocationPopup}
-        onLocationSelected={handleLocationSelected}
-      />
-
       {/* Auth (Login/Register) popup - open from header or protected routes */}
       <AuthPopup />
       <PasswordRecoveryPopup />

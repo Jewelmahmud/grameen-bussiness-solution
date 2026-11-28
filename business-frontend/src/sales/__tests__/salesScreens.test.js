@@ -7,7 +7,7 @@ import SalespersonSelect from '../SalespersonSelect';
 import SalesListPage from '../../pages/inventory/SalesListPage';
 import { buildDocumentPayload, documentPrintOptions } from '../salesDocData';
 import { buildPosSalePayload } from '../../pos/posCheckout';
-import { salesApi } from '../../services/ErpApiService';
+import { attachmentApi, businessSettingsApi, salesApi, settingsApi } from '../../services/ErpApiService';
 
 const PRODUCTS = [
   { product_uuid: 'p-1', name: 'রড', selling_price: '500' },
@@ -152,6 +152,34 @@ describe('salesperson', () => {
     const body = buildPosSalePayload({ cart: [{ id: 'p-1', quantity: 1, price: 10 }], paymentMethod: 'cash', salespersonUuid: 's-1' });
     expect(body.salesperson_uuid).toBe('s-1');
     expect(buildPosSalePayload({ cart: [], paymentMethod: 'cash' })).not.toHaveProperty('salesperson_uuid');
+  });
+
+  it('opens the real invoice of a sale, and the list can be printed or exported', async () => {
+    jest.spyOn(salesApi, 'listSales').mockResolvedValue([
+      { order_uuid: 'o-9', order_number: 'POS-261128-11111', order_date: '2026-11-28', total_amount: 1000, item_count: 1, status: 'completed', sale_type: 'pos' },
+    ]);
+    const getSale = jest.spyOn(salesApi, 'getSale').mockResolvedValue({
+      order_uuid: 'o-9', order_number: 'POS-261128-11111', order_date: '2026-11-28', total_amount: '1000', paid_amount: '1000', due_amount: '0', status: 'completed',
+      items: [{ product_name: 'Test Phone X1', quantity: 1, unit_price: 1000, total: 1000 }],
+    });
+    jest.spyOn(attachmentApi, 'list').mockResolvedValue([]);
+    jest.spyOn(settingsApi, 'getBusinessProfile').mockResolvedValue({ business_name: 'টেস্ট মোবাইল শপ' });
+    jest.spyOn(settingsApi, 'getTenantSettings').mockResolvedValue({});
+    jest.spyOn(businessSettingsApi, 'get').mockResolvedValue({ settings: {} });
+    render(<SalesListPage />);
+
+    const row = await screen.findByRole('row', { name: /POS-261128-11111/ });
+    expect(within(row).getByText('২৮/১১/২০২৬')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'প্রিন্ট' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'CSV' })).toBeEnabled();
+
+    await userEvent.click(within(row).getByRole('button', { name: 'ইনভয়েস: POS-261128-11111' }));
+
+    const preview = await screen.findByTitle('ইনভয়েস প্রিভিউ');
+    expect(getSale).toHaveBeenCalledWith('o-9');
+    expect(preview.getAttribute('srcdoc')).toContain('টেস্ট মোবাইল শপ');
+    expect(preview.getAttribute('srcdoc')).toContain('Test Phone X1');
+    expect(document.body.textContent).not.toContain('হাবিব ট্রেডার্স');
   });
 
   it('is listed with each sale, with the item count the server sends', async () => {

@@ -10,7 +10,6 @@ import {
   Button, 
   IconButton,
   Divider,
-  TextField,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -56,6 +55,7 @@ import cartSl from '../i18n/sl/cart';
 import cartAf from '../i18n/af/cart';
 import cartCn from '../i18n/cn/cart';
 import { parsePrice, formatPriceForDisplay, formatPriceWithBengaliDigits } from '../utils/priceUtils';
+import { deliveryCharge } from '../utils/orderTotals';
 
 const Cart = () => {
   const { isAuthenticated, user } = useAuth();
@@ -92,9 +92,8 @@ const Cart = () => {
 
   // Calculate cart totals
   const subtotal = getCartTotal();
-  const deliveryFee = subtotal > 1000 ? 0 : 60;
-  const discount = subtotal > 2000 ? subtotal * 0.05 : 0; // 5% discount on orders over 2000 Taka
-  const total = subtotal + deliveryFee - discount;
+  const deliveryFee = deliveryCharge(cartItems);
+  const total = subtotal + deliveryFee;
 
   // Handle quantity change
   const handleQuantityChange = (id, newQuantity) => {
@@ -334,17 +333,8 @@ const Cart = () => {
         
         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
           <Typography>{t.delivery}:</Typography>
-          <Typography color={deliveryFee === 0 ? 'success.main' : 'text.primary'}>
-            {deliveryFee === 0 ? t.free : formatPriceWithCurrency(deliveryFee)}
-          </Typography>
+          <Typography>{formatPriceWithCurrency(deliveryFee)}</Typography>
         </Box>
-        
-        {discount > 0 && (
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-            <Typography color="success.main">{t.discount}:</Typography>
-            <Typography color="success.main">-{formatPriceWithCurrency(discount)}</Typography>
-          </Box>
-        )}
         
         <Divider sx={{ my: 2 }} />
         
@@ -354,35 +344,6 @@ const Cart = () => {
             {formatPriceWithCurrency(total)}
           </Typography>
         </Box>
-      </Box>
-
-      {/* Savings Message */}
-          {deliveryFee === 0 && (
-        <Box sx={{ mb: 2, p: 2, backgroundColor: '#e8f5e8', borderRadius: 2 }}>
-          <Typography variant="body2" color="success.main" sx={{ textAlign: 'center' }}>
-            <ShippingIcon sx={{ mr: 1, fontSize: 16 }} />
-                {currentLanguage === 'en' ? 'You got free delivery!' : 'আপনি ফ্রি ডেলিভারি পেয়েছেন!'}
-          </Typography>
-        </Box>
-      )}
-
-      {/* Coupon Code */}
-      <Box sx={{ mb: 3 }}>
-        <TextField
-          fullWidth
-          size="small"
-          placeholder={t.couponPlaceholder}
-          variant="outlined"
-          sx={{ mb: 1 }}
-        />
-        <Button 
-          variant="outlined" 
-          fullWidth 
-          size="small"
-          sx={{ borderRadius: 2 }}
-        >
-          {t.applyCoupon}
-        </Button>
       </Box>
 
       <Button

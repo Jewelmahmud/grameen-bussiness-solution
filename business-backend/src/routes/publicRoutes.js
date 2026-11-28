@@ -12,6 +12,7 @@ module.exports = [
   // Sign-in and registration (proxied to GiLab Auth)
   post('/api/v1/auth/login'),
   post('/api/v1/auth/register'),
+  post('/api/v1/auth/register/customer'),
   post('/api/v1/auth/refresh'),
   post('/api/v1/auth/verify-email'),
   post('/api/v1/auth/verify-phone'),
@@ -54,5 +55,6 @@ module.exports = [
   get('/api/v1/marketplace/brands/:identifier'),
   get('/api/v1/marketplace/products'),
   get('/api/v1/marketplace/products/:productUuid'),
+  get('/api/v1/marketplace/products/:productUuid/reviews'),
   get('/api/v1/marketplace/businesses/:businessUuid/products'),
 ];

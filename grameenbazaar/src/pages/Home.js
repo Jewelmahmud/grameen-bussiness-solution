@@ -22,7 +22,7 @@ import {
   Fire as FireIcon,
   Search as SearchIcon
 } from '@mui/icons-material';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import homeBn from '../i18n/bn/home';
 import homeEn from '../i18n/en/home';
@@ -267,6 +267,13 @@ const Home = () => {
                 lang === 'cn' ? homeCn : 
                 homeBn;
   const placeholders = thome.search.typewriterPlaceholders;
+  const navigate = useNavigate();
+  const [searchText, setSearchText] = useState('');
+  const submitSearch = (e) => {
+    e.preventDefault();
+    const words = searchText.trim();
+    if (words) navigate(`/search?q=${encodeURIComponent(words)}`);
+  };
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [currentPlaceholder, setCurrentPlaceholder] = useState('');
   const [isTyping, setIsTyping] = useState(true);
@@ -365,7 +372,7 @@ const Home = () => {
               >
                 {thome.hero.subtitle}
               </Typography>
-              <Box sx={{ 
+              <Box component="form" role="search" onSubmit={submitSearch} sx={{ 
                 display: 'flex', 
                 alignItems: 'center', 
                 gap: 1, 
@@ -374,12 +381,16 @@ const Home = () => {
               }}>
                 <SearchField
                   fullWidth
+                  type="search"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  inputProps={{ 'aria-label': thome.search.placeholderDefault }}
                   placeholder={currentPlaceholder || thome.search.placeholderDefault}
                   variant="outlined"
                   InputProps={{
                     endAdornment: (
                       <InputAdornment position="end">
-                        <SearchButton edge="end">
+                        <SearchButton type="submit" edge="end" aria-label={lang === 'en' ? 'Search' : 'খুঁজুন'}>
                           <SearchIcon />
                         </SearchButton>
                       </InputAdornment>

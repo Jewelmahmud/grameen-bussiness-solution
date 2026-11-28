@@ -51,4 +51,24 @@ describe('Sales Documents: Quotations & Delivery Challan Frontend', () => {
     expect(await screen.findByText(/CHN-261126-0001/)).toBeInTheDocument();
     expect(screen.getByText('সিমেন্ট')).toBeInTheDocument();
   });
+
+  it('prints the challan on its own A4 page, with quantities and no prices', async () => {
+    const print = jest.fn(() => true);
+    const api = {
+      getDeliveryChallan: jest.fn().mockResolvedValue({
+        challan_number: 'CHN-261126-0001', order_number: 'POS-261126-0001', challan_date: '2026-11-26',
+        business: { name: 'টেস্ট শপ', address: 'ঢাকা' }, warehouse: { name: 'প্রধান গুদাম' },
+        customer: { name: 'করিম <b>', phone: '01700000001' },
+        items: [{ sl: 1, product_name: 'সিমেন্ট', sku: 'CEM-1', quantity: 10 }], total_quantity: 10,
+      }),
+    };
+    render(<DeliveryChallanDialog open orderUuid="ord-1" api={api} onClose={() => {}} print={print} />);
+    await screen.findByText(/CHN-261126-0001/);
+    await userEvent.click(screen.getByRole('button', { name: 'প্রিন্ট করুন' }));
+
+    const html = print.mock.calls[0][0];
+    ['size: A4', 'টেস্ট শপ', 'CHN-261126-0001', 'POS-261126-0001', '২৬/১১/২০২৬', 'সিমেন্ট', 'CEM-1', '১০', 'করিম &lt;b&gt;', 'স্বাক্ষর']
+      .forEach((text) => expect(html).toContain(text));
+    expect(html).not.toContain('৳');
+  });
 });

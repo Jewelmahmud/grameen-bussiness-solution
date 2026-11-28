@@ -88,11 +88,14 @@ export const AuthProvider = ({ children, gilab = defaultGilab, store = defaultSt
 
   const logout = useCallback(async () => {
     const session = store.get();
+    const fresh = store.isFresh();
     store.clear();
     setUser(null);
     if (session && session.refreshToken) {
       try {
-        await gilab.logout({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+        // Ending the session needs a valid access token, so renew an expired one first.
+        const { accessToken } = fresh ? session : await gilab.refresh(session.refreshToken);
+        await gilab.logout({ accessToken, refreshToken: session.refreshToken });
       } catch (e) {
         // Signed out locally; the GiLab session expires on its own.
       }

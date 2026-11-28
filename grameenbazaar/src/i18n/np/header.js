@@ -44,6 +44,7 @@ const headerNp = {
   profileMenu: {
     login: 'लगइन',
     register: 'रजिस्टर',
+    logout: 'लगआउट',
     myAccount: 'मेरो अकाउन्ट',
     storeDashboard: 'स्टोर ड्यासबोर्ड',
     adminDashboard: 'एडमिन ड्यासबोर्ड',

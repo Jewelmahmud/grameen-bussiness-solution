@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { apiBaseUrl, authServerUrl, authApplicationId } from '../config/appConfig';
+import { apiBaseUrl } from '../config/appConfig';
 import { createGilabApi } from './gilab';
 import { createMarketplaceApi } from './marketplace';
 import { createAuthedClient, createSessionStore } from './session';
@@ -10,7 +10,7 @@ const browserStorage = typeof window !== 'undefined' ? window.localStorage : {
 
 export const sessionStore = createSessionStore(browserStorage);
 
-export const gilab = createGilabApi(axios.create({ baseURL: authServerUrl, timeout: 20000 }), authApplicationId);
+export const gilab = createGilabApi(axios.create({ baseURL: apiBaseUrl, timeout: 20000 }));
 
 /** Fired when the session could not be refreshed, so the UI can show the user as signed out. */
 export const SIGNED_OUT_EVENT = 'gb:signed-out';

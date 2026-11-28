@@ -6,13 +6,14 @@ import {
 import { Refresh as RefreshIcon } from '@mui/icons-material';
 import { salesApi } from '../../services/ErpApiService';
 import { apiMessage } from '../../purchasing/purchaseData';
+import { formatMoney } from '../../utils/format';
 
 const LIMIT = 200; // the most the server sends at once
 const METHODS = {
   cash: 'নগদ', card: 'কার্ড', mobile_banking: 'মোবাইল ব্যাংকিং', halkhata: 'বাকি (হালখাতা)', split: 'ভাগ করে',
 };
 const NOT_SALES = ['quotation', 'proforma'];
-const money = (v) => `৳${Number(v || 0).toLocaleString('bn-BD')}`;
+const money = (v) => formatMoney(v);
 
 /** The POS's sales as the server has them: what was sold, to whom and how it was paid. */
 const TransactionHistory = ({ api = salesApi }) => {

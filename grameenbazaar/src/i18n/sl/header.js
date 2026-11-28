@@ -44,6 +44,7 @@ const headerSl = {
 	profileMenu: {
 		login: 'ලොගින් වන්න',
 		register: 'ලියාපදිංචි වන්න',
+		logout: 'පිටවන්න',
 		myAccount: 'මගේ ගිණුම',
 		storeDashboard: 'ස්ටෝර් ඩෑෂ්බෝඩ්',
 		adminDashboard: 'පරිපාලක ඩෑෂ්බෝඩ්',
