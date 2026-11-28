@@ -27,8 +27,9 @@ const renderHeader = (width) => {
       <LandingHeader />
     </MemoryRouter>
   );
-  return within(screen.getByRole('banner'));
 };
+
+const bar = () => within(screen.getByRole('banner'));
 
 describe('LandingHeader', () => {
   beforeEach(async () => {
@@ -40,37 +41,37 @@ describe('LandingHeader', () => {
   });
 
   test.each([1200, 1440, 1920])('lists the whole menu in the bar at %ipx', (width) => {
-    const header = renderHeader(width);
+    renderHeader(width);
 
-    expect(within(header.getByRole('navigation')).getAllByRole('link')).toHaveLength(LANDING_NAV.length);
-    expect(header.queryByRole('button', { name: 'মেনু' })).not.toBeInTheDocument();
-    expect(header.getByRole('link', { name: 'লগইন' })).toBeInTheDocument();
+    expect(within(bar().getByRole('navigation')).getAllByRole('link')).toHaveLength(LANDING_NAV.length);
+    expect(bar().queryByRole('button', { name: 'মেনু' })).not.toBeInTheDocument();
+    expect(bar().getByRole('link', { name: 'লগইন' })).toBeInTheDocument();
   });
 
   // The seven menu items, language switch and buttons need about 1150px.
   test.each([900, 1024, 1199])('folds the menu away at %ipx but keeps sign-in in the bar', (width) => {
-    const header = renderHeader(width);
+    renderHeader(width);
 
-    expect(header.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(header.getByRole('button', { name: 'মেনু' })).toBeInTheDocument();
-    expect(header.getByRole('link', { name: 'লগইন' })).toBeInTheDocument();
-    expect(header.getByRole('link', { name: 'ফ্রি অ্যাকাউন্ট খুলুন' })).toBeInTheDocument();
-    expect(header.getByTestId('landing-lang-toggle')).toBeInTheDocument();
+    expect(bar().queryByRole('navigation')).not.toBeInTheDocument();
+    expect(bar().getByRole('button', { name: 'মেনু' })).toBeInTheDocument();
+    expect(bar().getByRole('link', { name: 'লগইন' })).toBeInTheDocument();
+    expect(bar().getByRole('link', { name: 'ফ্রি অ্যাকাউন্ট খুলুন' })).toBeInTheDocument();
+    expect(bar().getByTestId('landing-lang-toggle')).toBeInTheDocument();
   });
 
   test('shows only the language switch and the menu button on a phone', () => {
-    const header = renderHeader(375);
+    renderHeader(375);
 
-    expect(header.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(header.queryByRole('link', { name: 'লগইন' })).not.toBeInTheDocument();
-    expect(header.getByTestId('landing-lang-toggle')).toBeInTheDocument();
-    expect(header.getByRole('button', { name: 'মেনু' })).toBeInTheDocument();
+    expect(bar().queryByRole('navigation')).not.toBeInTheDocument();
+    expect(bar().queryByRole('link', { name: 'লগইন' })).not.toBeInTheDocument();
+    expect(bar().getByTestId('landing-lang-toggle')).toBeInTheDocument();
+    expect(bar().getByRole('button', { name: 'মেনু' })).toBeInTheDocument();
   });
 
   test('opens every menu item from the menu button', () => {
-    const header = renderHeader(1024);
+    renderHeader(1024);
 
-    fireEvent.click(header.getByRole('button', { name: 'মেনু' }));
+    fireEvent.click(bar().getByRole('button', { name: 'মেনু' }));
 
     const menu = within(screen.getByRole('presentation'));
     ['সমস্যা ও সমাধান', 'মূল্য', 'হার্ডওয়্যার', 'ডাউনলোড', 'প্রশ্নোত্তর', 'লগইন'].forEach((name) => {
