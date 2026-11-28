@@ -13,12 +13,28 @@ const FORMATS = Object.freeze({
 });
 
 const fail = () => Object.assign(new Error('শুধু সঠিক JPG, PNG বা WebP ছবি দেওয়া যাবে'), { statusCode: 400 });
+const busy = () => Object.assign(new Error('এখন অনেক ছবি আপলোড হচ্ছে, একটু পরে আবার চেষ্টা করুন'), { statusCode: 503 });
 
-/** @returns {Promise<{buffer: Buffer, mimeType: string, extension: string}>} */
-async function cleanProductImage(buffer) {
-  const mimeType = sniffType(buffer);
-  const target = FORMATS[mimeType];
-  if (!target) throw fail();
+// Decoding a large photo takes hundreds of MB, so pictures are re-saved one at a time. The waiting line
+// is short because every picture in it is already held in memory.
+const MAX_WAITING = 20;
+const waiting = [];
+let working = false;
+
+async function oneAtATime(work) {
+  if (!working) working = true;
+  else if (waiting.length >= MAX_WAITING) throw busy();
+  else await new Promise((resolve) => waiting.push(resolve));
+  try {
+    return await work();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else working = false;
+  }
+}
+
+async function resave(buffer, mimeType, target) {
   try {
     const limits = { limitInputPixels: MAX_PIXELS };
     const { pages = 1 } = await sharp(buffer, limits).metadata();
@@ -31,6 +47,14 @@ async function cleanProductImage(buffer) {
   } catch (error) {
     throw fail();
   }
+}
+
+/** @returns {Promise<{buffer: Buffer, mimeType: string, extension: string}>} */
+async function cleanProductImage(buffer) {
+  const mimeType = sniffType(buffer);
+  const target = FORMATS[mimeType];
+  if (!target) throw fail();
+  return oneAtATime(() => resave(buffer, mimeType, target));
 }
 
 module.exports = { cleanProductImage };

@@ -23,6 +23,10 @@ function assertStorageConfig(env = process.env) {
   if (driver !== 'r2') return;
   const missing = R2_SETTINGS.filter((name) => !String(env[name] || '').trim());
   if (missing.length) throw new Error(`Missing storage settings: ${missing.join(', ')}`);
+  // The public bucket is open to anyone with a link, so documents must never share it.
+  if (env.R2_PUBLIC_BUCKET.trim() === env.R2_PRIVATE_BUCKET.trim()) {
+    throw new Error('R2_PUBLIC_BUCKET and R2_PRIVATE_BUCKET must be two different buckets');
+  }
 }
 
 module.exports = { assertStorageConfig, driverOf };

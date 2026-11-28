@@ -33,6 +33,8 @@ services:
   app:
     image: grameen-business-api:staging
     container_name: dokan-apis
+    # The machine also runs the auth server: a runaway API is restarted instead of taking its memory
+    mem_limit: ${APP_MEM_LIMIT:-1g}
     env_file:
       - .env
     environment:

@@ -1,0 +1,609 @@
+{
+  "brand": {
+    "name": "Grameen Business",
+    "subtitle": "Grameen Business Solution",
+    "tagline": "All-in-one ERP, POS, and online sales platform built for Bangladeshi shops and businesses. An initiative of Grameen Innovation Lab.",
+    "copyright": "© {{year}} Grameen Business Solution. All rights reserved.",
+    "location": "Dhaka, Bangladesh"
+  },
+  "nav": {
+    "problem": "Problem & Solution",
+    "plan": "How It Works",
+    "platform": "Product",
+    "pricing": "Pricing",
+    "hardware": "Hardware",
+    "download": "Download",
+    "faq": "FAQ",
+    "menuAria": "Menu",
+    "login": "Login",
+    "register": "Start Free",
+    "langSwitchAria": "Switch language"
+  },
+  "footer": {
+    "product": "Product",
+    "webDashboard": "Web Dashboard",
+    "posHardware": "POS Hardware",
+    "desktopPosDownload": "Desktop POS Download",
+    "mobileAppDownload": "Mobile App Download",
+    "pricing": "Pricing",
+    "industries": "Industries",
+    "grocery": "Grocery & Super Shop",
+    "pharmacy": "Pharmacy",
+    "electronics": "Electronics",
+    "wholesale": "Wholesale",
+    "company": "Company",
+    "grameenbazaar": "Grameen Bazaar",
+    "contact": "Contact",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
+  },
+  "announcement": {
+    "text": "New: Grameen Bazaar integration — sell in-store and online from the same stock.",
+    "cta": "Learn more"
+  },
+  "heroScene": {
+    "warehouse": "Warehouse",
+    "delivery": "Delivery",
+    "grocery": "Grocery",
+    "teaStall": "Tea Stall",
+    "pos": "POS Counter",
+    "total": "Total ৳1,250",
+    "paid": "Payment done",
+    "bazaar": "Grameen Bazaar",
+    "newOrder": "New order"
+  },
+  "hero": {
+    "eyebrow": "For Shop Owners & Businesses",
+    "title": "Control it all",
+    "titleHighlight": "from one app",
+    "subtitle": "Control your shop, warehouse, branch shops, e-commerce and Grameen Bazaar store from the Grameen Business Solution app. Stock and accounts stay in one place, and counter billing works without internet.",
+    "primaryCta": "Start Free",
+    "secondaryCta": "See How It Works",
+    "note": "No credit card required · 5-minute setup · Cancel anytime"
+  },
+  "heroHub": {
+    "ariaLabel": "Control five parts of your business from one app",
+    "appName": "Grameen Business Solution",
+    "todayLabel": "Total sales today",
+    "todayValue": "৳48,750",
+    "sample": "Sample data",
+    "channels": [
+      {
+        "key": "shop",
+        "name": "Shop",
+        "tagline": "Billing, dues and day-end accounts",
+        "metric": "৳24,510 sold today",
+        "stats": [
+          {
+            "l": "Today's sales",
+            "v": "৳24,510"
+          },
+          {
+            "l": "Bills made",
+            "v": "86"
+          },
+          {
+            "l": "Dues collected",
+            "v": "৳3,200"
+          }
+        ],
+        "action": "Make a new bill"
+      },
+      {
+        "key": "warehouse",
+        "name": "Warehouse",
+        "tagline": "Stock, goods received and transfers",
+        "metric": "1,240 items in stock",
+        "stats": [
+          {
+            "l": "Items in stock",
+            "v": "1,240"
+          },
+          {
+            "l": "Running low",
+            "v": "7"
+          },
+          {
+            "l": "Received today",
+            "v": "3 loads"
+          }
+        ],
+        "action": "Transfer stock"
+      },
+      {
+        "key": "branch",
+        "name": "Branch Shops",
+        "tagline": "Every branch's sales and stock at a glance",
+        "metric": "3 branches open",
+        "stats": [
+          {
+            "l": "Mirpur",
+            "v": "৳12,400"
+          },
+          {
+            "l": "Uttara",
+            "v": "৳8,150"
+          },
+          {
+            "l": "Savar",
+            "v": "৳3,690"
+          }
+        ],
+        "action": "View branch report"
+      },
+      {
+        "key": "ecommerce",
+        "name": "E-commerce",
+        "tagline": "Online orders, cash on delivery and courier",
+        "metric": "12 new orders",
+        "stats": [
+          {
+            "l": "New orders",
+            "v": "12"
+          },
+          {
+            "l": "With courier",
+            "v": "9"
+          },
+          {
+            "l": "COD to collect",
+            "v": "৳18,300"
+          }
+        ],
+        "action": "Send to courier"
+      },
+      {
+        "key": "bazaar",
+        "name": "Grameen Bazaar Store",
+        "tagline": "Publish products, take orders, get paid",
+        "metric": "8 orders in",
+        "stats": [
+          {
+            "l": "Published products",
+            "v": "320"
+          },
+          {
+            "l": "Orders today",
+            "v": "8"
+          },
+          {
+            "l": "Payout due",
+            "v": "৳9,650"
+          }
+        ],
+        "action": "Publish products"
+      }
+    ]
+  },
+  "platform": {
+    "eyebrow": "What You Get",
+    "title": "Your accounts stay synced wherever you work",
+    "subtitle": "Counter sales appear instantly on the owner's phone. Online orders deduct from your store stock automatically. No separate software or manual ledgers needed.",
+    "downloadCta": "Download Desktop POS & Mobile App",
+    "cards": {
+      "web": { "n": "01", "t": "Web Dashboard", "d": "Purchases, sales, accounting, and reports — from any browser for owners and managers." },
+      "desktop": { "n": "02", "t": "Desktop POS", "d": "Fast counter billing on PC. Supports thermal printers, barcode scanners, and cash drawers. Works offline." },
+      "mobile": { "n": "03", "t": "Mobile App", "d": "Sell, check stock, and print Bluetooth receipts from your Android or iPhone." },
+      "bazaar": { "n": "04", "t": "Grameen Bazaar", "d": "Publish products online in one click. Orders, stock, and payments sync directly to your books." }
+    }
+  },
+  "problem": {
+    "eyebrow": "We Know the Struggle",
+    "title": "Selling all day, yet the books never add up at night?",
+    "subtitle": "As your business grows, paper notebooks fall behind. It's not your fault — paper ledgers were never built to handle all of this.",
+    "cards": [
+      { "k": "What Happens", "t": "Dues get lost, stock runs out, and internet drops halt billing.", "d": "You have to remember who owes what, and you can't tell which items are running low." },
+      { "k": "How It Feels", "t": "Constant stress and uncertainty.", "d": "You end up guessing whether you made a profit, and take the ledger headache home." },
+      { "k": "Why It's Unfair", "t": "Hardworking business owners shouldn't have to guess.", "d": "When you work hard all day, your hard-earned money shouldn't slip through the cracks." }
+    ],
+    "stakesTitle": "What you lose every month on paper ledgers",
+    "stakes": [
+      "Uncollected customer dues",
+      "Expired or slow-moving dead stock",
+      "Lost customers when popular items run out",
+      "Hours spent reconciling books every single night"
+    ]
+  },
+  "guide": {
+    "eyebrow": "We're With You",
+    "title": "Running a shop isn't easy — we built this for real conditions",
+    "subtitle": "Power cuts, slow internet, credit sales — we know your daily reality. Grameen Innovation Lab built a system that works in Bangla & English, runs offline, and fits your counter workflow.",
+    "cards": [
+      { "t": "Bangla & English UI", "d": "Easy to use in your preferred language" },
+      { "t": "Offline POS", "d": "Keep selling without internet; auto-syncs later" },
+      { "t": "bKash · Nagad · Courier", "d": "Connected with local payment & courier services" },
+      { "t": "Grameen Innovation Lab", "d": "Built locally for Bangladeshi businesses" }
+    ]
+  },
+  "partners": {
+    "caption": "Integrated with trusted local payment & courier partners"
+  },
+  "plan": {
+    "eyebrow": "Easy to Start",
+    "title": "Get your shop up and running in three steps",
+    "steps": [
+      { "n": "1", "t": "Create a Free Account", "d": "Pick your business type. No card required, 5-minute setup." },
+      { "n": "2", "t": "Add Products & Customers", "d": "Add items one by one or bulk-import from Excel." },
+      { "n": "3", "t": "Start Selling", "d": "Bill from your counter or phone. Your books balance automatically." }
+    ],
+    "agreements": [
+      "No credit card for the Free plan",
+      "Your business data always stays yours",
+      "Cancel or switch plans anytime"
+    ],
+    "primaryCta": "Create Free Account",
+    "secondaryCta": "View Plans & Pricing"
+  },
+  "success": {
+    "eyebrow": "Imagine",
+    "title": "Close the shop and head home with peace of mind",
+    "subtitle": "Replace ledger anxiety with full control, saved hours, and confidence in your numbers.",
+    "cards": [
+      { "t": "Today's numbers in your pocket", "d": "See today's sales, profit, and dues at a glance on your phone." },
+      { "t": "Collect dues on time", "d": "Automated SMS reminders and instant ledger updates when paid." },
+      { "t": "Grow without chaos", "d": "New branches, online sales, or more SKUs — all managed in one place." }
+    ]
+  },
+  "features": {
+    "ledger": {
+      "eyebrow": "Customer Dues Ledger",
+      "title": "Never lose track of credit sales again",
+      "subtitle": "Every customer transaction is recorded with dates. Automated SMS reminders go out on due dates, and bKash or cash payments update balances immediately.",
+      "points": [
+        "Customer-wise ledger & full history",
+        "Scheduled SMS payment reminders",
+        "Partial payments & installments"
+      ]
+    },
+    "offlinePos": {
+      "eyebrow": "Offline POS",
+      "title": "Your counter never stops when the internet drops",
+      "subtitle": "Power and internet fluctuations are normal — so our POS is built offline-first. Billing, receipt printing, and stock updates work right on your device.",
+      "points": [
+        "58mm & 80mm thermal receipt printers",
+        "Barcode scanner & cash drawer support",
+        "Automatic cloud sync when back online"
+      ]
+    }
+  },
+  "industries": {
+    "eyebrow": "Business Types",
+    "title": "Tailored to how your industry actually works",
+    "subtitle": "Choose your industry during setup and get the exact tools pre-configured for your shop.",
+    "ctaSuffix": "Start as {{label}}",
+    "items": [
+      {
+        "key": "grocery",
+        "label": "Grocery & Super Shop",
+        "title": "Fast billing, dues, and stock — all in one place",
+        "points": [
+          "Bill in seconds via barcode scan or name search",
+          "Kg, liter, piece — loose and packaged items",
+          "Customer credit ledger & SMS reminders",
+          "Low-stock alerts before items run out"
+        ]
+      },
+      {
+        "key": "pharmacy",
+        "label": "Pharmacy",
+        "title": "Stop losing money on expired medicines",
+        "points": [
+          "Track expiry dates per batch",
+          "FEFO (First Expired, First Out) selling",
+          "Search by generic name",
+          "30/60/90-day expiry alerts & reports"
+        ]
+      },
+      {
+        "key": "electronics",
+        "label": "Electronics & Mobile",
+        "title": "Track every unit by serial or IMEI",
+        "points": [
+          "Buy and sell with IMEI / serial numbers",
+          "Automatic warranty cards & validity",
+          "Service & repair job tracking",
+          "Installments & partial payments"
+        ]
+      },
+      {
+        "key": "wholesale",
+        "label": "Wholesale & Distribution",
+        "title": "Cartons to pieces — every unit reconciled",
+        "points": [
+          "Multi-unit conversion (carton, sack, dozen)",
+          "Separate retail & wholesale price lists",
+          "Supplier & customer ledgers",
+          "Multi-warehouse stock & transfer challans"
+        ]
+      },
+      {
+        "key": "fashion",
+        "label": "Apparel & Fashion",
+        "title": "Manage size & color variants effortlessly",
+        "points": [
+          "Size & color product variations",
+          "Unique barcode labels per variant",
+          "Seasonal discounts & promotions",
+          "Sell online on Grameen Bazaar from the same stock"
+        ]
+      }
+    ]
+  },
+  "pricing": {
+    "eyebrow": "Pricing",
+    "title": "Plans that grow with your business",
+    "subtitle": "Start free. Upgrade whenever you need more — your data stays right where it is.",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "twoMonthsFree": "2 months free",
+    "optionalIndustry": "Choose your business type (optional)",
+    "popular": "Popular",
+    "forever": "forever",
+    "perYear": "/ year",
+    "perMonth": "/ month",
+    "approxPerMonth": "Approx. ৳{{amount}}/month",
+    "vatApplies": "VAT applicable",
+    "noCard": "No card required",
+    "footnote": "Pay via bKash, Nagad, Rocket, or bank card. Upgrade, downgrade, or cancel anytime.",
+    "plans": {
+      "vendor_free": {
+        "name": "Grameen Vendor",
+        "audience": "Sell free on Grameen Bazaar",
+        "cta": "Create Free Account",
+        "features": [
+          "Up to 100 products",
+          "1 user",
+          "Sell directly on Grameen Bazaar",
+          "Order notifications & tracking",
+          "Basic sales reports"
+        ]
+      },
+      "dokandar": {
+        "name": "Dokandar",
+        "audience": "For single-branch retail shops",
+        "cta": "Get Dokandar Plan",
+        "features": [
+          "Up to 1,500 products",
+          "3 users",
+          "Web & Mobile POS",
+          "Customer dues & SMS reminders",
+          "Thermal receipt printing",
+          "Grameen Bazaar integration"
+        ]
+      },
+      "byabshayi": {
+        "name": "Byabshayi",
+        "audience": "For super shops, pharmacies & wholesale",
+        "cta": "Get Byaboshayi Plan",
+        "features": [
+          "Unlimited products",
+          "10 users",
+          "Offline Desktop POS",
+          "Batch, expiry & serial/IMEI",
+          "Multi-unit & supplier ledgers",
+          "Full accounting & VAT reports"
+        ]
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "audience": "For chain stores & distributors",
+        "cta": "Start Enterprise",
+        "features": [
+          "Unlimited products & users",
+          "Multi-branch & warehouses",
+          "Role-based permissions & approvals",
+          "Dedicated onboarding & data migration",
+          "Priority phone & WhatsApp support"
+        ]
+      }
+    }
+  },
+  "faq": {
+    "eyebrow": "FAQ",
+    "title": "Frequently Asked Questions",
+    "subtitle": "Have more questions? Talk to our support team directly.",
+    "supportHours": "Support (9 AM – 9 PM)",
+    "items": [
+      {
+        "q": "Will billing stop if the internet goes down?",
+        "a": "No. Both Desktop and Mobile POS work completely offline. Sales are stored locally on your device and sync automatically when internet returns."
+      },
+      {
+        "q": "Which printers and barcode scanners are supported?",
+        "a": "Standard 58mm and 80mm thermal printers (USB & Bluetooth) and any USB barcode scanner work out of the box."
+      },
+      {
+        "q": "Can I import my existing products and dues?",
+        "a": "Yes. You can bulk-import products, customers, and opening balances from Excel. Our team also assists with migration on Business and Enterprise plans."
+      },
+      {
+        "q": "How do I pay for a subscription?",
+        "a": "You can pay monthly or annually via bKash, Nagad, Rocket, or bank card. Annual billing saves roughly two months."
+      },
+      {
+        "q": "Can I change my plan later?",
+        "a": "Yes, you can upgrade or downgrade anytime. All your data remains intact; only plan features adjust."
+      },
+      {
+        "q": "Is my business data safe?",
+        "a": "Every business's data is isolated, transmitted over encrypted connections, and backed up daily."
+      }
+    ]
+  },
+  "finalCta": {
+    "title": "Don't spend another month struggling with paper ledgers",
+    "subtitle": "Create a free account and ring up your first sale today. Know your real business numbers — zero cost to try.",
+    "primaryCta": "Create Free Account",
+    "secondaryCta": "Sign In"
+  },
+  "mockups": {
+    "ledger": {
+      "customer": "Karim Traders",
+      "totalDue": "Total Due",
+      "rows": [
+        { "d": "28 Oct", "t": "Sale — INV-2039", "a": "+12,400", "kind": "debit" },
+        { "d": "25 Oct", "t": "bKash Payment", "a": "−5,000", "kind": "credit" },
+        { "d": "20 Oct", "t": "Sale — INV-1987", "a": "+8,250", "kind": "debit" },
+        { "d": "15 Oct", "t": "Cash Payment", "a": "−3,000", "kind": "credit" }
+      ],
+      "nextReminder": "Next SMS reminder: 1 Nov",
+      "sendNow": "Send Now"
+    },
+    "receipt": {
+      "shopName": "Rahman General Store",
+      "address": "Mirpur-10, Dhaka",
+      "items": [
+        ["Rice (Miniket) 5kg", "৳380"],
+        ["Soybean Oil 1L", "৳175"],
+        ["Lentils 1kg", "৳135"],
+        ["Detergent 500g", "৳90"]
+      ],
+      "totalLabel": "Total",
+      "totalAmt": "৳780",
+      "payLabel": "bKash",
+      "payAmt": "৳780",
+      "thanks": "Thank you, visit again",
+      "offlineTitle": "Offline Mode",
+      "offlineDesc": "14 sales saved on device. Will sync when online.",
+      "syncTitle": "Sync Complete",
+      "syncDesc": "All sales updated to cloud — 2 mins ago."
+    }
+  },
+  "download": {
+    "detectedOs": "Detected OS: {{os}}",
+    "title": "Download Desktop POS & Mobile App",
+    "subtitle": "Get Grameen Desktop POS (with offline support) for your counter PC and the Grameen Business Solution mobile app for your phone.",
+    "defaultTag": "(Default)",
+    "desktopCardTitle": "Grameen Desktop POS — {{os}}",
+    "recommendedBadge": "Recommended (Your OS)",
+    "fileLabel": "File: {{file}}",
+    "otherOsTitle": "Other Operating Systems",
+    "mobileEyebrow": "Mobile App",
+    "mobileTitle": "Grameen Business Solution App",
+    "mobileSubtitle": "Track sales, stock, customer dues, and profit/loss in real time on Android and iPhone.",
+    "playCta": "Get it on Google Play",
+    "appStoreCta": "Download on App Store",
+    "os": {
+      "windows": {
+        "ctaLabel": "Download for Windows (.exe)",
+        "format": ".exe Installer (64-bit)",
+        "requirements": "Windows 10 or 11 (64-bit) · .NET 8 included",
+        "notes": [
+          "Plug-and-play thermal receipt printers (58mm/80mm) & cash drawer",
+          "Offline billing with automatic sync when back online",
+          "Barcode scanner and serial/IMEI tracking support"
+        ]
+      },
+      "macos": {
+        "ctaLabel": "Download for macOS (.dmg)",
+        "format": ".dmg (Apple Silicon & Intel)",
+        "requirements": "macOS 12 Monterey or later",
+        "notes": [
+          "Native performance on Apple Silicon (M1–M4) & Intel Macs",
+          "Offline POS queue and automatic backup",
+          "USB and network thermal printer support"
+        ]
+      },
+      "linux": {
+        "ctaLabel": "Download for Linux (.AppImage)",
+        "format": ".AppImage / .deb (64-bit)",
+        "requirements": "Ubuntu 20.04+ or equivalent 64-bit Linux",
+        "notes": [
+          "Lightweight and fast — runs smoothly on older counter PCs",
+          "Offline SQLite local storage with auto-sync",
+          "ESC/POS USB printer and barcode scanner support"
+        ]
+      }
+    },
+    "stores": {
+      "googlePlay": {
+        "platform": "Android 8.0+",
+        "description": "Sell, check stock, manage customer dues, and print Bluetooth receipts from Android."
+      },
+      "appleAppStore": {
+        "platform": "iOS 14.0+ (iPhone & iPad)",
+        "description": "Monitor real-time sales, reports, and business performance from anywhere."
+      }
+    }
+  },
+  "hardware": {
+    "eyebrow": "POS Hardware",
+    "title": "Tested hardware for your POS — packages or single units",
+    "subtitle": "No guesswork on printer, scanner, or cash drawer compatibility. Every device is tested with Grameen POS — plug and play.",
+    "packagesHeading": "Ready Packages (Value Bundles)",
+    "componentsHeading": "Buy Individually (Single Components)",
+    "verifiedBadge": "Grameen POS Verified",
+    "orderPackageBtn": "Order Package",
+    "orderBtn": "Order Now",
+    "dialog": {
+      "title": "Hardware Order / Booking",
+      "selectLabel": "Select product or package",
+      "quantityLabel": "Quantity",
+      "totalLabel": "Estimated Total",
+      "nameLabel": "Your Name",
+      "shopLabel": "Shop / Business Name",
+      "phoneLabel": "Mobile Number",
+      "addressLabel": "Delivery Address (District/Area)",
+      "close": "Close",
+      "whatsappBtn": "Order via WhatsApp",
+      "submitBtn": "Submit Order Request",
+      "successMessage": "Your order request has been received! Our team will contact {{phone}} shortly to confirm delivery and setup."
+    },
+    "items": {
+      "peripheral-kit": {
+        "badge": "Popular Bundle",
+        "name": "POS Peripheral Kit (Printer + Scanner + Cash Drawer)",
+        "subtitle": "Ideal if you already have a counter PC or laptop",
+        "warranty": "1-year warranty (Printer & Scanner)",
+        "includes": [
+          "Rongta RP335 80mm Thermal POS Printer (Auto-cutter)",
+          "Sunlux XL-6500 1D USB Barcode Scanner",
+          "Rongta RT335 Mini Cash Drawer (RJ11 auto-open)",
+          "Free Grameen POS drivers & setup guide"
+        ]
+      },
+      "full-counter": {
+        "badge": "Complete Counter Setup",
+        "name": "Full Counter Package (RPBC-01 — with PC)",
+        "subtitle": "Turnkey ready-to-bill counter setup for new stores",
+        "warranty": "Official brand warranty & remote setup support",
+        "includes": [
+          "Full Brand Desktop PC (Intel Core i3 12th Gen + Monitor)",
+          "Rongta RP335 80mm Thermal Printer + Sunlux XL-6500 Scanner",
+          "Rongta RT335 Cash Drawer (RJ11 auto-kick)",
+          "Grameen Desktop POS pre-installed and tested"
+        ]
+      },
+      "thermal-printer": {
+        "category": "Thermal Printer",
+        "name": "Rongta RP335 80mm Thermal POS Printer",
+        "warranty": "1-year warranty",
+        "specs": [
+          "80mm thermal paper · 200–250 mm/sec fast printing",
+          "Auto-cutter & USB plug-and-play (ink-free)",
+          "Supports Windows, macOS, and Linux CUPS"
+        ]
+      },
+      "barcode-scanner": {
+        "category": "Barcode Scanner",
+        "name": "Sunlux XL-6500 1D Barcode Scanner",
+        "warranty": "1-year warranty",
+        "specs": [
+          "300 scans/sec fast 650nm laser scanning",
+          "USB cable included (HID / Virtual COM)",
+          "Reads damaged or low-contrast barcodes easily"
+        ]
+      },
+      "cash-drawer": {
+        "category": "Cash Drawer",
+        "name": "Rongta RT335 Mini Cash Drawer",
+        "warranty": "Heavy-duty steel body · 1M cycle tested",
+        "specs": [
+          "4 bill slots & removable coin compartment",
+          "RJ11/RJ12 interface — opens automatically on receipt print",
+          "3-position security lock & front cheque slot"
+        ]
+      }
+    }
+  }
+}

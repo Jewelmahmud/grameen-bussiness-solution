@@ -17,6 +17,7 @@ import {
   VisibilityOffOutlined as VisibilityOffIcon,
 } from '@mui/icons-material';
 import { useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import AuthLayout, {
   C,
@@ -28,6 +29,7 @@ import AuthLayout, {
 } from '../../components/auth/AuthLayout';
 
 const Login = () => {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const { login, loading, error: authError } = useAuth();
   const [formData, setFormData] = useState({
@@ -55,7 +57,7 @@ const Login = () => {
 
     try {
       if (!formData.email || !formData.password) {
-        setError('সব ক্ষেত্র পূরণ করুন');
+        setError(t('login.fillAll'));
         setIsSubmitting(false);
         return;
       }
@@ -70,7 +72,7 @@ const Login = () => {
         });
         return;
       }
-      setError(err.message || authError || 'ইমেইল বা পাসওয়ার্ড ভুল। আবার চেষ্টা করুন।');
+      setError(err.message || authError || t('login.invalidCredentials'));
     } finally {
       setIsSubmitting(false);
     }
@@ -83,15 +85,15 @@ const Login = () => {
 
   return (
     <AuthLayout
-      title="আবার স্বাগতম"
-      subtitle="আপনার ব্যবসার অ্যাকাউন্টে লগইন করুন"
-      headline="আপনার ব্যবসার মালামাল ও হিসাব-নিকাশ, এক প্ল্যাটফর্মে"
-      subline="দোকান থেকে পাইকারি ব্যবসা — স্টক, বিক্রয়, বাকি ও রিপোর্ট সহজে পরিচালনা করুন।"
+      title={t('login.title')}
+      subtitle={t('login.subtitle')}
+      headline={t('login.headline')}
+      subline={t('login.subline')}
       footer={
         <>
-          অ্যাকাউন্ট নেই?{' '}
+          {t('login.noAccount')}{' '}
           <MuiLink component={Link} to="/register" sx={authLinkSx}>
-            বিনামূল্যে রেজিস্টার করুন
+            {t('login.createAccount')}
           </MuiLink>
         </>
       }
@@ -109,7 +111,7 @@ const Login = () => {
       <Box component="form" onSubmit={handleSubmit} noValidate sx={{ display: 'grid', gap: 2.25 }}>
         <AuthTextField
           fullWidth
-          label="ইমেইল ঠিকানা"
+          label={t('login.emailLabel')}
           name="email"
           type="email"
           value={formData.email}
@@ -129,7 +131,7 @@ const Login = () => {
 
         <AuthTextField
           fullWidth
-          label="পাসওয়ার্ড"
+          label={t('login.passwordLabel')}
           name="password"
           type={showPassword ? 'text' : 'password'}
           value={formData.password}
@@ -169,7 +171,7 @@ const Login = () => {
                 sx={{ color: C.lineStrong, '&.Mui-checked': { color: C.brand } }}
               />
             }
-            label={<Typography sx={{ fontSize: '0.875rem', color: C.body }}>আমাকে মনে রাখুন</Typography>}
+            label={<Typography sx={{ fontSize: '0.875rem', color: C.body }}>{t('login.rememberMe')}</Typography>}
           />
           <MuiLink
             href="#"
@@ -184,7 +186,7 @@ const Login = () => {
         </Box>
 
         <PrimaryButton type="submit" variant="contained" disabled={isSubmitting || loading}>
-          {isSubmitting || loading ? <CircularProgress size={22} color="inherit" /> : 'লগইন করুন'}
+          {isSubmitting || loading ? <CircularProgress size={22} color="inherit" /> : t('login.submit')}
         </PrimaryButton>
       </Box>
     </AuthLayout>

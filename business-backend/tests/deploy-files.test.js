@@ -64,6 +64,10 @@ describe('the staging compose file', () => {
     expect(compose).toContain('grameen-auth-staging_auth_network');
   });
 
+  it('caps the API memory, so it cannot starve the auth server on the same machine', () => {
+    expect(app).toContain('mem_limit: ${APP_MEM_LIMIT:-1g}');
+  });
+
   it('has a rehearsal override that touches nothing real', () => {
     const rehearsal = read('docker-compose.rehearsal.yml');
     expect(rehearsal).toContain('container_name: gb-rehearsal-postgres');

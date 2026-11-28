@@ -26,12 +26,26 @@ export const LANGUAGE_STORAGE_KEY = 'preferredLanguage';
 
 // Auto-load every JSON file under ./<lang>/<namespace>.json
 const resources = {};
-const context = require.context('./', true, /^\.\/(bn|en)\/[\w-]+\.json$/);
-context.keys().forEach((key) => {
-  const [, lang, ns] = key.match(/^\.\/(bn|en)\/([\w-]+)\.json$/);
-  resources[lang] = resources[lang] || {};
-  resources[lang][ns] = context(key);
-});
+if (typeof require.context === 'function') {
+  const context = require.context('./', true, /^\.\/(bn|en)\/[\w-]+\.json$/);
+  context.keys().forEach((key) => {
+    const [, lang, ns] = key.match(/^\.\/(bn|en)\/([\w-]+)\.json$/);
+    resources[lang] = resources[lang] || {};
+    resources[lang][ns] = context(key);
+  });
+} else {
+  // Jest / Node fallback when webpack require.context is unavailable
+  resources.bn = {
+    common: require('./bn/common.json'),
+    landing: require('./bn/landing.json'),
+    auth: require('./bn/auth.json'),
+  };
+  resources.en = {
+    common: require('./en/common.json'),
+    landing: require('./en/landing.json'),
+    auth: require('./en/auth.json'),
+  };
+}
 
 const namespaces = Array.from(
   new Set(Object.values(resources).flatMap((r) => Object.keys(r)))

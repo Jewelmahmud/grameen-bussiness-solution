@@ -36,6 +36,11 @@ describe('startup settings', () => {
     expect(() => assertStorageConfig({ ...R2, [name]: '' })).toThrow(name);
   });
 
+  it('refuses one bucket for both, which would publish the documents', () => {
+    expect(() => assertStorageConfig({ ...R2, R2_PRIVATE_BUCKET: ' pub ' }))
+      .toThrow(/R2_PUBLIC_BUCKET and R2_PRIVATE_BUCKET/);
+  });
+
   it('development may use local, which is the default', () => {
     expect(() => assertStorageConfig({ NODE_ENV: 'development' })).not.toThrow();
     expect(() => assertStorageConfig({ NODE_ENV: 'test', STORAGE_DRIVER: 'local' })).not.toThrow();

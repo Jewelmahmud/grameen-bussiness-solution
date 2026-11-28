@@ -132,6 +132,46 @@ describe('cleaning a product image', () => {
   });
 });
 
+describe('how many pictures are worked on at once', () => {
+  const BUSY = 'এখন অনেক ছবি আপলোড হচ্ছে, একটু পরে আবার চেষ্টা করুন';
+  const together = (count) => Promise.allSettled(Array.from({ length: count }, () => cleanProductImage(PNG)));
+
+  // A large photo needs hundreds of MB while it is decoded, on a machine shared with the auth server.
+  it('re-saves one picture at a time, however many arrive together', async () => {
+    const real = sharp.prototype.toBuffer;
+    let running = 0;
+    let most = 0;
+    jest.spyOn(sharp.prototype, 'toBuffer').mockImplementation(async function counted(...args) {
+      running += 1;
+      most = Math.max(most, running);
+      try {
+        return await real.apply(this, args);
+      } finally {
+        running -= 1;
+      }
+    });
+    const results = await together(4);
+    expect(results.map((r) => r.status)).toEqual(Array(4).fill('fulfilled'));
+    expect(most).toBe(1);
+  });
+
+  it('turns pictures away once twenty are waiting, and takes them again afterwards', async () => {
+    const results = await together(23);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(21);
+    const refused = results.filter((r) => r.status === 'rejected').map((r) => r.reason);
+    expect(refused).toHaveLength(2);
+    refused.forEach((reason) => expect(reason).toMatchObject({ statusCode: 503, message: BUSY }));
+    await expect(cleanProductImage(PNG)).resolves.toMatchObject({ extension: 'png' });
+  });
+
+  it('moves on to the next picture after a broken one', async () => {
+    const broken = Buffer.concat([PNG.subarray(0, 8), Buffer.from('junk')]);
+    const [first, second] = await Promise.allSettled([cleanProductImage(broken), cleanProductImage(PNG)]);
+    expect(first.reason).toMatchObject({ statusCode: 400 });
+    expect(second.status).toBe('fulfilled');
+  });
+});
+
 describe('migration 037', () => {
   it('adds the storage columns and index once, additively', () => {
     const migration = listMigrations().find((m) => m.version === '037_product_image_storage');

@@ -17,6 +17,7 @@ import VerifyAccount from './pages/auth/VerifyAccount';
 import InventoryDashboard from './pages/inventory/InventoryDashboard';
 import BusinessSetupBlankPage from './pages/inventory/BusinessSetupBlankPage';
 import LandingPage from './pages/landing/LandingPage';
+import DownloadPage from './pages/landing/DownloadPage';
 
 // Import styles
 import theme from './styles/theme';
@@ -138,6 +139,7 @@ const AppContent = () => {
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/register" element={<RegistrationRoute />} />
         <Route path="/verify" element={<VerifyAccount />} />
+        <Route path="/download" element={<DownloadPage />} />
         
         {/* Business Setup Route - Standalone without dashboard layout */}
         {/* Old setup form retired (owner decision 2026-11-20): one setup page */}
