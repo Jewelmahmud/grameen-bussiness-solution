@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "grameenbazar-3005",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "env": { "PORT": "3005", "BROWSER": "none" },
+      "port": 3005
+    },
+    {
+      "name": "grameenbazar",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "port": 3004
+    },
+    {
+      "name": "grameenbazar-backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../business-backend", "run", "dev"],
+      "port": 3040
+    },
+    {
+      "name": "grameenbazaar-storefront",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../grameenbazaar", "start"],
+      "env": { "PORT": "3001", "BROWSER": "none" },
+      "port": 3001
+    }
+  ]
+}

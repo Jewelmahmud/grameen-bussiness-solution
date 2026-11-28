@@ -1,12 +1,14 @@
 const axios = require('axios');
-const crypto = require('crypto');
+
+const VALID_STATUSES = new Set(['VALID', 'VALIDATED']);
 
 /**
- * Payment Service - Handles SSLCommerz payment integration
+ * Payment Service - SSLCommerz gateway calls only.
+ * Business rules (which plan, which tenant, how much) live in the controller,
+ * which takes them from our database, never from the browser or the IPN body.
  */
 class PaymentService {
   constructor() {
-    // SSLCommerz configuration (from environment variables)
     this.storeId = process.env.SSLCOMMERZ_STORE_ID || '';
     this.storePassword = process.env.SSLCOMMERZ_STORE_PASSWORD || '';
     this.isLive = process.env.SSLCOMMERZ_IS_LIVE === 'true';
@@ -16,154 +18,90 @@ class PaymentService {
   }
 
   /**
-   * Initiate payment with SSLCommerz
-   * @param {Object} paymentData - Payment data
-   * @returns {Promise<Object>} - Payment initiation response
+   * Start a gateway session.
+   * @param {{tranId: string, amount: number, productName: string,
+   *          customer: {name?: string, email?: string, phone?: string, address?: string}}} data
+   * @returns {Promise<{paymentUrl: string, tranId: string}>}
    */
-  async initiatePayment(paymentData) {
-    const { planId, amount, registrationData } = paymentData;
-
+  async initiatePayment({ tranId, amount, productName, customer = {} }) {
     if (!this.storeId || !this.storePassword) {
       throw new Error('SSLCommerz configuration is missing');
     }
 
-    // Generate transaction ID
-    const tranId = `TXN${Date.now()}${Math.random().toString(36).substr(2, 9)}`;
-
-    // Prepare payment request
-    const paymentRequest = {
+    const backend = process.env.BACKEND_URL || 'http://localhost:3040';
+    const form = new URLSearchParams({
       store_id: this.storeId,
       store_passwd: this.storePassword,
-      total_amount: amount,
+      total_amount: String(amount),
       currency: 'BDT',
       tran_id: tranId,
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/payment/success?tran_id=${tranId}`,
-      fail_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/payment/fail?tran_id=${tranId}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/payment/cancel?tran_id=${tranId}`,
-      ipn_url: `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/v1/payment/ipn`,
-      cus_name: `${registrationData.user.firstName} ${registrationData.user.lastName}`,
-      cus_email: registrationData.user.email,
-      cus_add1: registrationData.business?.address || '',
+      success_url: `${backend}/api/v1/payment/return/success`,
+      fail_url: `${backend}/api/v1/payment/return/fail`,
+      cancel_url: `${backend}/api/v1/payment/return/cancel`,
+      ipn_url: `${backend}/api/v1/payment/ipn`,
+      cus_name: customer.name || 'Customer',
+      cus_email: customer.email || 'noreply@grameenbazaar.com',
+      cus_add1: customer.address || 'Bangladesh',
       cus_city: 'Dhaka',
-      cus_postcode: registrationData.business?.postalCode || '',
       cus_country: 'Bangladesh',
-      cus_phone: registrationData.user.phone,
+      cus_phone: customer.phone || '',
       shipping_method: 'NO',
-      product_name: `Subscription Plan: ${planId}`,
+      product_name: productName,
       product_category: 'Subscription',
       product_profile: 'general',
-      value_a: registrationData.tenant?.tenant_uuid || '',
-      value_b: planId,
-      value_c: registrationData.user.id
-    };
+    });
 
+    let data;
     try {
-      // Convert to URL-encoded format
-      const formData = new URLSearchParams();
-      Object.keys(paymentRequest).forEach(key => {
-        formData.append(key, paymentRequest[key]);
+      const response = await axios.post(`${this.baseUrl}/gwprocess/v4/api.php`, form.toString(), {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        timeout: 30000,
       });
-
-      const response = await axios.post(
-        `${this.baseUrl}/gwprocess/v4/api.php`,
-        formData.toString(),
-        {
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded'
-          },
-          timeout: 30000
-        }
-      );
-
-      // SSLCommerz can return different formats
-      let responseData = response.data;
-      
-      // Handle string response (key=value format)
-      if (typeof responseData === 'string') {
-        const params = new URLSearchParams(responseData);
-        const status = params.get('status');
-        const gatewayUrl = params.get('GatewayPageURL') || params.get('gatewayPageURL');
-        const failedReason = params.get('failedreason') || params.get('failedReason');
-        
-        if (status === 'SUCCESS' && gatewayUrl) {
-          return {
-            success: true,
-            data: {
-              paymentUrl: gatewayUrl,
-              tranId: tranId,
-              sessionKey: params.get('sessionkey') || params.get('sessionKey')
-            }
-          };
-        } else {
-          throw new Error(failedReason || 'Payment initiation failed');
-        }
-      }
-
-      // Handle JSON/object response
-      if (responseData && (responseData.status === 'SUCCESS' || responseData.status === 'success')) {
-        return {
-          success: true,
-          data: {
-            paymentUrl: responseData.GatewayPageURL || responseData.gatewayPageURL,
-            tranId: tranId,
-            sessionKey: responseData.sessionkey || responseData.sessionKey
-          }
-        };
-      } else {
-        throw new Error(responseData.failedreason || responseData.failedReason || 'Payment initiation failed');
-      }
+      data = response.data;
     } catch (error) {
       console.error('[Payment] SSLCommerz error:', error.message);
       throw new Error('পেমেন্ট শুরু করতে ব্যর্থ হয়েছে');
     }
+
+    if (typeof data === 'string') {
+      const params = new URLSearchParams(data);
+      data = { status: params.get('status'), GatewayPageURL: params.get('GatewayPageURL') };
+    }
+    const paymentUrl = data && (data.GatewayPageURL || data.gatewayPageURL);
+    if (!data || String(data.status).toUpperCase() !== 'SUCCESS' || !paymentUrl) {
+      throw new Error('পেমেন্ট শুরু করতে ব্যর্থ হয়েছে');
+    }
+    return { paymentUrl, tranId };
   }
 
   /**
-   * Verify payment from SSLCommerz IPN
-   * @param {Object} ipnData - IPN data from SSLCommerz
-   * @returns {Promise<Object>} - Verification result
+   * Ask the gateway whether a payment is valid. Everything returned comes from
+   * the gateway's validation response, never from the (unauthenticated) IPN body.
+   * @returns {Promise<{verified: boolean, data?: {tranId, amount, currency, status, valId}}>}
    */
-  async verifyPayment(ipnData) {
-    const { tran_id, val_id, amount, store_amount, currency, status } = ipnData;
+  async verifyPayment(ipnData = {}) {
+    const valId = ipnData.val_id;
+    if (!valId) return { verified: false };
 
-    // Verify with SSLCommerz
-    const verifyRequest = {
-      store_id: this.storeId,
-      store_passwd: this.storePassword,
-      val_id: val_id,
-      format: 'json'
+    const response = await axios.get(`${this.baseUrl}/validator/api/validationserverAPI.php`, {
+      params: { val_id: valId, store_id: this.storeId, store_passwd: this.storePassword, format: 'json' },
+      timeout: 30000,
+    });
+
+    const body = response && response.data;
+    if (!body || !VALID_STATUSES.has(body.status)) return { verified: false };
+
+    return {
+      verified: true,
+      data: {
+        tranId: body.tran_id,
+        amount: Number(body.amount),
+        currency: body.currency,
+        status: body.status,
+        valId: body.val_id,
+      },
     };
-
-    try {
-      const response = await axios.get(
-        `${this.baseUrl}/validator/api/validationserverAPI.php`,
-        { params: verifyRequest, timeout: 30000 }
-      );
-
-      if (response.data && response.data.status === 'VALID' || response.data.status === 'VALIDATED') {
-        return {
-          success: true,
-          verified: true,
-          data: {
-            tranId: tran_id,
-            amount: amount,
-            currency: currency,
-            status: status
-          }
-        };
-      } else {
-        return {
-          success: false,
-          verified: false,
-          message: 'Payment verification failed'
-        };
-      }
-    } catch (error) {
-      console.error('[Payment] Verification error:', error.message);
-      throw new Error('Payment verification failed');
-    }
   }
 }
 
 module.exports = new PaymentService();
-

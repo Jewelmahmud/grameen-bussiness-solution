@@ -33,8 +33,8 @@ class HRController {
 
   async listEmployees(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
-      const employees = await HRModel.listEmployees(tenantUuid, {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const employees = await HRModel.listEmployees(scope, {
         search: req.query.search,
         departmentUuid: req.query.department_uuid,
         status: req.query.status,
@@ -47,32 +47,32 @@ class HRController {
 
   async getEmployee(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
-      const data = await HRModel.getEmployee(tenantUuid, req.params.employeeUuid);
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const data = await HRModel.getEmployee(scope, req.params.employeeUuid);
       return res.json({ success: true, data });
     } catch (e) { return TenantContext.sendError(res, e, 'কর্মচারী লোড করতে ব্যর্থ'); }
   }
 
   async createEmployee(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
-      const data = await HRModel.createEmployee(tenantUuid, req.body, req.user?.id);
+      const scope = await TenantContext.resolveScope(req);
+      const data = await HRModel.createEmployee(scope, req.body, req.user?.id);
       return res.status(201).json({ success: true, data, message: 'কর্মচারী যোগ করা হয়েছে' });
     } catch (e) { return TenantContext.sendError(res, e, 'কর্মচারী তৈরি করতে ব্যর্থ'); }
   }
 
   async updateEmployee(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
-      const data = await HRModel.updateEmployee(tenantUuid, req.params.employeeUuid, req.body);
+      const scope = await TenantContext.resolveScope(req);
+      const data = await HRModel.updateEmployee(scope, req.params.employeeUuid, req.body);
       return res.json({ success: true, data, message: 'কর্মচারী আপডেট হয়েছে' });
     } catch (e) { return TenantContext.sendError(res, e, 'কর্মচারী আপডেট করতে ব্যর্থ'); }
   }
 
   async deleteEmployee(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
-      await HRModel.deleteEmployee(tenantUuid, req.params.employeeUuid);
+      const scope = await TenantContext.resolveScope(req);
+      await HRModel.deleteEmployee(scope, req.params.employeeUuid);
       return res.json({ success: true, message: 'কর্মচারী নিষ্ক্রিয় করা হয়েছে' });
     } catch (e) { return TenantContext.sendError(res, e, 'কর্মচারী নিষ্ক্রিয় করতে ব্যর্থ'); }
   }

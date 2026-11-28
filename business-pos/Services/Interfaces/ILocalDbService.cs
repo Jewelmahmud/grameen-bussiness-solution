@@ -9,7 +9,8 @@ public interface ILocalDbService
     Task SaveProductAsync(Product product);
     Task SaveProductsAsync(List<Product> products);
     Task<List<Sale>> GetUnsyncedSalesAsync();
+    Task<int> GetPendingSyncCountAsync();
     Task SaveSaleAsync(Sale sale);
     Task MarkSaleAsSyncedAsync(string saleId);
+    Task UpdateSaleSyncStateAsync(Sale sale);
 }
-

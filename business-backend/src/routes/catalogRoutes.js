@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const productController = require('../controllers/productController');
 const InputValidation = require('../middleware/inputValidation');
+const AuthMiddleware = require('../middleware/authMiddleware');
+const { resolveCatalogTenant, requireOwned } = require('../middleware/catalogTenantGuard');
+const { enforceLimit } = require('../middleware/entitlements');
+const PlanModel = require('../models/PlanModel');
 
 /**
  * Catalog Routes
@@ -10,6 +14,16 @@ const InputValidation = require('../middleware/inputValidation');
 
 // Sanitize all inputs
 router.use(InputValidation.sanitize());
+
+// Every catalog route is tenant data: require login, force the caller's tenant,
+// and refuse rows that belong to another tenant.
+router.use(AuthMiddleware.requireAuth);
+router.use(resolveCatalogTenant);
+router.param('productUuid', requireOwned('product'));
+router.param('brandUuid', requireOwned('brand'));
+router.param('categoryUuid', requireOwned('category'));
+router.param('unitUuid', requireOwned('unit'));
+router.param('conversionId', requireOwned('unitConversion'));
 
 // Products
 router.get(
@@ -38,6 +52,7 @@ router.get(
 
 router.post(
   '/products',
+  enforceLimit('products', (tenantUuid) => PlanModel.countTenantProducts(tenantUuid)),
   InputValidation.validate({
     body: {
       tenant_uuid: { type: 'uuid', required: true },
@@ -61,6 +76,7 @@ router.post(
       has_warranty: { type: 'string', required: false, maxLength: 5 },
       warranty_period: { type: 'integer', required: false, min: 0 },
       warranty_type: { type: 'string', required: false, maxLength: 50 },
+      requires_serial: { type: 'string', required: false, maxLength: 5 },
       primary_image_url: { type: 'string', required: false, maxLength: 500 },
       is_active: { type: 'string', required: false, maxLength: 5 },
       is_featured: { type: 'string', required: false, maxLength: 5 },
@@ -109,6 +125,7 @@ router.put(
       has_warranty: { type: 'string', required: false, maxLength: 5 },
       warranty_period: { type: 'integer', required: false, min: 0 },
       warranty_type: { type: 'string', required: false, maxLength: 50 },
+      requires_serial: { type: 'string', required: false, maxLength: 5 },
       primary_image_url: { type: 'string', required: false, maxLength: 500 },
       is_active: { type: 'string', required: false, maxLength: 5 },
       is_featured: { type: 'string', required: false, maxLength: 5 },

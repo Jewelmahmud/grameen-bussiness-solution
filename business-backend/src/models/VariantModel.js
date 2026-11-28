@@ -3,7 +3,9 @@ const SecurityUtils = require('../utils/security');
 
 class VariantModel {
 
-  async listVariants(tenantUuid, productUuid, { isActive } = {}) {
+  async listVariants(tenantUuid, productUuid, query = {}) {
+    // Route passes the raw query string (is_active); accept camelCase too.
+    const isActive = query.is_active !== undefined ? query.is_active : query.isActive;
     if (!SecurityUtils.isValidUUID(productUuid)) {
       const err = new Error('অবৈধ পণ্য আইডি'); err.statusCode = 400; throw err;
     }

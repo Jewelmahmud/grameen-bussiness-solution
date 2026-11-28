@@ -24,6 +24,7 @@ router.get(
   InputValidation.validate({
     query: {
       search: { type: 'string', required: false, maxLength: 100 },
+      phone: { type: 'string', required: false, maxLength: 30 },
       customer_type: { type: 'string', required: false, maxLength: 50 },
       limit: { type: 'integer', required: false },
       offset: { type: 'integer', required: false },

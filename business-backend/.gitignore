@@ -75,3 +75,6 @@ QUICK_START.md
 
 # Project scripts (start.bat, start.sh) are tracked — do not ignore
 
+
+# Local-only test accounts
+*.local.json

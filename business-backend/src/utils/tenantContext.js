@@ -1,6 +1,9 @@
 const TenantSettingsModel = require('../models/TenantSettingsModel');
 const TenantModel = require('../models/TenantModel');
 const SecurityUtils = require('./security');
+const Roles = require('../auth/roles');
+const BusinessScope = require('./businessScope');
+const MemberModel = require('../models/MemberModel');
 
 /**
  * TenantContext - shared helpers to resolve the tenant a request operates on
@@ -15,59 +18,36 @@ const SecurityUtils = require('./security');
  *      stored in GRAMEEN_BAZAAR_ID (company_id lookup) when enabled.
  */
 class TenantContext {
-  static ADMIN_ROLES = [
-    'admin',
-    'super_admin',
-    'grameen_bazaar_admin',
-  ];
-
-  static TENANT_VENDOR_ROLES = [
-    'grameen_bazaar_tenant',
-    'grameen_bazaar_vendor',
-  ];
-
-  static READ_ONLY_ROLES = [
-    'grameen_bazaar_support',
-    'support_agent',
-    'support_supervisor',
-    'support_manager',
-  ];
-
   /** Check if an authenticated user has at least one of the given roles */
   static userHasRole(user, roleNames = []) {
-    if (!user || !Array.isArray(user.roles)) return false;
-    const normalized = roleNames.map((r) => String(r).toLowerCase());
-
-    return user.roles.some((role) => {
-      if (!role) return false;
-
-      const candidates = [
-        role.name,
-        role.roleName,
-        role.code,
-        role.slug,
-      ]
-        .filter((v) => v !== undefined && v !== null)
-        .map((v) => String(v).toLowerCase());
-
-      return candidates.some((c) => normalized.includes(c));
-    });
+    return Roles.hasRole(user, roleNames);
   }
 
   static isAdminLike(user) {
-    return this.userHasRole(user, this.ADMIN_ROLES);
+    return Roles.isPlatformAdmin(user);
   }
 
   static isTenantVendor(user) {
-    return this.userHasRole(user, this.TENANT_VENDOR_ROLES);
+    return Roles.hasRole(user, Roles.TENANT_WRITE_ROLES);
   }
 
   static canRead(user) {
-    return this.isAdminLike(user) || this.isTenantVendor(user) || this.userHasRole(user, this.READ_ONLY_ROLES);
+    return Roles.canReadTenant(user);
   }
 
   static canWrite(user) {
-    return this.isAdminLike(user) || this.isTenantVendor(user);
+    return Roles.canWriteTenant(user);
+  }
+
+  /**
+   * The staff membership of the caller (core.tenant_members), or null. Owners, vendors, platform admins
+   * and support roles are not looked up. Cached on the request as req.member.
+   */
+  static async memberOf(req) {
+    const user = req.user;
+    if (!user || !user.id || Roles.canReadTenant(user)) return null;
+    if (req.member === undefined) req.member = await MemberModel.findActiveByUser(user.id);
+    return req.member;
   }
 
   /**
@@ -85,6 +65,10 @@ class TenantContext {
       err.statusCode = 401;
       throw err;
     }
+
+    // Staff work in the tenant of their membership; they cannot pick another one.
+    const member = await this.memberOf(req);
+    if (member) return { tenantUuid: member.tenant_uuid };
 
     if (requireWrite && !this.canWrite(user)) {
       const err = new Error('আপনার এই রিসোর্সে পরিবর্তনের অনুমতি নেই');
@@ -143,6 +127,28 @@ class TenantContext {
     }
 
     return { tenantUuid };
+  }
+
+  /**
+   * Tenant plus the active business (X-Business-Id, else the primary business).
+   * Use this for every business-owned resource (books, customers, suppliers, sales ...).
+   * @returns {Promise<{tenantUuid: string, businessUuid: string}>}
+   */
+  static async resolveScope(req, options = {}) {
+    const { tenantUuid } = await this.resolve(req, options);
+    let requested = BusinessScope.requestedBusiness(req);
+    // A member tied to one business may only work in it.
+    const member = req.member || null;
+    if (member && member.business_uuid) {
+      if (requested && requested !== member.business_uuid) {
+        const err = new Error('এই ব্যবসায় আপনার প্রবেশাধিকার নেই');
+        err.statusCode = 403;
+        throw err;
+      }
+      requested = member.business_uuid;
+    }
+    const businessUuid = await BusinessScope.resolveBusiness(tenantUuid, requested);
+    return { tenantUuid, businessUuid };
   }
 
   /** Standard error surface for controllers */

@@ -166,7 +166,14 @@ class MarketplaceProductModel {
     const params = [businessUuid];
     let idx = 2;
 
-    if (options.marketplace_status) {
+    if (options.liveOnly) {
+      conditions.push(
+        'p.is_marketplace_enabled = true',
+        "p.marketplace_status = 'approved'",
+        'b.is_marketplace_enabled = true',
+        'p.is_active = true',
+      );
+    } else if (options.marketplace_status) {
       conditions.push(`p.marketplace_status = $${idx++}`);
       params.push(SecurityUtils.sanitizeString(String(options.marketplace_status), { maxLength: 50 }));
     }

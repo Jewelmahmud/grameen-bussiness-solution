@@ -1,0 +1,359 @@
+================================================================================
+GRAMEEN AUTH SERVER - PUBLIC ADDRESS & LOCATION ENDPOINTS DOCUMENTATION
+================================================================================
+Generated: 2026-11-20
+Base URL: http://<server-host>:5001 (Production: https://<your-domain>)
+Authentication: NONE (These endpoints are publicly accessible without Bearer token)
+================================================================================
+
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1. Overview & Cascading UI Workflow
+2. Endpoint 1: GET /api/v1/addresses/countries
+3. Endpoint 2: GET /api/v1/addresses/countries/:countryCode
+4. Endpoint 3: GET /api/v1/locations/countries
+5. Endpoint 4: GET /api/v1/locations
+6. Frontend Integration Examples (cURL & JavaScript / Fetch)
+7. Common Error Responses
+================================================================================
+
+
+1. OVERVIEW & CASCADING UI WORKFLOW
+--------------------------------------------------------------------------------
+These public endpoints allow client applications (Web, Mobile, Admin portals)
+to render dynamic, country-specific address forms and cascading location dropdowns
+without requiring the user to be logged in.
+
+Typical Frontend Dropdown Flow:
+  Step 1: Call GET /api/v1/addresses/countries to populate country dropdown
+          and obtain validation rules (labels, which administrative levels exist).
+  Step 2: When Country is selected (e.g. BD):
+          Call GET /api/v1/locations?countryCode=BD&parentId=
+          (returns root level administrative units: Divisions).
+  Step 3: When user selects Division (e.g. Dhaka with id=1):
+          Call GET /api/v1/locations?countryCode=BD&parentId=1
+          (returns child administrative units: Districts inside Dhaka).
+  Step 4: When user selects District (e.g. Gazipur with id=10):
+          Call GET /api/v1/locations?countryCode=BD&parentId=10
+          (returns child administrative units: Upazilas/Thanas inside Gazipur).
+
+
+================================================================================
+2. ENDPOINT: GET /api/v1/addresses/countries
+================================================================================
+Description:
+  Retrieves all active supported countries along with their address configuration
+  rules, field labels (in English/local), and geographical bounds.
+
+Route Definition:
+  File: src/routes/addresses.ts (Line 31)
+  HTTP Method: GET
+  URL: /api/v1/addresses/countries
+
+Request Headers:
+  Accept: application/json
+
+Request Parameters:
+  None
+
+Success Response (HTTP 200 OK):
+  {
+    "success": true,
+    "data": [
+      {
+        "countryCode": "BD",
+        "countryName": "Bangladesh",
+        "hasDivision": true,
+        "hasDistrict": true,
+        "hasUpazila": true,
+        "hasUnion": true,
+        "hasWard": true,
+        "hasPostalCode": true,
+        "divisionLabel": "Division",
+        "districtLabel": "District",
+        "upazilaLabel": "Upazila/Thana",
+        "unionLabel": "Union",
+        "wardLabel": "Ward",
+        "addressFormat": "{addressLine1}, {upazila}, {district}, {division} - {postalCode}",
+        "minLatitude": 20.74,
+        "maxLatitude": 26.63,
+        "minLongitude": 88.01,
+        "maxLongitude": 92.68
+      }
+    ]
+  }
+
+Response Fields Explanation:
+  - countryCode    : 2-character ISO-3166-1 alpha-2 country code (e.g. "BD", "US").
+  - countryName    : Full country name.
+  - hasDivision    : Boolean, indicates if level 1 (Division/State) applies.
+  - hasDistrict    : Boolean, indicates if level 2 (District/County) applies.
+  - hasUpazila     : Boolean, indicates if level 3 (Upazila/Thana/City) applies.
+  - hasUnion       : Boolean, indicates if level 4 (Union/Municipality) applies.
+  - hasWard        : Boolean, indicates if level 5 (Ward/Village) applies.
+  - hasPostalCode  : Boolean, indicates if postal/ZIP code is required/supported.
+  - divisionLabel  : Localized display label for level 1 dropdown.
+  - districtLabel  : Localized display label for level 2 dropdown.
+  - upazilaLabel   : Localized display label for level 3 dropdown.
+  - unionLabel     : Localized display label for level 4 dropdown.
+  - wardLabel      : Localized display label for level 5 dropdown.
+  - addressFormat  : String template for rendering formatted one-line addresses.
+  - min/maxLat/Long: Optional geographic bounding box for map/GPS validations.
+
+
+================================================================================
+3. ENDPOINT: GET /api/v1/addresses/countries/:countryCode
+================================================================================
+Description:
+  Retrieves the address configuration, field presence flags, and display labels
+  for a single specific country code.
+
+Route Definition:
+  File: src/routes/addresses.ts (Line 56)
+  HTTP Method: GET
+  URL: /api/v1/addresses/countries/:countryCode
+
+URL Path Parameters:
+  - countryCode (Required, string): 2-letter ISO country code, case-insensitive (e.g. "BD", "bd", "US").
+
+Request Headers:
+  Accept: application/json
+
+Success Response (HTTP 200 OK):
+  {
+    "success": true,
+    "data": {
+      "countryCode": "BD",
+      "countryName": "Bangladesh",
+      "hasDivision": true,
+      "hasDistrict": true,
+      "hasUpazila": true,
+      "hasUnion": true,
+      "hasWard": true,
+      "hasPostalCode": true,
+      "divisionLabel": "Division",
+      "districtLabel": "District",
+      "upazilaLabel": "Upazila/Thana",
+      "unionLabel": "Union",
+      "wardLabel": "Ward",
+      "addressFormat": "{addressLine1}, {upazila}, {district}, {division} - {postalCode}",
+      "minLatitude": 20.74,
+      "maxLatitude": 26.63,
+      "minLongitude": 88.01,
+      "maxLongitude": 92.68
+    }
+  }
+
+Error Responses:
+  - HTTP 400 Bad Request (Missing country code parameter):
+    {
+      "success": false,
+      "error": {
+        "message": "Country code is required",
+        "code": "COUNTRY_CODE_REQUIRED",
+        "statusCode": 400
+      }
+    }
+  - HTTP 404 Not Found (Country configuration does not exist):
+    {
+      "success": false,
+      "error": {
+        "message": "Country configuration not found",
+        "code": "COUNTRY_NOT_FOUND",
+        "statusCode": 404
+      }
+    }
+
+
+================================================================================
+4. ENDPOINT: GET /api/v1/locations/countries
+================================================================================
+Description:
+  Lists distinct countries that currently have administrative location trees
+  (Division/District/Upazila) populated in the system. Includes English and Bengali
+  country names.
+
+Route Definition:
+  File: src/routes/locations.ts (Line 204)
+  HTTP Method: GET
+  URL: /api/v1/locations/countries
+
+Request Headers:
+  Accept: application/json
+
+Request Parameters:
+  None
+
+Success Response (HTTP 200 OK):
+  {
+    "success": true,
+    "data": [
+      {
+        "countryCode": "BD",
+        "countryName": "Bangladesh",
+        "countryNameEn": "Bangladesh",
+        "countryNameBn": "বাংলাদেশ"
+      }
+    ]
+  }
+
+
+================================================================================
+5. ENDPOINT: GET /api/v1/locations
+================================================================================
+Description:
+  Retrieves a filtered, searchable, and paginated list of administrative locations
+  (Divisions, Districts, Upazilas/Thanas, Unions, Wards).
+  Each returned record includes full ancestor resolution fields (`level_id_1`,
+  `level_id_2`, etc.) so the client can trace the exact parent chain.
+
+Route Definition:
+  File: src/routes/locations.ts (Line 362)
+  HTTP Method: GET
+  URL: /api/v1/locations
+
+Query Parameters (All optional):
+  - countryCode  (string)  : Filter by country (e.g. "BD"). Case-insensitive.
+  - parentId     (string)  : 
+      * If parentId="" (empty string): Returns root-level locations only (parent_id IS NULL, e.g. Divisions).
+      * If parentId="<number>" (e.g. parentId=1): Returns direct children of location ID 1 (e.g. Districts inside Dhaka).
+      * If omitted: No parent filter applied.
+  - rank         (integer) : Filter by administrative rank level (e.g. 1 for Division, 2 for District, 3 for Upazila).
+  - typeId       (integer) : Filter by specific location type ID (from location_types table).
+  - typeName     (string)  : Filter by location level type name (e.g. "Division", "District").
+  - parentName   (string)  : Exact match on parent's English, Bengali, or local name.
+  - search       (string)  : Fuzzy search across name_en, name_bn, name_local, type names, and parent names.
+  - page         (integer) : Page number (Default: 1, min: 1).
+  - limit        (integer) : Items per page (Default: 50, min: 1, max: 1000).
+
+Success Response (HTTP 200 OK):
+  {
+    "success": true,
+    "data": [
+      {
+        "id": 1,
+        "type_id": 1,
+        "code": "DIV_DHAKA",
+        "name_en": "Dhaka",
+        "name_bn": "ঢাকা",
+        "name_local": null,
+        "latitude": "23.8103",
+        "longitude": "90.4125",
+        "level_id_1": 1
+      },
+      {
+        "id": 10,
+        "type_id": 2,
+        "code": "DIST_GAZIPUR",
+        "name_en": "Gazipur",
+        "name_bn": "গাজীপুর",
+        "name_local": null,
+        "latitude": "24.0023",
+        "longitude": "90.4264",
+        "level_id_1": 1,
+        "level_id_2": 10
+      }
+    ],
+    "meta": {
+      "total": 64,
+      "page": 1,
+      "limit": 50,
+      "totalPages": 2
+    }
+  }
+
+Key Features:
+  - `level_id_1`, `level_id_2`, `level_id_3`... are dynamically enriched to represent
+    the full path from root to node.
+  - `parent_id` is automatically translated into the `level_id_*` chain.
+
+
+================================================================================
+6. FRONTEND INTEGRATION EXAMPLES
+================================================================================
+
+--- cURL Commands ---
+
+1. Get all supported countries:
+   curl -X GET "http://localhost:5001/api/v1/addresses/countries" \
+        -H "Accept: application/json"
+
+2. Get country configuration for Bangladesh (BD):
+   curl -X GET "http://localhost:5001/api/v1/addresses/countries/BD" \
+        -H "Accept: application/json"
+
+3. Get all Divisions of Bangladesh (root locations with no parent):
+   curl -X GET "http://localhost:5001/api/v1/locations?countryCode=BD&parentId=" \
+        -H "Accept: application/json"
+
+4. Get all Districts under Dhaka Division (parentId = 1):
+   curl -X GET "http://localhost:5001/api/v1/locations?countryCode=BD&parentId=1" \
+        -H "Accept: application/json"
+
+5. Search for a location by name (e.g. "Dhanmondi" or "ধানমন্ডি"):
+   curl -X GET "http://localhost:5001/api/v1/locations?countryCode=BD&search=Dhanmondi" \
+        -H "Accept: application/json"
+
+
+--- JavaScript / Fetch Cascading Dropdown Helper ---
+
+const BASE_URL = 'http://localhost:5001/api/v1';
+
+// Fetch all supported countries for country dropdown
+async function fetchCountries() {
+  const res = await fetch(`${BASE_URL}/addresses/countries`);
+  const result = await res.json();
+  return result.data; // Array of country configs
+}
+
+// Fetch divisions / top-level administrative areas
+async function fetchDivisions(countryCode = 'BD') {
+  const res = await fetch(`${BASE_URL}/locations?countryCode=${countryCode}&parentId=`);
+  const result = await res.json();
+  return result.data;
+}
+
+// Fetch child locations (e.g. Districts under a Division)
+async function fetchChildLocations(countryCode = 'BD', parentLocationId) {
+  const res = await fetch(`${BASE_URL}/locations?countryCode=${countryCode}&parentId=${parentLocationId}&limit=500`);
+  const result = await res.json();
+  return result.data;
+}
+
+
+================================================================================
+7. COMMON ERROR RESPONSES
+================================================================================
+All endpoints follow a uniform JSON error structure:
+
+Validation Failure (HTTP 400 Bad Request):
+  {
+    "success": false,
+    "error": {
+      "message": "Validation failed",
+      "code": "VALIDATION_ERROR",
+      "statusCode": 400,
+      "errors": [
+        {
+          "type": "field",
+          "value": "-5",
+          "msg": "page must be a positive integer",
+          "path": "page",
+          "location": "query"
+        }
+      ]
+    }
+  }
+
+Internal Server Error (HTTP 500):
+  {
+    "success": false,
+    "error": {
+      "message": "Internal server error",
+      "code": "INTERNAL_ERROR",
+      "statusCode": 500
+    }
+  }
+================================================================================
+END OF DOCUMENTATION
+================================================================================

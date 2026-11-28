@@ -26,8 +26,12 @@ import {
   Menu,
   MenuItem,
   ListItemIcon,
-  Pagination
+  Pagination,
+  Alert,
+  CircularProgress
 } from '@mui/material';
+import { useReturns } from '../../returns/useReturns';
+import NewReturnDialog from '../../returns/NewReturnDialog';
 import {
   Search as SearchIcon,
   Visibility as VisibilityIcon,
@@ -40,7 +44,10 @@ import {
 } from '@mui/icons-material';
 
 const ReturnsPage = () => {
-  const [returns, setReturns] = useState([]);
+  // Returns from the Grameen Business API (GET /sales/returns)
+  const { returns, loading, error, reload, approve, reject } = useReturns();
+  const [newReturnOpen, setNewReturnOpen] = useState(false);
+  const [actionMessage, setActionMessage] = useState(null);
   const [filteredReturns, setFilteredReturns] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'approved', 'pending', 'rejected'
@@ -52,129 +59,6 @@ const ReturnsPage = () => {
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
 
-  // Mock returns data
-  useEffect(() => {
-    const mockReturns = [
-      {
-        id: 1,
-        returnNumber: 'RET-2024-001',
-        originalInvoice: 'INV-2024-001',
-        customerName: 'রহিম উদ্দিন',
-        customerPhone: '+880 1712-345678',
-        date: '2024-01-16',
-        time: '11:30 AM',
-        reason: 'পণ্য ত্রুটিপূর্ণ',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 2, unit: 'কেজি', price: 120, total: 240, returnedQuantity: 2 }
-        ],
-        subtotal: 240,
-        refundAmount: 240,
-        status: 'approved',
-        approvedBy: 'আব্দুল করিম',
-        approvedDate: '2024-01-16',
-        notes: 'পণ্য ত্রুটিপূর্ণ ছিল, ফেরত গ্রহণ করা হয়েছে'
-      },
-      {
-        id: 2,
-        returnNumber: 'RET-2024-002',
-        originalInvoice: 'INV-2024-003',
-        customerName: 'মহম্মদ আলী',
-        customerPhone: '+880 1714-567890',
-        date: '2024-01-15',
-        time: '03:15 PM',
-        reason: 'গ্রাহক সন্তুষ্ট নন',
-        items: [
-          { name: 'হলুদ গুঁড়ো', quantity: 1, unit: 'কেজি', price: 220, total: 220, returnedQuantity: 1 }
-        ],
-        subtotal: 220,
-        refundAmount: 220,
-        status: 'approved',
-        approvedBy: 'আব্দুল করিম',
-        approvedDate: '2024-01-15',
-        notes: 'গ্রাহকের অনুরোধে ফেরত'
-      },
-      {
-        id: 3,
-        returnNumber: 'RET-2024-003',
-        originalInvoice: 'INV-2024-004',
-        customerName: 'ফজলুল হক',
-        customerPhone: '+880 1715-678901',
-        date: '2024-01-14',
-        time: '05:00 PM',
-        reason: 'ভুল পণ্য',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 10, unit: 'কেজি', price: 120, total: 1200, returnedQuantity: 5 }
-        ],
-        subtotal: 600,
-        refundAmount: 600,
-        status: 'pending',
-        approvedBy: null,
-        approvedDate: null,
-        notes: 'আংশিক ফেরত অনুরোধ'
-      },
-      {
-        id: 4,
-        returnNumber: 'RET-2024-004',
-        originalInvoice: 'INV-2024-007',
-        customerName: 'ইকবাল আহমেদ',
-        customerPhone: '+880 1718-901234',
-        date: '2024-01-13',
-        time: '04:30 PM',
-        reason: 'পণ্য ক্ষতিগ্রস্ত',
-        items: [
-          { name: 'মসুর ডাল', quantity: 2, unit: 'কেজি', price: 180, total: 360, returnedQuantity: 2 }
-        ],
-        subtotal: 360,
-        refundAmount: 360,
-        status: 'rejected',
-        approvedBy: 'আব্দুল করিম',
-        approvedDate: '2024-01-13',
-        notes: 'পণ্য ব্যবহার করা হয়েছে, ফেরত গ্রহণযোগ্য নয়'
-      },
-      {
-        id: 5,
-        returnNumber: 'RET-2024-005',
-        originalInvoice: 'INV-2024-002',
-        customerName: 'করিম উদ্দিন',
-        customerPhone: '+880 1713-456789',
-        date: '2024-01-12',
-        time: '02:00 PM',
-        reason: 'পণ্য ত্রুটিপূর্ণ',
-        items: [
-          { name: 'চিনি', quantity: 3, unit: 'কেজি', price: 95, total: 285, returnedQuantity: 3 },
-          { name: 'তেল', quantity: 1, unit: 'লিটার', price: 180, total: 180, returnedQuantity: 1 }
-        ],
-        subtotal: 465,
-        refundAmount: 465,
-        status: 'approved',
-        approvedBy: 'আব্দুল করিম',
-        approvedDate: '2024-01-12',
-        notes: 'পণ্য ত্রুটিপূর্ণ ছিল'
-      },
-      {
-        id: 6,
-        returnNumber: 'RET-2024-006',
-        originalInvoice: 'INV-2024-008',
-        customerName: 'শফিকুর রহমান',
-        customerPhone: '+880 1719-012345',
-        date: '2024-01-11',
-        time: '10:15 AM',
-        reason: 'গ্রাহক সন্তুষ্ট নন',
-        items: [
-          { name: 'ধনিয়া গুঁড়ো', quantity: 2, unit: 'কেজি', price: 200, total: 400, returnedQuantity: 1 }
-        ],
-        subtotal: 200,
-        refundAmount: 200,
-        status: 'pending',
-        approvedBy: null,
-        approvedDate: null,
-        notes: 'আংশিক ফেরত অনুরোধ'
-      }
-    ];
-    
-    setReturns(mockReturns);
-    setFilteredReturns(mockReturns);
-  }, []);
 
   // Filter returns based on search and filters
   useEffect(() => {
@@ -264,17 +148,19 @@ const ReturnsPage = () => {
     handleMenuClose();
   };
 
-  const handleApprove = (returnItem) => {
-    // In real app, approve the return
-    console.log('Approve return:', returnItem.returnNumber);
+  const decide = async (action, returnItem, okMessage) => {
     handleMenuClose();
+    try {
+      await action(returnItem.id);
+      setActionMessage({ severity: 'success', text: okMessage });
+    } catch (e) {
+      setActionMessage({ severity: 'error', text: (e && e.response && e.response.data && e.response.data.message) || 'ফেরত আপডেট করা যায়নি' });
+    }
   };
 
-  const handleReject = (returnItem) => {
-    // In real app, reject the return
-    console.log('Reject return:', returnItem.returnNumber);
-    handleMenuClose();
-  };
+  const handleApprove = (returnItem) => decide(approve, returnItem, `${returnItem.returnNumber} অনুমোদিত হয়েছে, পণ্য স্টকে ফিরেছে`);
+
+  const handleReject = (returnItem) => decide(reject, returnItem, `${returnItem.returnNumber} বাতিল হয়েছে`);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -321,6 +207,7 @@ const ReturnsPage = () => {
         </Typography>
         <Button
           variant="contained"
+          onClick={() => setNewReturnOpen(true)}
           startIcon={<AddIcon />}
           sx={{
             background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -332,6 +219,22 @@ const ReturnsPage = () => {
           নতুন ফেরত
         </Button>
       </Box>
+
+      {actionMessage && (
+        <Alert severity={actionMessage.severity} sx={{ mb: 2 }} onClose={() => setActionMessage(null)}>{actionMessage.text}</Alert>
+      )}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={reload}>আবার চেষ্টা করুন</Button>}>
+          ফেরত তালিকা লোড করা যায়নি
+        </Alert>
+      )}
+      {loading && <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={28} /></Box>}
+
+      <NewReturnDialog
+        open={newReturnOpen}
+        onClose={() => setNewReturnOpen(false)}
+        onCreated={() => { setNewReturnOpen(false); setActionMessage({ severity: 'success', text: 'ফেরত অনুরোধ তৈরি হয়েছে (অনুমোদনের অপেক্ষায়)' }); reload(); }}
+      />
 
       {/* Statistics Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>

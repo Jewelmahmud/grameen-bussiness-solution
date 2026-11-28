@@ -23,7 +23,7 @@ class SubscriptionPlanModel {
 
     const query = `
       SELECT id, plan_uuid, code, name, name_en, description, features, max_products,
-             max_users, max_businesses, max_warehouses, subscription_amount, subscription_currency_code,
+             max_users, max_businesses, max_warehouses, subscription_amount, annual_amount, subscription_currency_code,
              is_marketplace, display_order, is_active, created_at, updated_at
       FROM core.subscription_plans
       ${whereClause}
@@ -44,7 +44,7 @@ class SubscriptionPlanModel {
     }
     const query = `
       SELECT id, plan_uuid, code, name, name_en, description, features, max_products,
-             max_users, max_businesses, max_warehouses, subscription_amount, subscription_currency_code,
+             max_users, max_businesses, max_warehouses, subscription_amount, annual_amount, subscription_currency_code,
              is_marketplace, display_order, is_active, created_at, updated_at
       FROM core.subscription_plans
       WHERE plan_uuid = $1
@@ -65,7 +65,7 @@ class SubscriptionPlanModel {
     if (!sanitized) return null;
     const query = `
       SELECT id, plan_uuid, code, name, name_en, description, features, max_products,
-             max_users, max_businesses, max_warehouses, subscription_amount, subscription_currency_code,
+             max_users, max_businesses, max_warehouses, subscription_amount, annual_amount, subscription_currency_code,
              is_marketplace, display_order, is_active, created_at, updated_at
       FROM core.subscription_plans
       WHERE code = $1
@@ -135,7 +135,7 @@ class SubscriptionPlanModel {
     const query = `
       INSERT INTO core.subscription_plans (code, name, name_en, description, features, max_products, max_users, max_businesses, max_warehouses, subscription_amount, subscription_currency_code, is_marketplace, display_order, is_active)
       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-      RETURNING id, plan_uuid, code, name, name_en, description, features, max_products, max_users, max_businesses, max_warehouses, subscription_amount, subscription_currency_code, is_marketplace, display_order, is_active, created_at, updated_at
+      RETURNING id, plan_uuid, code, name, name_en, description, features, max_products, max_users, max_businesses, max_warehouses, subscription_amount, annual_amount, subscription_currency_code, is_marketplace, display_order, is_active, created_at, updated_at
     `;
     const result = await SafeQuery.execute(query, [
       code, name, nameEn, description, featuresJson, maxProducts, maxUsers, maxBusinesses, maxWarehouses, subscriptionAmount, subscriptionCurrencyCode, isMarketplace, displayOrder, isActive,
@@ -235,7 +235,7 @@ class SubscriptionPlanModel {
       UPDATE core.subscription_plans
       SET ${fields.join(', ')}
       WHERE plan_uuid = $${idx}
-      RETURNING id, plan_uuid, code, name, name_en, description, features, max_products, max_users, max_businesses, max_warehouses, subscription_amount, subscription_currency_code, is_marketplace, display_order, is_active, created_at, updated_at
+      RETURNING id, plan_uuid, code, name, name_en, description, features, max_products, max_users, max_businesses, max_warehouses, subscription_amount, annual_amount, subscription_currency_code, is_marketplace, display_order, is_active, created_at, updated_at
     `;
     const result = await SafeQuery.execute(query, params);
     return result.rows[0] || null;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Typography,
@@ -9,27 +9,59 @@ import {
   Chip,
   Alert,
   Divider,
-  LinearProgress
+  LinearProgress,
+  Switch
 } from '@mui/material';
 import {
-  CheckCircle as CheckCircleIcon,
   Verified as VerifiedIcon,
-  AutoAwesome as AutoAwesomeIcon,
   Extension as ExtensionIcon
 } from '@mui/icons-material';
 import { useModules } from '../../contexts/ModuleContext';
-import { MODULES, MODULE_CATEGORIES } from '../../config/modules';
+import { MODULES, MODULE_CATEGORIES, getModuleById } from '../../config/modules';
 import ModuleIcon from '../../components/ModuleIcon';
 
 const ModuleManagementPage = () => {
-  const { 
-    isModuleEnabled, 
-    loading: modulesLoading 
+  const {
+    isModuleEnabled,
+    enableModule,
+    disableModule,
+    loading: modulesLoading
   } = useModules();
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState(null);
 
   // Group all modules by category
   const allModulesList = Object.values(MODULES);
   const totalModuleCount = allModulesList.length;
+  const enabledCount = allModulesList.filter((m) => isModuleEnabled(m.id)).length;
+
+  // Why a switch cannot be flipped: a core module, a needed module that is off, or other modules using it.
+  const lockFor = (module) => {
+    if (module.required) return { locked: true, hint: 'মূল মডিউল, বন্ধ করা যায় না' };
+    if (isModuleEnabled(module.id)) {
+      const users = allModulesList.filter((m) => (m.dependencies || []).includes(module.id) && isModuleEnabled(m.id));
+      if (users.length) return { locked: true, hint: `ব্যবহার করছে: ${users.map((m) => m.nameBn).join(', ')}` };
+    } else {
+      const missing = (module.dependencies || []).filter((dep) => !isModuleEnabled(dep));
+      if (missing.length) {
+        return { locked: true, hint: `আগে চালু করুন: ${missing.map((d) => getModuleById(d)?.nameBn || d).join(', ')}` };
+      }
+    }
+    return { locked: false, hint: null };
+  };
+
+  const handleToggle = async (module, turnOn) => {
+    setBusyId(module.id);
+    setError(null);
+    try {
+      if (turnOn) await enableModule(module.id);
+      else await disableModule(module.id);
+    } catch (e) {
+      setError(e.message || 'মডিউল পরিবর্তন করা যায়নি');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const modulesByCategory = allModulesList.reduce((acc, module) => {
     const categoryKey = module.category || 'core';
@@ -62,8 +94,9 @@ const ModuleManagementPage = () => {
           </Typography>
         </Box>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 2.5 }}>
-          অ্যাপ্লিকেশনের সকল মডিউল ডিফল্টভাবে সক্রিয় এবং অন্তর্ভুক্ত রয়েছে। ব্যবহারকারীকে কোনো মডিউল ম্যানুয়ালি অন বা অফ করতে হবে না। পরবর্তীতে সাবস্ক্রিপশন প্ল্যান অনুযায়ী স্বয়ংক্রিয়ভাবে মডিউল অ্যাক্সেস নিয়ন্ত্রিত হবে।
+          আপনার ব্যবসার যে মডিউলগুলো দরকার সেগুলো চালু রাখুন, বাকিগুলো বন্ধ করুন। একটি মডিউল অন্যটির ওপর নির্ভর করলে আগে সেটি চালু করতে হবে। কোন মডিউল ব্যবহার করা যাবে তা আপনার প্ল্যান ঠিক করে।
         </Typography>
+        {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
         <Alert
           severity="success"
@@ -78,19 +111,12 @@ const ModuleManagementPage = () => {
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'success.dark' }}>
-                সকল {totalModuleCount}টি মডিউল বর্তমানে অন্তর্ভুক্ত ও সক্রিয় রয়েছে
+                {totalModuleCount}টির মধ্যে {enabledCount}টি মডিউল চালু আছে
               </Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-                ব্যবহারকারীর জন্য ফুল-ফিচার অ্যাক্সেস উন্মুক্ত। ভবিষ্যতে সাবস্ক্রিপশন প্ল্যান অনুযায়ী সিস্টেম স্বয়ংক্রিয়ভাবে ফিচারসমূহ নিয়ন্ত্রণ করবে।
+                বন্ধ করা মডিউল মেনুতে দেখা যাবে না। আপনার তথ্য মুছে যাবে না, আবার চালু করলে ফিরে পাবেন।
               </Typography>
             </Box>
-            <Chip
-              icon={<AutoAwesomeIcon sx={{ fontSize: '16px !important' }} />}
-              label="ডিফল্ট সক্রিয় (Full Suite)"
-              color="success"
-              size="small"
-              sx={{ fontWeight: 600 }}
-            />
           </Box>
         </Alert>
       </Box>
@@ -131,6 +157,7 @@ const ModuleManagementPage = () => {
             <Grid container spacing={2.5}>
               {categoryModules.map((module) => {
                 const isEnabled = isModuleEnabled(module.id);
+                const lock = lockFor(module);
 
                 return (
                   <Grid item xs={12} sm={6} md={4} key={module.id}>
@@ -174,7 +201,14 @@ const ModuleManagementPage = () => {
                               {module.name}
                             </Typography>
                           </Box>
-                          <CheckCircleIcon sx={{ color: 'success.main', fontSize: 22, ml: 1, flexShrink: 0 }} />
+                          <Switch
+                            checked={isEnabled}
+                            disabled={lock.locked || busyId === module.id}
+                            onChange={(e) => handleToggle(module, e.target.checked)}
+                            inputProps={{ 'aria-label': module.nameBn }}
+                            color="success"
+                            sx={{ ml: 1, flexShrink: 0 }}
+                          />
                         </Box>
 
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, minHeight: 38, fontSize: '0.84rem' }}>
@@ -209,26 +243,19 @@ const ModuleManagementPage = () => {
                               width: 8,
                               height: 8,
                               borderRadius: '50%',
-                              bgcolor: 'success.main',
-                              boxShadow: '0 0 0 2px rgba(46, 125, 50, 0.2)'
+                              bgcolor: isEnabled ? 'success.main' : 'text.disabled'
                             }}
                           />
-                          <Typography variant="caption" sx={{ fontWeight: 600, color: 'success.dark' }}>
-                            অন্তর্ভুক্ত (Active)
+                          <Typography variant="caption" sx={{ fontWeight: 600, color: isEnabled ? 'success.dark' : 'text.secondary' }}>
+                            {isEnabled ? 'চালু' : 'বন্ধ'}
                           </Typography>
                         </Box>
 
-                        <Chip
-                          label="সিস্টেম ডিফল্ট"
-                          size="small"
-                          sx={{
-                            fontSize: '0.7rem',
-                            height: 22,
-                            bgcolor: 'rgba(0,0,0,0.05)',
-                            color: 'text.secondary',
-                            fontWeight: 500
-                          }}
-                        />
+                        {lock.hint && (
+                          <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }}>
+                            {lock.hint}
+                          </Typography>
+                        )}
                       </CardActions>
                     </Card>
                   </Grid>

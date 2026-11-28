@@ -5,6 +5,9 @@ import { Email as EmailIcon, Phone as PhoneIcon, Verified as VerifiedIcon } from
 import axios from 'axios';
 import { getApiBaseUrl } from '../../config/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { routeAfterLogin } from '../../onboarding/onboarding';
+
+const VENDOR_ROLES = ['grameen_bazaar_vendor', 'grameen_business_tenant', 'grameen_bazaar_tenant'];
 
 const VerifyAccount = () => {
   const navigate = useNavigate();
@@ -21,6 +24,7 @@ const VerifyAccount = () => {
   const [emailResendIn, setEmailResendIn] = useState(0);
   const [phoneResendIn, setPhoneResendIn] = useState(0);
   const [success, setSuccess] = useState('');
+  const [emailDone, setEmailDone] = useState(false);
 
   useEffect(() => {
     if (emailResendIn === 0 && phoneResendIn === 0) return;
@@ -54,17 +58,24 @@ const VerifyAccount = () => {
     setIsVerifying(true);
     try {
       const apiBaseUrl = getApiBaseUrl();
-      await axios.post(`${apiBaseUrl}/auth/verify-email`, {
-        token: emailCode,
-      });
+      // An email code works once: on a retry after the phone step failed, skip it.
+      if (!emailDone) {
+        await axios.post(`${apiBaseUrl}/auth/verify-email`, {
+          token: emailCode,
+        });
+        setEmailDone(true);
+      }
       await axios.post(`${apiBaseUrl}/auth/verify-phone`, {
         phone: presetPhone,
         code: phoneCode,
       });
       const loginIdentifier = presetEmail || presetPhone;
-      await login(loginIdentifier, presetPassword);
-      setSuccess('ভেরিফিকেশন সফল হয়েছে। এখন ড্যাশবোর্ডে যাচ্ছেন।');
-      navigate('/business/dashboard');
+      const result = await login(loginIdentifier, presetPassword);
+      setSuccess('ভেরিফিকেশন সফল হয়েছে। এখন ড্যাশবোর্ডে যাচ্ছেন।');
+      // A new vendor has no tenant yet → business setup
+      const roles = Array.isArray(result?.user?.roles) ? result.user.roles : [];
+      const isVendorOrTenant = roles.some((r) => VENDOR_ROLES.includes(r?.name));
+      navigate(result?.redirectTo || routeAfterLogin({ isVendorOrTenant, tenantUuid: result?.tenant_uuid }));
     } catch (err) {
       if (err?.code === 'VERIFICATION_REQUIRED' || err?.statusCode === 401) {
         navigate('/verify', {

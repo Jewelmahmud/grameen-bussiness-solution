@@ -44,6 +44,7 @@ import {
   CalendarToday as CalendarIcon,
   AttachMoney as MoneyIcon
 } from '@mui/icons-material';
+import { hrApi } from '../../services/ErpApiService';
 
 const HRPage = () => {
   const [employees, setEmployees] = useState([]);
@@ -56,120 +57,40 @@ const HRPage = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
   const rowsPerPage = 10;
 
-  // Mock employees data
+  const normalizeEmployee = (e) => ({
+    id: e.employee_uuid,
+    employee_uuid: e.employee_uuid,
+    employeeId: e.employee_code || e.employee_id || '',
+    name: e.full_name || e.name || '',
+    phone: e.phone || '',
+    email: e.email || '',
+    department: e.department_name || e.department || '',
+    position: e.position || e.job_title || '',
+    joinDate: e.hire_date || e.join_date || '',
+    status: e.status || (e.is_active !== false ? 'active' : 'inactive'),
+    salary: Number(e.basic_salary || e.salary || 0),
+    address: e.address || '',
+  });
+
   useEffect(() => {
-    const mockEmployees = [
-      {
-        id: 1,
-        employeeId: 'EMP-001',
-        name: 'আব্দুল করিম',
-        phone: '+880 1712-345678',
-        email: 'abdul.karim@habibtraders.com',
-        department: 'বিক্রয়',
-        position: 'বিক্রয় প্রতিনিধি',
-        joinDate: '2023-01-15',
-        status: 'active',
-        salary: 25000,
-        address: 'ধানমন্ডি, ঢাকা'
-      },
-      {
-        id: 2,
-        employeeId: 'EMP-002',
-        name: 'রহিম উদ্দিন',
-        phone: '+880 1713-456789',
-        email: 'rahim.uddin@habibtraders.com',
-        department: 'ক্রয়',
-        position: 'ক্রয় ব্যবস্থাপক',
-        joinDate: '2022-06-20',
-        status: 'active',
-        salary: 35000,
-        address: 'গুলশান, ঢাকা'
-      },
-      {
-        id: 3,
-        employeeId: 'EMP-003',
-        name: 'ফাতেমা বেগম',
-        phone: '+880 1714-567890',
-        email: 'fatema.begum@habibtraders.com',
-        department: 'হিসাবনিকাশ',
-        position: 'হিসাবরক্ষক',
-        joinDate: '2023-03-10',
-        status: 'active',
-        salary: 30000,
-        address: 'মিরপুর, ঢাকা'
-      },
-      {
-        id: 4,
-        employeeId: 'EMP-004',
-        name: 'করিম উদ্দিন',
-        phone: '+880 1715-678901',
-        email: 'karim.uddin@habibtraders.com',
-        department: 'গুদাম',
-        position: 'গুদাম সহকারী',
-        joinDate: '2023-08-05',
-        status: 'active',
-        salary: 20000,
-        address: 'উত্তরা, ঢাকা'
-      },
-      {
-        id: 5,
-        employeeId: 'EMP-005',
-        name: 'মহম্মদ আলী',
-        phone: '+880 1716-789012',
-        email: 'mohammad.ali@habibtraders.com',
-        department: 'বিক্রয়',
-        position: 'বিক্রয় ব্যবস্থাপক',
-        joinDate: '2021-11-12',
-        status: 'active',
-        salary: 40000,
-        address: 'বনানী, ঢাকা'
-      },
-      {
-        id: 6,
-        employeeId: 'EMP-006',
-        name: 'আয়েশা খাতুন',
-        phone: '+880 1717-890123',
-        email: 'ayesha.khatun@habibtraders.com',
-        department: 'হিসাবনিকাশ',
-        position: 'হিসাব সহকারী',
-        joinDate: '2023-09-01',
-        status: 'on_leave',
-        salary: 22000,
-        address: 'ধানমন্ডি, ঢাকা'
-      },
-      {
-        id: 7,
-        employeeId: 'EMP-007',
-        name: 'ইকবাল আহমেদ',
-        phone: '+880 1718-901234',
-        email: 'iqbal.ahmed@habibtraders.com',
-        department: 'গুদাম',
-        position: 'গুদাম ব্যবস্থাপক',
-        joinDate: '2022-02-18',
-        status: 'active',
-        salary: 32000,
-        address: 'মোহাম্মদপুর, ঢাকা'
-      },
-      {
-        id: 8,
-        employeeId: 'EMP-008',
-        name: 'শফিকুর রহমান',
-        phone: '+880 1719-012345',
-        email: 'shafiqur.rahman@habibtraders.com',
-        department: 'ক্রয়',
-        position: 'ক্রয় সহকারী',
-        joinDate: '2023-05-22',
-        status: 'inactive',
-        salary: 18000,
-        address: 'লালবাগ, ঢাকা'
+    const fetchEmployees = async () => {
+      setLoading(true);
+      try {
+        const data = await hrApi.listEmployees();
+        const normalized = (Array.isArray(data) ? data : []).map(normalizeEmployee);
+        setEmployees(normalized);
+        setFilteredEmployees(normalized);
+      } catch (err) {
+        console.error('HR load error:', err);
+      } finally {
+        setLoading(false);
       }
-    ];
-    
-    setEmployees(mockEmployees);
-    setFilteredEmployees(mockEmployees);
-  }, []);
+    };
+    fetchEmployees();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filter employees based on search and filters
   useEffect(() => {

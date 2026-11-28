@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -42,88 +42,80 @@ import {
   ShoppingCart as BuyerIcon,
   Store as SellerIcon,
 } from '@mui/icons-material';
+import { customerApi, purchasingApi } from '../../services/ErpApiService';
+import { termProblem, termValue } from '../../halkhata/paymentTerms';
 
 const ContactsPage = () => {
-  const [contacts, setContacts] = useState([
-    {
-      id: 1,
-      name: 'রফিকুল ইসলাম',
-      type: 'seller',
-      phone: '01712345678',
-      email: 'rafik@example.com',
-      address: 'ঢাকা, বাংলাদেশ',
-      company: 'রফিক ট্রেডিং',
-      totalOrders: 45,
-      totalAmount: 125000,
-      status: 'active',
-    },
-    {
-      id: 2,
-      name: 'করিম আহমেদ',
-      type: 'buyer',
-      phone: '01812345679',
-      email: 'karim@example.com',
-      address: 'চট্টগ্রাম, বাংলাদেশ',
-      company: 'করিম স্টোর',
-      totalOrders: 32,
-      totalAmount: 98000,
-      status: 'active',
-    },
-    {
-      id: 3,
-      name: 'সালমা খাতুন',
-      type: 'seller',
-      phone: '01912345680',
-      email: 'salma@example.com',
-      address: 'সিলেট, বাংলাদেশ',
-      company: 'সালমা ইন্ডাস্ট্রিজ',
-      totalOrders: 78,
-      totalAmount: 215000,
-      status: 'active',
-    },
-    {
-      id: 4,
-      name: 'আনোয়ার হোসেন',
-      type: 'buyer',
-      phone: '01612345681',
-      email: 'anwar@example.com',
-      address: 'রাজশাহী, বাংলাদেশ',
-      company: null,
-      totalOrders: 15,
-      totalAmount: 45000,
-      status: 'active',
-    },
-    {
-      id: 5,
-      name: 'ফাতেমা বেগম',
-      type: 'seller',
-      phone: '01512345682',
-      email: 'fatema@example.com',
-      address: 'খুলনা, বাংলাদেশ',
-      company: 'ফাতেমা ট্রেডিং',
-      totalOrders: 56,
-      totalAmount: 178000,
-      status: 'inactive',
-    },
-  ]);
-
-  const [filteredContacts, setFilteredContacts] = useState(contacts);
+  const [contacts, setContacts] = useState([]);
+  const [filteredContacts, setFilteredContacts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'active', 'inactive'
-  const [tabValue, setTabValue] = useState(0); // 0: all, 1: sellers, 2: buyers
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [tabValue, setTabValue] = useState(0);
   const [openDialog, setOpenDialog] = useState(false);
   const [dialogMode, setDialogMode] = useState('add');
   const [selectedContact, setSelectedContact] = useState(null);
   const [formData, setFormData] = useState({
-    name: '',
-    type: 'buyer',
-    phone: '',
-    email: '',
-    address: '',
-    company: '',
-    status: 'active',
+    name: '', type: 'buyer', phone: '', email: '', address: '', company: '', status: 'active', termDays: '',
   });
+  const [, setLoading] = useState(true);
+  const [, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+
+  const showSnackbar = (msg, sev = 'success') => setSnackbar({ open: true, message: msg, severity: sev });
+
+  const normalizeCustomer = (c) => ({
+    id: c.user_uuid || c.customer_uuid,
+    user_uuid: c.user_uuid || c.customer_uuid,
+    type: 'buyer',
+    name: c.full_name || c.name || '',
+    phone: c.phone || '',
+    email: c.email || '',
+    address: c.address || '',
+    company: c.company_name || c.company || '',
+    termDays: c.payment_terms_days ?? null,
+    totalOrders: c.total_orders || 0,
+    totalAmount: Number(c.total_amount || 0),
+    status: c.is_active !== false ? 'active' : 'inactive',
+  });
+
+  const normalizeSupplier = (s) => ({
+    id: s.supplier_uuid,
+    supplier_uuid: s.supplier_uuid,
+    type: 'seller',
+    name: s.name || s.supplier_name || '',
+    phone: s.phone || '',
+    email: s.email || '',
+    address: s.address || '',
+    company: s.company_name || '',
+    termDays: s.payment_terms_days ?? null,
+    totalOrders: s.total_orders || 0,
+    totalAmount: Number(s.total_amount || 0),
+    status: s.is_active !== false ? 'active' : 'inactive',
+  });
+
+  const fetchContacts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [customers, suppliers] = await Promise.all([
+        customerApi.listCustomers().catch(() => []),
+        purchasingApi.listSuppliers().catch(() => []),
+      ]);
+      // The suppliers endpoint answers { items, total }; the customers endpoint a plain list.
+      const supplierRows = Array.isArray(suppliers) ? suppliers : (suppliers?.items || []);
+      const all = [
+        ...(Array.isArray(customers) ? customers : []).map(normalizeCustomer),
+        ...supplierRows.map(normalizeSupplier),
+      ];
+      setContacts(all);
+      setFilteredContacts(all);
+    } catch (err) {
+      showSnackbar('পরিচিতি লোড করতে সমস্যা হয়েছে', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { fetchContacts(); }, [fetchContacts]);
 
   useEffect(() => {
     let filtered = contacts;
@@ -168,6 +160,7 @@ const ContactsPage = () => {
       address: '',
       company: '',
       status: 'active',
+      termDays: '',
     });
     setDialogMode('add');
     setOpenDialog(true);
@@ -183,41 +176,70 @@ const ContactsPage = () => {
       address: contact.address,
       company: contact.company || '',
       status: contact.status,
+      termDays: contact.termDays ?? '',
     });
     setDialogMode('edit');
     setOpenDialog(true);
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('আপনি কি এই পরিচিতিটি মুছে ফেলতে চান?')) {
-      setContacts(contacts.filter(contact => contact.id !== id));
-      setSnackbar({ open: true, message: 'পরিচিতি সফলভাবে মুছে ফেলা হয়েছে', severity: 'success' });
+  const handleDelete = async (contact) => {
+    if (!window.confirm('আপনি কি এই পরিচিতিটি মুছে ফেলতে চান?')) return;
+    try {
+      if (contact.type === 'seller') {
+        await purchasingApi.deleteSupplier(contact.supplier_uuid);
+      }
+      // customers don't have a delete endpoint; just remove from local state
+      setContacts(prev => prev.filter(c => c.id !== contact.id));
+      showSnackbar('পরিচিতি সফলভাবে মুছে ফেলা হয়েছে');
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'পরিচিতি মুছতে সমস্যা হয়েছে', 'error');
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name.trim() || !formData.phone.trim()) {
-      setSnackbar({ open: true, message: 'নাম এবং ফোন নম্বর প্রয়োজন', severity: 'error' });
+      showSnackbar('নাম এবং ফোন নম্বর প্রয়োজন', 'error');
       return;
     }
-
-    if (dialogMode === 'add') {
-      const newContact = {
-        id: Math.max(...contacts.map(c => c.id), 0) + 1,
-        ...formData,
-        company: formData.company || null,
-        totalOrders: 0,
-        totalAmount: 0,
-      };
-      setContacts([...contacts, newContact]);
-      setSnackbar({ open: true, message: 'নতুন পরিচিতি যোগ করা হয়েছে', severity: 'success' });
-    } else {
-      setContacts(contacts.map(contact =>
-        contact.id === selectedContact.id ? { ...contact, ...formData } : contact
-      ));
-      setSnackbar({ open: true, message: 'পরিচিতি আপডেট করা হয়েছে', severity: 'success' });
+    const badTerm = termProblem(formData.termDays);
+    if (badTerm) {
+      showSnackbar(badTerm, 'error');
+      return;
     }
-    setOpenDialog(false);
+    setSaving(true);
+    try {
+      const payload = {
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        address: formData.address,
+        company_name: formData.company,
+        payment_terms_days: termValue(formData.termDays),
+      };
+      if (formData.type === 'seller') {
+        if (dialogMode === 'add') {
+          const created = await purchasingApi.createSupplier(payload);
+          setContacts(prev => [normalizeSupplier(created), ...prev]);
+        } else {
+          const updated = await purchasingApi.updateSupplier(selectedContact.supplier_uuid, payload);
+          setContacts(prev => prev.map(c => c.id === selectedContact.id ? normalizeSupplier(updated) : c));
+        }
+      } else {
+        if (dialogMode === 'add') {
+          const created = await customerApi.createCustomer({ ...payload, full_name: formData.name });
+          setContacts(prev => [normalizeCustomer(created), ...prev]);
+        } else {
+          const updated = await customerApi.updateCustomer(selectedContact.user_uuid, { ...payload, full_name: formData.name });
+          setContacts(prev => prev.map(c => c.id === selectedContact.id ? normalizeCustomer(updated) : c));
+        }
+      }
+      showSnackbar(dialogMode === 'add' ? 'নতুন পরিচিতি যোগ করা হয়েছে' : 'পরিচিতি আপডেট করা হয়েছে');
+      setOpenDialog(false);
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'পরিচিতি সংরক্ষণ করতে সমস্যা হয়েছে', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getStats = () => {
@@ -451,7 +473,7 @@ const ContactsPage = () => {
                           <IconButton
                             size="small"
                             color="error"
-                            onClick={() => handleDelete(contact.id)}
+                            onClick={() => handleDelete(contact)}
                           >
                             <DeleteIcon fontSize="small" />
                           </IconButton>
@@ -534,6 +556,19 @@ const ContactsPage = () => {
                     <MenuItem value="inactive">নিষ্ক্রিয়</MenuItem>
                   </Select>
                 </FormControl>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  type="number"
+                  label="বাকির মেয়াদ (দিন)"
+                  value={formData.termDays}
+                  onChange={(e) => setFormData({ ...formData, termDays: e.target.value })}
+                  inputProps={{ min: 0, max: 365 }}
+                  helperText={formData.type === 'seller'
+                    ? 'ক্রয়ের কত দিনের মধ্যে সরবরাহকারীকে পরিশোধ করতে হবে; ফাঁকা = মেয়াদ নেই'
+                    : 'বাকিতে বিক্রয়ের কত দিনের মধ্যে গ্রাহক পরিশোধ করবেন; ফাঁকা = মেয়াদ নেই'}
+                />
               </Grid>
               <Grid item xs={12}>
                 <TextField

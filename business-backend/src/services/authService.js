@@ -5,6 +5,17 @@ const UserModel = require('../models/UserModel');
 const BusinessModel = require('../models/BusinessModel');
 
 /**
+ * GiLab stores users.phone in local BD form (01XXXXXXXXX) and looks phones up exactly.
+ * +8801…, 8801… and 01… (spaces/dashes allowed) become 01…; anything else is left as typed.
+ */
+function toLocalBdPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (/^8801\d{9}$/.test(digits)) return `0${digits.slice(3)}`;
+  if (/^01\d{9}$/.test(digits)) return digits;
+  return raw;
+}
+
+/**
  * Auth Service - Business logic for authentication
  * Auth server URL is chosen by AUTH_SERVER: STAGING | LOCAL | PROD
  * using AUTH_SERVER_URL_STAGING, AUTH_SERVER_URL_LOCAL, AUTH_SERVER_URL_PROD
@@ -118,26 +129,13 @@ class AuthService {
           }
         }
 
-        // Only expose tenant_uuid to marketplace roles; others see null.
-        const roles = Array.isArray(user?.roles) ? user.roles : [];
-        const roleNames = roles
-          .map((r) => r && (r.name || r.roleName || r.code || r.slug))
-          .filter(Boolean)
-          .map((v) => String(v).toLowerCase());
-        const hasMarketplaceRole =
-          roleNames.includes('grameen_bazaar_vendor') ||
-          roleNames.includes('grameen_bazaar_tenant');
-
-        const exposedTenantUuid = hasMarketplaceRole ? tenantUuid : null;
-        const exposedHasBusiness = hasMarketplaceRole ? hasBusiness : false;
-
         return {
           success: true,
           user: authResponse.data.user,
           tokens: authResponse.data.tokens,
-          tenant_uuid: exposedTenantUuid,
+          tenant_uuid: tenantUuid,
           business_type_uuid: businessTypeUuid,
-          has_business: exposedHasBusiness,
+          has_business: hasBusiness,
           message: authResponse.data.message || 'লগইন সফল'
         };
       } else {
@@ -251,35 +249,37 @@ class AuthService {
       phone,
       password,
       applicationId,
-      roleName = 'grameen_bazaar_vendor'
     } = registrationData;
 
     if (!firstName || !lastName || !email || !phone || !password) {
       throw new Error('সমস্ত প্রয়োজনীয় তথ্য প্রদান করুন');
     }
 
-    const registerUrl = `${this.authServerUrl}/oauth/register`;
+    // ERP sign-up = a Grameen Bazaar vendor in the Grameen Bazaar company. GiLab's public
+    // registration grants that role; /oauth/register would only make a `customer`.
+    // The role is fixed here: whatever the client sends is ignored.
+    const companyId = process.env.GRAMEEN_BAZAAR_ID;
+    if (!companyId) {
+      throw Object.assign(new Error('Registration is not configured (GRAMEEN_BAZAAR_ID)'), { statusCode: 500 });
+    }
+
+    const registerUrl = `${this.authServerUrl}/api/v1/registration`;
 
     console.log(`[Auth] Forwarding registration request to: ${registerUrl}`);
 
     try {
-      // Build payload expected by auth server
       const payload = {
+        roleName: 'grameen_bazaar_vendor',
+        companyId,
         phone,
         email,
         password,
         firstName,
         lastName,
-        documents: [] // Initially no documents
       };
 
-      // Forward optional fields only if provided
       if (applicationId) {
         payload.applicationId = applicationId;
-      }
-
-      if (roleName) {
-        payload.roleName = roleName;
       }
 
       const authResponse = await axios.post(registerUrl, payload, this.axiosConfig);
@@ -434,7 +434,7 @@ class AuthService {
   async verifyPhone(phone, code) {
     if (!phone || !code) throw new Error('ফোন নম্বর এবং ভেরিফিকেশন কোড প্রয়োজন');
     const url = `${this.authServerUrl}/oauth/verify-phone`;
-    return this._forwardToAuthServer(url, { phone, code }, 'ফোন ভেরিফিকেশন ব্যর্থ হয়েছে');
+    return this._forwardToAuthServer(url, { phone: toLocalBdPhone(phone), code }, 'ফোন ভেরিফিকেশন ব্যর্থ হয়েছে');
   }
 
   /**
@@ -446,7 +446,11 @@ class AuthService {
     const { type, email, phone } = data;
     if (!type) throw new Error('টাইপ (email বা phone) প্রয়োজন');
     const url = `${this.authServerUrl}/oauth/resend-verification`;
-    return this._forwardToAuthServer(url, { type, email, phone }, 'ভেরিফিকেশন কোড পুনরায় পাঠানো ব্যর্থ হয়েছে');
+    return this._forwardToAuthServer(
+      url,
+      { type, email, phone: phone ? toLocalBdPhone(phone) : phone },
+      'ভেরিফিকেশন কোড পুনরায় পাঠানো ব্যর্থ হয়েছে',
+    );
   }
 
   /**

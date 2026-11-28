@@ -1,0 +1,1244 @@
+{
+  "schema_version": "1.1.0",
+  "name": "Bangladesh Business ERP Industry Taxonomy",
+  "description": "A hierarchical industry classification for a universal ERP platform serving businesses in Bangladesh. Industry groups classify business activities; they are not independent ERP products.",
+  "locale": "en-BD",
+  "country": "BD",
+  "design_principles": [
+    "Every business uses the Universal ERP Core.",
+    "Each business (shop) belongs to exactly one sub-industry. One owner (tenant, one login) may own several businesses in different industries; each business has its own dashboard, features, books, customers and suppliers, and the owner gets a combined read-only view.",
+    "Branches of one business share its sub-industry, features, books, customers and suppliers. A business in another industry is a separate business, never a branch.",
+    "Industry-specific models are assembled from reusable capability packs: a sub-industry lists its default packs, a business type may add more (business_type_overrides), and the plan tier decides how much of each a business gets.",
+    "General is the fallback industry model, not a separate isolated ERP.",
+    "The core never depends on an industry or a pack; packs plug into the core through registries.",
+    "The taxonomy is extensible; new sub-industries and packs can be added without changing the core ERP."
+  ],
+  "industry_groups": [
+    {
+      "id": "commerce_trading_retail",
+      "code": "IND-01",
+      "name": "Commerce, trading & retail",
+      "status": "active",
+      "sub_industries": [
+        {
+          "id": "retail_supermarkets_ecommerce",
+          "name": "Retail, supermarkets & online commerce",
+          "business_types": [
+            "Grocery shops",
+            "General stores",
+            "Supermarkets and hypermarkets",
+            "Department stores",
+            "Convenience stores",
+            "Clothing and fashion shops",
+            "Footwear shops",
+            "Cosmetics and beauty product shops",
+            "Furniture and home appliance shops",
+            "Bookshops and stationery shops",
+            "E-commerce businesses",
+            "Social commerce and F-commerce",
+            "Multichannel retailers",
+            "Shopping malls and retail chains"
+          ],
+          "status": "available",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "promotions_loyalty",
+            "online_marketplace_channel"
+          ]
+        },
+        {
+          "id": "pharmacy_medical_retail",
+          "name": "Pharmacy, healthcare retail & medical supplies",
+          "business_types": [
+            "Retail pharmacies (medicine shops)",
+            "Wholesale medicine businesses",
+            "Pharmaceutical distributors",
+            "Hospital medicine suppliers",
+            "Medical equipment suppliers",
+            "Surgical equipment shops",
+            "Medical consumables suppliers",
+            "Veterinary medicine shops",
+            "Optical shops and eyewear retailers",
+            "Medical oxygen and healthcare supply businesses"
+          ],
+          "status": "available",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "batch_serial_expiry"
+          ]
+        },
+        {
+          "id": "electronics_technology_telecom_retail",
+          "name": "Electronics, technology & telecommunications retail",
+          "business_types": [
+            "Mobile phone shops",
+            "Computer and laptop shops",
+            "Electronics retailers",
+            "Home appliance retailers",
+            "Electrical equipment shops",
+            "Computer hardware suppliers",
+            "Mobile accessories shops",
+            "CCTV and security equipment businesses",
+            "Networking equipment suppliers",
+            "IT equipment suppliers",
+            "Mobile servicing and repair shops",
+            "Computer servicing and repair centers",
+            "Electronics repair workshops",
+            "Telecom equipment dealers"
+          ],
+          "status": "available",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "batch_serial_expiry",
+            "warranty_repair_jobs"
+          ]
+        },
+        {
+          "id": "jewellery_precious_metals_luxury",
+          "name": "Jewellery, precious metals & luxury goods",
+          "business_types": [
+            "Gold jewellery shops",
+            "Silver jewellery shops",
+            "Diamond and gemstone businesses",
+            "Jewellery manufacturing workshops",
+            "Jewellery wholesalers",
+            "Gold trading businesses",
+            "Jewellery repair and customization",
+            "Luxury watch shops",
+            "Precious metal trading"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "precious_metals",
+            "warranty_repair_jobs"
+          ]
+        },
+        {
+          "id": "wholesale_distribution_import_export",
+          "name": "Wholesale, distribution & import/export",
+          "business_types": [
+            "General wholesalers",
+            "FMCG distributors",
+            "Food and beverage distributors",
+            "Electronics distributors",
+            "Agricultural product wholesalers",
+            "Building material wholesalers",
+            "Import businesses",
+            "Export businesses",
+            "Trading companies",
+            "Commission-based trading businesses",
+            "Dealer and sub-dealer networks",
+            "Franchise distribution networks",
+            "Stockists and C&F businesses"
+          ],
+          "status": "available",
+          "default_capability_packs": [
+            "inventory_warehouse",
+            "procurement_supplier",
+            "distribution_dealer",
+            "fleet_delivery"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "food_hospitality_consumer_services",
+      "code": "IND-02",
+      "name": "Food, hospitality & consumer services",
+      "status": "active",
+      "sub_industries": [
+        {
+          "id": "restaurant_food_beverage",
+          "name": "Restaurant, food & beverage services",
+          "business_types": [
+            "Restaurants",
+            "Fast-food restaurants",
+            "Cafeterias",
+            "Coffee shops and tea stalls",
+            "Bakeries",
+            "Sweet shops and confectioneries",
+            "Cloud kitchens",
+            "Catering businesses",
+            "Food delivery businesses",
+            "Juice and beverage shops",
+            "Food courts",
+            "Ice cream shops",
+            "Street food businesses",
+            "Institutional food services"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "restaurant_kitchen",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "hotel_accommodation_tourism_travel",
+          "name": "Hotel, accommodation, tourism & travel",
+          "business_types": [
+            "Hotels",
+            "Resorts",
+            "Motels",
+            "Guest houses",
+            "Hostels",
+            "Serviced apartments",
+            "Vacation rentals",
+            "Restaurants attached to hotels",
+            "Travel agencies",
+            "Tour operators",
+            "Ticketing agencies",
+            "Tourism management companies",
+            "Tourist transportation services",
+            "Event and destination management"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "hotel_property_management",
+            "restaurant_kitchen",
+            "appointment_queue",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "personal_care_lifestyle_household_services",
+          "name": "Personal care, lifestyle & household services",
+          "business_types": [
+            "Beauty salons",
+            "Hair salons and barbershops",
+            "Spas and wellness centers",
+            "Laundry services",
+            "Dry cleaning businesses",
+            "Tailoring shops",
+            "Fashion design and customization",
+            "Shoe repair shops",
+            "Home cleaning services",
+            "Pest control services",
+            "Household maintenance services",
+            "Photography studios",
+            "Personal care service providers"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "appointment_queue",
+            "subscription_recurring_billing"
+          ]
+        },
+        {
+          "id": "professional_business_creative_services",
+          "name": "Professional, business & creative services",
+          "business_types": [
+            "Software development companies",
+            "IT service providers",
+            "Digital marketing agencies",
+            "Advertising agencies",
+            "Graphic design studios",
+            "Consulting firms",
+            "Accounting and bookkeeping firms",
+            "Audit and tax consultancy",
+            "Legal service firms",
+            "Architecture firms",
+            "Engineering consultancy",
+            "HR and recruitment agencies",
+            "Market research companies",
+            "Translation services",
+            "Content production agencies",
+            "Outsourcing and BPO companies"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "project_contract",
+            "subscription_recurring_billing",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "events_entertainment_media_recreation",
+          "name": "Events, entertainment, media & recreation",
+          "business_types": [
+            "Event management companies",
+            "Wedding management businesses",
+            "Convention and conference centers",
+            "Cinema halls",
+            "Production houses",
+            "TV and media companies",
+            "Music and entertainment businesses",
+            "Sports facilities",
+            "Gyms and fitness centers",
+            "Amusement parks",
+            "Gaming centers",
+            "Indoor recreational facilities",
+            "Equipment rental for events",
+            "Photography and videography businesses"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "project_contract",
+            "appointment_queue",
+            "rental_asset",
+            "subscription_recurring_billing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "healthcare_education_institutions",
+      "code": "IND-03",
+      "name": "Healthcare, education & institutional services",
+      "status": "active",
+      "sub_industries": [
+        {
+          "id": "healthcare_hospitals_medical_services",
+          "name": "Healthcare, clinics & medical services",
+          "business_types": [
+            "Private clinics",
+            "Diagnostic centers",
+            "Pathology laboratories",
+            "Imaging centers",
+            "Dental clinics",
+            "Eye hospitals and clinics",
+            "Physiotherapy centers",
+            "Rehabilitation centers",
+            "Nursing homes",
+            "Maternity centers",
+            "Ambulance services",
+            "Veterinary hospitals and clinics",
+            "Blood banks",
+            "Home healthcare providers"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "appointment_queue",
+            "patient_management",
+            "laboratory",
+            "inventory_warehouse",
+            "batch_serial_expiry"
+          ]
+        },
+        {
+          "id": "education_training_research",
+          "name": "Education, training & research",
+          "business_types": [
+            "Primary schools",
+            "Secondary schools",
+            "Colleges",
+            "Madrasas",
+            "Kindergarten schools",
+            "Coaching centers",
+            "Private tuition centers",
+            "Technical training institutes",
+            "Vocational training centers",
+            "Language training centers",
+            "Computer training institutes",
+            "Professional certification centers",
+            "Online learning platforms",
+            "Research and educational institutions"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "student_academic",
+            "subscription_recurring_billing",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "financial_insurance_payment_services",
+          "name": "Financial, insurance & payment services",
+          "business_types": [
+            "Cooperative societies",
+            "Non-bank financial institutions",
+            "Leasing companies",
+            "Financial consultancy firms",
+            "Money exchange businesses",
+            "Payment service providers",
+            "Agent banking operations",
+            "Loan management businesses",
+            "Credit cooperative businesses"
+          ],
+          "status": "future",
+          "default_capability_packs": []
+        }
+      ]
+    },
+    {
+      "id": "agriculture_natural_resources_primary",
+      "code": "IND-04",
+      "name": "Agriculture, natural resources & primary industries",
+      "status": "active",
+      "sub_industries": [
+        {
+          "id": "agriculture_farming_plantation",
+          "name": "Agriculture, farming & plantation",
+          "business_types": [
+            "Crop farming",
+            "Rice cultivation",
+            "Vegetable farming",
+            "Fruit farming",
+            "Flower farming",
+            "Commercial plantations",
+            "Tea gardens",
+            "Nursery businesses",
+            "Seed production",
+            "Fertilizer businesses",
+            "Irrigation service providers",
+            "Agricultural input suppliers",
+            "Contract farming",
+            "Organic farming"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "agriculture_farm",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "weighbridge"
+          ]
+        },
+        {
+          "id": "livestock_poultry_fisheries_aquaculture",
+          "name": "Livestock, poultry, fisheries & aquaculture",
+          "business_types": [
+            "Poultry farms",
+            "Broiler farms",
+            "Layer farms",
+            "Dairy farms",
+            "Cattle farms",
+            "Goat and sheep farms",
+            "Duck farms",
+            "Hatcheries",
+            "Fish farms",
+            "Shrimp farms",
+            "Aquaculture businesses",
+            "Fisheries and fish trading",
+            "Animal feed businesses",
+            "Animal breeding businesses",
+            "Veterinary and livestock supply businesses"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "agriculture_farm",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "batch_serial_expiry"
+          ]
+        },
+        {
+          "id": "food_agri_processing_cold_chain",
+          "name": "Food processing, agricultural processing & cold chain",
+          "business_types": [
+            "Rice mills",
+            "Flour mills",
+            "Oil mills",
+            "Spice processing",
+            "Pulse processing",
+            "Fish processing",
+            "Meat processing",
+            "Dairy processing",
+            "Fruit and vegetable processing",
+            "Frozen food manufacturing",
+            "Food packaging",
+            "Cold storage facilities",
+            "Agricultural warehouses",
+            "Grain storage facilities",
+            "Ice factories",
+            "Food preservation businesses"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "manufacturing_production",
+            "quality_control",
+            "inventory_warehouse",
+            "batch_serial_expiry",
+            "weighbridge",
+            "cold_storage"
+          ]
+        },
+        {
+          "id": "natural_resources_extraction_environment",
+          "name": "Natural resources, extraction & environmental businesses",
+          "business_types": [
+            "Mining and quarrying",
+            "Sand businesses",
+            "Stone crushing businesses",
+            "Brickfields",
+            "Clay extraction",
+            "Forestry and timber businesses",
+            "Fisheries resource management",
+            "Waste collection and recycling",
+            "Scrap metal trading",
+            "Plastic recycling",
+            "Industrial waste management",
+            "Water treatment businesses",
+            "Environmental management services"
+          ],
+          "status": "future",
+          "default_capability_packs": []
+        }
+      ]
+    },
+    {
+      "id": "industrial_infrastructure_assets",
+      "code": "IND-05",
+      "name": "Industrial, infrastructure & asset-based businesses",
+      "status": "active",
+      "sub_industries": [
+        {
+          "id": "manufacturing_industrial_production_factories",
+          "name": "Manufacturing, industrial production & factories",
+          "business_types": [
+            "Garments manufacturing",
+            "Textile manufacturing",
+            "Spinning mills",
+            "Knitting factories",
+            "Dyeing and finishing factories",
+            "Leather and footwear manufacturing",
+            "Plastic manufacturing",
+            "Packaging factories",
+            "Paper and printing product manufacturing",
+            "Furniture manufacturing",
+            "Steel and metal fabrication",
+            "Aluminium manufacturing",
+            "Cement manufacturing",
+            "Ceramics manufacturing",
+            "Glass manufacturing",
+            "Chemical manufacturing",
+            "Pharmaceutical manufacturing",
+            "Cosmetics manufacturing",
+            "Food and beverage manufacturing",
+            "Electrical equipment manufacturing",
+            "Electronics manufacturing",
+            "Automobile parts manufacturing",
+            "Shipbuilding and engineering workshops"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "manufacturing_production",
+            "quality_control",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "construction_engineering_infrastructure",
+          "name": "Construction, engineering & infrastructure",
+          "business_types": [
+            "Building construction companies",
+            "Civil engineering companies",
+            "Road construction companies",
+            "Bridge construction companies",
+            "Electrical contractors",
+            "Plumbing contractors",
+            "HVAC contractors",
+            "Interior design and fit-out companies",
+            "Renovation companies",
+            "Real estate development contractors",
+            "Infrastructure development companies",
+            "Heavy equipment contractors"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "project_contract",
+            "inventory_warehouse",
+            "procurement_supplier",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "real_estate_property_facility_management",
+          "name": "Real estate, property & facility management",
+          "business_types": [
+            "Real estate developers",
+            "Property sales agencies",
+            "Property rental businesses",
+            "Property management companies",
+            "Commercial building management",
+            "Residential building management",
+            "Apartment management",
+            "Land trading businesses",
+            "Property brokerage",
+            "Facility management companies",
+            "Building maintenance companies",
+            "Commercial space leasing"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "property_management",
+            "subscription_recurring_billing"
+          ]
+        },
+        {
+          "id": "transportation_logistics_fleet_mobility",
+          "name": "Transportation, logistics, fleet & mobility",
+          "business_types": [
+            "Freight forwarding companies",
+            "Courier services",
+            "Parcel delivery companies",
+            "Trucking companies",
+            "Bus operators",
+            "Passenger transportation",
+            "Car rental companies",
+            "Vehicle rental businesses",
+            "Ride-sharing operators",
+            "Logistics companies",
+            "Warehouse logistics",
+            "Shipping and maritime transport",
+            "Inland water transport",
+            "Cold-chain transportation",
+            "Fleet management businesses",
+            "Moving and relocation companies",
+            "C&F and customs clearing agents",
+            "Port and terminal operations"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "fleet_delivery",
+            "hr_payroll_attendance"
+          ]
+        },
+        {
+          "id": "automotive_machinery_equipment_rental",
+          "name": "Automotive, machinery, equipment & rental services",
+          "business_types": [
+            "Car dealerships",
+            "Motorcycle dealerships",
+            "Commercial vehicle dealerships",
+            "Used vehicle dealers",
+            "Auto repair workshops",
+            "Motorcycle repair shops",
+            "Vehicle servicing centers",
+            "Tyre and battery shops",
+            "Spare parts retailers",
+            "Auto body and paint workshops",
+            "Heavy machinery dealers",
+            "Industrial equipment dealers",
+            "Machinery repair workshops",
+            "Generator servicing businesses",
+            "Construction equipment rental",
+            "Agricultural machinery rental",
+            "Industrial machinery rental",
+            "Equipment leasing businesses"
+          ],
+          "status": "planned",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "warranty_repair_jobs",
+            "rental_asset"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "general_cross_industry",
+      "code": "IND-06",
+      "name": "General & cross-industry",
+      "status": "active",
+      "sub_industries": [
+        {
+          "id": "general_universal_erp",
+          "name": "General business (Universal ERP)",
+          "business_types": [
+            "Small trading businesses",
+            "Small shops",
+            "Independent business operators",
+            "Mixed-product businesses",
+            "New businesses",
+            "Businesses not fitting an existing industry classification"
+          ],
+          "status": "available",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "utilities_energy",
+      "code": "IND-07",
+      "name": "Utilities & energy (future expansion)",
+      "status": "future",
+      "sub_industries": [
+        {
+          "id": "utilities_energy_services",
+          "name": "Utilities & energy",
+          "business_types": [
+            "Solar energy companies",
+            "Electricity generation",
+            "Electricity distribution",
+            "Renewable energy businesses",
+            "Water utilities",
+            "Power plants",
+            "Energy management services",
+            "LPG and gas distribution"
+          ],
+          "status": "future",
+          "default_capability_packs": []
+        }
+      ]
+    }
+  ],
+  "cross_industry_business_types": [
+    {
+      "name": "Printing press",
+      "suggested_placement": [
+        "Manufacturing, industrial production & factories",
+        "Professional, business & creative services"
+      ]
+    },
+    {
+      "name": "Book publishing",
+      "suggested_placement": [
+        "Manufacturing, industrial production & factories",
+        "Events, entertainment, media & recreation"
+      ]
+    },
+    {
+      "name": "Petrol pumps and fuel stations",
+      "suggested_placement": [
+        "Retail, supermarkets & online commerce",
+        "Utilities & energy"
+      ]
+    },
+    {
+      "name": "LPG distribution",
+      "suggested_placement": [
+        "Wholesale, distribution & import/export",
+        "Utilities & energy"
+      ]
+    },
+    {
+      "name": "Water supply businesses",
+      "suggested_placement": [
+        "Natural resources, extraction & environmental businesses",
+        "Utilities & energy"
+      ]
+    },
+    {
+      "name": "Security guard companies",
+      "suggested_placement": [
+        "Professional, business & creative services"
+      ]
+    },
+    {
+      "name": "Manpower supply",
+      "suggested_placement": [
+        "Professional, business & creative services"
+      ]
+    },
+    {
+      "name": "Cleaning companies",
+      "suggested_placement": [
+        "Personal care, lifestyle & household services"
+      ]
+    },
+    {
+      "name": "Repair workshops",
+      "suggested_placement": [
+        "Electronics, technology & telecommunications retail",
+        "Automotive, machinery, equipment & rental services"
+      ]
+    },
+    {
+      "name": "Rental businesses",
+      "suggested_placement": [
+        "Automotive, machinery, equipment & rental services",
+        "Relevant asset-owning industry"
+      ]
+    },
+    {
+      "name": "NGOs and charities",
+      "suggested_placement": [
+        "General & cross-industry"
+      ],
+      "recommended_capability_pack": "Nonprofit and donor management"
+    },
+    {
+      "name": "Cooperatives",
+      "suggested_placement": [
+        "Financial, insurance & payment services",
+        "Agriculture, farming & plantation",
+        "General & cross-industry"
+      ]
+    },
+    {
+      "name": "Government contractors",
+      "suggested_placement": [
+        "Construction, engineering & infrastructure",
+        "Professional, business & creative services"
+      ]
+    },
+    {
+      "name": "Telecom operators and ISPs",
+      "suggested_placement": [
+        "Electronics, technology & telecommunications retail",
+        "Utilities & energy"
+      ]
+    },
+    {
+      "name": "Data centers",
+      "suggested_placement": [
+        "Professional, business & creative services"
+      ]
+    }
+  ],
+  "capability_packs": [
+    {
+      "id": "pos_retail_operations",
+      "name": "POS & Retail Operations",
+      "typical_users": [
+        "Retail",
+        "Pharmacy",
+        "Electronics",
+        "Restaurants"
+      ],
+      "build_status": "partial: web POS, returns, credit sales built; desktop POS sync, shifts, split payments planned"
+    },
+    {
+      "id": "inventory_warehouse",
+      "name": "Inventory & Warehouse",
+      "typical_users": [
+        "Trading",
+        "Retail",
+        "Wholesale",
+        "Manufacturing",
+        "Healthcare"
+      ],
+      "build_status": "partial: stock ledger, adjustments, warehouses built; transfers, counts, reorder, valuation planned"
+    },
+    {
+      "id": "batch_serial_expiry",
+      "name": "Batch, Serial & Expiry Tracking",
+      "typical_users": [
+        "Pharmacy",
+        "Food",
+        "Electronics",
+        "Manufacturing"
+      ],
+      "build_status": "partial: serial/IMEI built; batch and expiry planned"
+    },
+    {
+      "id": "manufacturing_production",
+      "name": "Manufacturing & Production",
+      "typical_users": [
+        "Garments",
+        "Mills",
+        "Factories",
+        "Food Processing"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "quality_control",
+      "name": "Quality Control (QC)",
+      "typical_users": [
+        "Manufacturing",
+        "Healthcare",
+        "Agriculture",
+        "Food Processing"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "procurement_supplier",
+      "name": "Procurement & Supplier Management",
+      "typical_users": [
+        "Almost all industries"
+      ],
+      "build_status": "partial: purchase orders, receiving, returns, supplier payments built; requisitions, bills, debit notes planned"
+    },
+    {
+      "id": "distribution_dealer",
+      "name": "Distribution & Dealer Management",
+      "typical_users": [
+        "FMCG",
+        "Pharmaceuticals",
+        "Electronics",
+        "Agriculture"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "restaurant_kitchen",
+      "name": "Restaurant & Kitchen Management",
+      "typical_users": [
+        "Restaurants",
+        "Hotels",
+        "Catering"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "appointment_queue",
+      "name": "Appointment & Queue Management",
+      "typical_users": [
+        "Healthcare",
+        "Salons",
+        "Service Businesses"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "patient_management",
+      "name": "Patient Management",
+      "typical_users": [
+        "Hospitals",
+        "Clinics",
+        "Diagnostics"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "student_academic",
+      "name": "Student & Academic Management",
+      "typical_users": [
+        "Schools",
+        "Colleges",
+        "Training Centers"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "hotel_property_management",
+      "name": "Hotel Property Management",
+      "typical_users": [
+        "Hotels",
+        "Resorts",
+        "Guest Houses"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "fleet_delivery",
+      "name": "Fleet & Delivery Management",
+      "typical_users": [
+        "Logistics",
+        "Distribution",
+        "Transportation"
+      ],
+      "build_status": "not built: courier integration planned (marketplace phase)"
+    },
+    {
+      "id": "project_contract",
+      "name": "Project & Contract Management",
+      "typical_users": [
+        "Construction",
+        "Engineering",
+        "Agencies"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "property_management",
+      "name": "Property Management",
+      "typical_users": [
+        "Real Estate",
+        "Apartments",
+        "Commercial Buildings"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "rental_asset",
+      "name": "Rental & Asset Management",
+      "typical_users": [
+        "Machinery",
+        "Vehicles",
+        "Equipment"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "subscription_recurring_billing",
+      "name": "Subscription & Recurring Billing",
+      "typical_users": [
+        "SaaS",
+        "Memberships",
+        "Service Providers"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "agriculture_farm",
+      "name": "Agriculture & Farm Management",
+      "typical_users": [
+        "Farms",
+        "Poultry",
+        "Livestock",
+        "Fisheries"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "weighbridge",
+      "name": "Weighbridge Management",
+      "typical_users": [
+        "Rice Mills",
+        "Warehouses",
+        "Factories"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "laboratory",
+      "name": "Laboratory Management",
+      "typical_users": [
+        "Hospitals",
+        "Diagnostics",
+        "Research"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "document_compliance",
+      "name": "Document & Compliance Management",
+      "typical_users": [
+        "Regulated and document-intensive businesses"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "nonprofit_donor",
+      "name": "Nonprofit & Donor Management",
+      "typical_users": [
+        "NGOs",
+        "Charities",
+        "Foundations"
+      ],
+      "build_status": "not built"
+    },
+    {
+      "id": "hr_payroll_attendance",
+      "name": "HR, Attendance & Payroll",
+      "typical_users": [
+        "Restaurants",
+        "Factories",
+        "Farms",
+        "Schools",
+        "Service companies"
+      ],
+      "build_status": "unknown: HR and payroll pages and models exist, not audited"
+    },
+    {
+      "id": "warranty_repair_jobs",
+      "name": "Warranty, Service & Repair Jobs",
+      "typical_users": [
+        "Electronics",
+        "Mobile servicing",
+        "Automotive workshops",
+        "Jewellery repair"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "promotions_loyalty",
+      "name": "Promotions, Loyalty & Vouchers",
+      "typical_users": [
+        "Retail",
+        "Supermarkets",
+        "Restaurants"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "precious_metals",
+      "name": "Precious Metals (gold rate, weight, karat, making charge)",
+      "typical_users": [
+        "Jewellery shops",
+        "Gold traders"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "online_marketplace_channel",
+      "name": "Online, F-commerce & Grameen Bazaar Channel",
+      "typical_users": [
+        "Retail",
+        "E-commerce",
+        "Social commerce"
+      ],
+      "build_status": "built"
+    },
+    {
+      "id": "cold_storage",
+      "name": "Cold Storage (chambers, depositors, lots, storage fees)",
+      "typical_users": [
+        "Cold storage facilities",
+        "Agricultural warehouses"
+      ],
+      "build_status": "not built"
+    }
+  ],
+  "universal_erp_core": [
+    {
+      "name": "Organization and branch management",
+      "build_status": "partial: tenants and businesses built; branches planned (plan Phase 1)"
+    },
+    {
+      "name": "Users, roles and permissions",
+      "build_status": "planned (plan Phase 2)"
+    },
+    {
+      "name": "Customer management",
+      "build_status": "built"
+    },
+    {
+      "name": "Supplier management",
+      "build_status": "partial"
+    },
+    {
+      "name": "Product and service catalog",
+      "build_status": "built"
+    },
+    {
+      "name": "Basic inventory",
+      "build_status": "built"
+    },
+    {
+      "name": "Sales and purchases",
+      "build_status": "built"
+    },
+    {
+      "name": "Customer credit and due collection (halkhata)",
+      "build_status": "built"
+    },
+    {
+      "name": "Invoicing and billing",
+      "build_status": "partial: POS receipts; invoice PDF planned"
+    },
+    {
+      "name": "Expense management",
+      "build_status": "built"
+    },
+    {
+      "name": "Basic accounting",
+      "build_status": "built"
+    },
+    {
+      "name": "Cash and bank management",
+      "build_status": "partial: cash book built; bank accounts and cheques planned"
+    },
+    {
+      "name": "Tax and VAT configuration",
+      "build_status": "planned"
+    },
+    {
+      "name": "Reports and dashboards",
+      "build_status": "partial"
+    },
+    {
+      "name": "Documents and attachments",
+      "build_status": "planned"
+    },
+    {
+      "name": "Notifications",
+      "build_status": "planned"
+    },
+    {
+      "name": "Audit logs",
+      "build_status": "planned (plan Phase 2)"
+    }
+  ],
+  "bangladesh_localization": [
+    "Bangla and English interface support",
+    "BDT currency and configurable multi-currency support",
+    "Cash, bank, cheque, bKash, Nagad, Rocket and card payment recording/integration",
+    "VAT and Mushak documentation support, subject to applicable rules",
+    "Bangladesh-specific tax configuration, subject to applicable rules",
+    "Single-branch and multi-branch operations",
+    "Multi-warehouse operations",
+    "Rural, municipality, district and metropolitan address support",
+    "Physical shop, online shop, Facebook commerce, marketplace and field-sales channels"
+  ],
+  "implementation_notes": [
+    "Some sub-industries appear in more than one group because real businesses can perform multiple activities; use business activities and capability activation to represent this.",
+    "Financial, healthcare, education and other regulated sectors may require sector-specific compliance, integrations and access controls.",
+    "The classification is a product taxonomy, not a legal or statistical classification. Map it to official Bangladesh classifications separately if required.",
+    "Utilities & energy is included as a future expansion group; it can be hidden from initial onboarding until supported.",
+    "This file is the source of truth for industries. business-frontend/docs/industry-platform-plan.md (Phase 3) loads it into the database and maps the 206 older business types in business-backend/schemas/sql/schema.sql to sub-industries; unmatched old types go to general_universal_erp.",
+    "Capability pack ids are the registry ids in code; each pack adds plan feature keys (business-backend/src/plans/entitlements.js FEATURES)."
+  ],
+  "status_values": {
+    "available": "Runs on what is built today; open at sign-up.",
+    "planned": "Its packs are in the phase plan; open at sign-up with its default packs, packs not built yet show as 'coming soon'.",
+    "future": "Not scheduled; hidden at sign-up."
+  },
+  "business_type_overrides": [
+    {
+      "business_type": "Supermarkets and hypermarkets",
+      "sub_industry": "retail_supermarkets_ecommerce",
+      "extra_capability_packs": [
+        "batch_serial_expiry",
+        "distribution_dealer",
+        "hr_payroll_attendance"
+      ],
+      "note": "Owner decision: a supermarket sells everything from one store, so it gets the broadest pack set."
+    },
+    {
+      "business_type": "Department stores",
+      "sub_industry": "retail_supermarkets_ecommerce",
+      "extra_capability_packs": [
+        "batch_serial_expiry",
+        "hr_payroll_attendance"
+      ]
+    },
+    {
+      "business_type": "Shopping malls and retail chains",
+      "sub_industry": "retail_supermarkets_ecommerce",
+      "extra_capability_packs": [
+        "batch_serial_expiry",
+        "hr_payroll_attendance"
+      ]
+    },
+    {
+      "business_type": "Bakeries",
+      "sub_industry": "restaurant_food_beverage",
+      "extra_capability_packs": [
+        "manufacturing_production",
+        "batch_serial_expiry"
+      ]
+    },
+    {
+      "business_type": "Jewellery manufacturing workshops",
+      "sub_industry": "jewellery_precious_metals_luxury",
+      "extra_capability_packs": [
+        "manufacturing_production"
+      ]
+    }
+  ],
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "by": "owner",
+      "note": "First version."
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-11-21",
+      "by": "Claude, owner-approved direction",
+      "changes": [
+        "Removed business types (owner): General hospitals, Insurance agencies, Insurance companies, Microcredit organizations, Microfinance institutions, Specialized hospitals, Universities.",
+        "Financial, insurance & payment services set to future (regulated; my call after microfinance and insurance were removed). Natural resources & extraction set to future (no pack scheduled).",
+        "Design principles: the industry belongs to each business, not to the owner account (owner decision 2026-11-21); branches share it.",
+        "Each sub-industry got a status and default_capability_packs; each pack and core item got a build_status.",
+        "Added packs: hr_payroll_attendance, warranty_repair_jobs, promotions_loyalty, precious_metals, online_marketplace_channel, cold_storage.",
+        "Added core item 'Customer credit and due collection (halkhata)'.",
+        "Added business_type_overrides (supermarket broadest pack and others).",
+        "One home per business type: Pharmaceutical distributors removed from wholesale_distribution_import_export; Architecture and engineering firms removed from construction_engineering_infrastructure; Agricultural equipment rental removed from agriculture_farming_plantation; Construction material suppliers removed from construction_engineering_infrastructure."
+      ]
+    }
+  ]
+}

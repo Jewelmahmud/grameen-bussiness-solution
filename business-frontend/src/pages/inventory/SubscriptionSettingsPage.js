@@ -1,558 +1,334 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Box,
-  Typography,
-  Grid,
+  Button,
   Card,
   CardContent,
-  CardActions,
-  Button,
   Chip,
-  Alert,
-  Snackbar,
   CircularProgress,
-  useTheme,
-  alpha,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
 } from '@mui/material';
 import {
-  Refresh as RefreshIcon,
   CardMembership as SubscriptionIcon,
-  People as PeopleIcon,
-  Inventory as InventoryIcon,
-  Store as StoreIcon,
-  Warehouse as WarehouseIcon,
-  CheckCircle as CheckIcon,
+  Download as DownloadIcon,
+  Refresh as RefreshIcon,
   TrendingUp as UpgradeIcon,
-  Star as StarIcon,
-  CreditCard as CreditCardIcon,
 } from '@mui/icons-material';
-import { getApiBaseUrl } from '../../config/api';
+import { useNavigate } from 'react-router-dom';
+import { usePlan } from '../../contexts/PlanContext';
+import { billingApi } from '../../billing/billingApi';
+import {
+  BILLING_ACTION_LABELS,
+  BILLING_PERIOD_LABELS,
+  BILLING_STATUS_META,
+  INVOICE_CSV_COLUMNS,
+  INVOICE_STATUS_LABELS,
+  formatBillingAmount,
+  formatBillingDate,
+} from '../../billing/billingData';
+import { downloadCsv } from '../../utils/csvExport';
+import { UPGRADE_PATH } from '../../plan/LockedFeature';
 
-// Package definitions: id matches core.subscription_plan enum
-const PLAN_PACKAGES = [
-  {
-    id: 'marketplace_only',
-    label: 'মার্কেটপ্লেস অনলি',
-    description: 'শুধুমাত্র মার্কেটপ্লেসে বিক্রয়। কমিশন-ভিত্তিক।',
-    max_users: 3,
-    max_products: null,
-    max_productsLabel: 'সীমাহীন',
-    max_businesses: 1,
-    max_warehouses: 1,
-    popular: false,
-    gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    icon: '🛒',
-    priceMonthly: null,
-    priceYearly: null,
-    priceLabel: 'ফ্রি',
-  },
-  {
-    id: 'small_business',
-    label: 'ছোট ব্যবসা',
-    description: 'ছোট দোকান ও রিটেইলারের জন্য। পণ্য, স্টক ও বিক্রয় ব্যবস্থাপনা।',
-    max_users: 5,
-    max_products: 200,
-    max_productsLabel: '২০০ পণ্য',
-    max_businesses: 1,
-    max_warehouses: 1,
-    popular: true,
-    gradient: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
-    icon: '🏪',
-    priceMonthly: 999,
-    priceYearly: 9990,
-    priceLabel: null,
-  },
-  {
-    id: 'mid_size_business',
-    label: 'মাঝারি ব্যবসা',
-    description: 'বহু শাখা ও গুদাম। আরও ব্যবহারকারী ও পণ্য সীমা।',
-    max_users: 10,
-    max_products: 500,
-    max_productsLabel: '৫০০ পণ্য',
-    max_businesses: 3,
-    max_warehouses: 3,
-    popular: false,
-    gradient: 'linear-gradient(135deg, #4e279d 0%, #1275cb 100%)',
-    icon: '🏢',
-    priceMonthly: 2499,
-    priceYearly: 24990,
-    priceLabel: null,
-  },
-  {
-    id: 'big_business',
-    label: 'বড় ব্যবসা',
-    description: 'সীমাহীন পণ্য, বহু শাখা ও গুদাম। এন্টারপ্রাইজ ফিচার।',
-    max_users: 50,
-    max_products: null,
-    max_productsLabel: 'সীমাহীন',
-    max_businesses: 10,
-    max_warehouses: 10,
-    popular: false,
-    gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-    icon: '🏭',
-    priceMonthly: 7999,
-    priceYearly: 79990,
-    priceLabel: null,
-  },
-];
+const formatLimit = (val) => (val === null || val === undefined ? 'সীমাহীন' : Number(val).toLocaleString('bn-BD'));
 
-const formatPrice = (amount) => {
-  if (amount == null) return '';
-  return amount.toLocaleString('bn-BD');
-};
+/**
+ * Subscription settings: live lifecycle status (active / trial / grace / expired / free / legacy),
+ * trial activation for eligible free vendors, renewal/upgrade entry points, free downgrade, and
+ * subscription invoice history with CSV download.
+ */
+const SubscriptionSettingsPage = ({ billing = billingApi }) => {
+  const navigate = useNavigate();
+  const { refresh } = usePlan();
 
-// Payment method labels (matches finance.payment_method_type + common Bangladesh methods)
-const PAYMENT_METHOD_LABELS = {
-  cash: 'নগদ',
-  card: 'কার্ড (ভিসা/মাস্টারকার্ড)',
-  mobile_banking: 'মোবাইল ব্যাংকিং',
-  bank_transfer: 'ব্যাংক ট্রান্সফার',
-  cheque: 'চেক',
-  bkash: 'bKash',
-  nagad: 'Nagad',
-  rocket: 'Rocket',
-  upay: 'Upay',
-  sslcommerz: 'SSLCommerz',
-};
-
-const FeatureRow = ({ icon: Icon, text }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75 }}>
-    <Box sx={{ width: 28, height: 28, borderRadius: 1, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <Icon sx={{ fontSize: 16 }} color="action" />
-    </Box>
-    <Typography variant="body2" color="text.secondary">
-      {text}
-    </Typography>
-  </Box>
-);
-
-const SubscriptionSettingsPage = () => {
-  const theme = useTheme();
-  const [currentPlan, setCurrentPlan] = useState('marketplace_only');
-  const [subscriptionStatus, setSubscriptionStatus] = useState('active');
-  const [subscriptionEndDate, setSubscriptionEndDate] = useState('');
-  const [paymentMethod] = useState('');
-  const [limits, setLimits] = useState({
-    max_users: 5,
-    max_products: null,
-    max_businesses: 1,
-    max_warehouses: 1,
-  });
+  const [current, setCurrent] = useState(null);
+  const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [upgrading, setUpgrading] = useState(null);
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [busy, setBusy] = useState(false);
+  const [confirmFreeOpen, setConfirmFreeOpen] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const loadSubscription = async () => {
+  const loadBilling = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
-      const baseUrl = getApiBaseUrl();
-      const token = localStorage.getItem('accessToken');
-      const tenantUuid = localStorage.getItem('tenant_uuid');
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const url = tenantUuid
-        ? `${baseUrl}/tenant?tenant_uuid=${tenantUuid}`
-        : `${baseUrl}/tenant`;
-      const res = await fetch(url, { headers }).catch(() => null);
-      if (res?.ok) {
-        const json = await res.json();
-        const t = json?.data ?? json;
-        if (t) {
-          setCurrentPlan(t.subscription_plan ?? 'marketplace_only');
-          setSubscriptionStatus(t.subscription_status ?? 'active');
-          setSubscriptionEndDate(t.subscription_end_date ? t.subscription_end_date.slice(0, 10) : '');
-          setLimits({
-            max_users: t.max_users ?? 5,
-            max_products: t.max_products ?? null,
-            max_businesses: t.max_businesses ?? 1,
-            max_warehouses: t.max_warehouses ?? 1,
-          });
-        }
-      }
+      const [cur, invs] = await Promise.all([
+        billing.getCurrent(),
+        billing.listInvoices().catch(() => []),
+      ]);
+      setCurrent(cur);
+      setInvoices(Array.isArray(invs) ? invs : []);
     } catch (e) {
-      setSnackbar({ open: true, message: 'ডেটা লোড করতে সমস্যা হয়েছে', severity: 'error' });
+      setError(e?.response?.data?.message || 'সাবস্ক্রিপশন তথ্য লোড করতে ব্যর্থ হয়েছে');
     } finally {
       setLoading(false);
     }
-  };
+  }, [billing]);
 
   useEffect(() => {
-    loadSubscription();
-  }, []);
+    loadBilling();
+  }, [loadBilling]);
 
-  const handleUpgrade = async (planId) => {
-    if (planId === currentPlan) return;
-    setUpgrading(planId);
+  const handleStartTrial = async () => {
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
-      const baseUrl = getApiBaseUrl();
-      const token = localStorage.getItem('accessToken');
-      const tenantUuid = localStorage.getItem('tenant_uuid');
-      const headers = {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-      const body = {
-        ...(tenantUuid && { tenant_uuid: tenantUuid }),
-        subscription_plan: planId,
-      };
-      const res = await fetch(`${baseUrl}/tenant`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setCurrentPlan(planId);
-      const pkg = PLAN_PACKAGES.find((p) => p.id === planId);
-      setLimits({
-        max_users: pkg.max_users,
-        max_products: pkg.max_products,
-        max_businesses: pkg.max_businesses,
-        max_warehouses: pkg.max_warehouses,
-      });
-      setSnackbar({
-        open: true,
-        message: `প্ল্যান পরিবর্তন করা হয়েছে: ${pkg.label}`,
-        severity: 'success',
-      });
-    } catch (err) {
-      setSnackbar({
-        open: true,
-        message: err?.message || 'প্ল্যান পরিবর্তন করতে সমস্যা হয়েছে।',
-        severity: 'error',
-      });
+      await billing.startTrial('dokandar');
+      await Promise.all([loadBilling(), refresh()]);
+      setNotice('১৪ দিনের ফ্রি ট্রায়াল সফলভাবে চালু হয়েছে।');
+    } catch (e) {
+      setError(e?.response?.data?.message || 'ফ্রি ট্রায়াল শুরু করা যায়নি');
     } finally {
-      setUpgrading(null);
+      setBusy(false);
     }
   };
 
-  const currentPackage = PLAN_PACKAGES.find((p) => p.id === currentPlan) || PLAN_PACKAGES[0];
+  const handleDowngradeFree = async () => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await billing.switchPlan('vendor_free', 'monthly');
+      setConfirmFreeOpen(false);
+      await Promise.all([loadBilling(), refresh()]);
+      setNotice('গ্রামীণ ভেন্ডর (ফ্রি) প্ল্যানে পরিবর্তন করা হয়েছে।');
+    } catch (e) {
+      setError(e?.response?.data?.message || 'প্ল্যান পরিবর্তন করা যায়নি');
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  if (loading) {
+  if (loading && !current) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: 400,
-          gap: 2,
-        }}
-      >
-        <CircularProgress size={48} thickness={4} />
-        <Typography variant="body2" color="text.secondary">
-          সাবস্ক্রিপশন লোড হচ্ছে...
-        </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+        <CircularProgress />
       </Box>
     );
   }
 
+  const stateKey = current?.state || current?.status || 'active';
+  const statusMeta = BILLING_STATUS_META[stateKey] || { label: stateKey, color: 'default' };
+  const limits = current?.limits || {};
+  const isPaidPlan = Number(current?.amount || 0) > 0;
+  const planCode = current?.planCode || current?.plan || null;
+
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
-      {/* Header */}
-      <Box
-        sx={{
-          mb: 4,
-          p: 3,
-          borderRadius: 3,
-          background: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.08)} 0%, ${alpha(theme.palette.secondary.main, 0.06)} 100%)`,
-          border: `1px solid ${alpha(theme.palette.primary.main, 0.12)}`,
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Box
-              sx={{
-                width: 56,
-                height: 56,
-                borderRadius: 2,
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-              }}
-            >
-              <SubscriptionIcon sx={{ fontSize: 32 }} />
-            </Box>
-            <Box>
-              <Typography variant="h4" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-                সাবস্ক্রিপশন
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                আপনার প্ল্যান পরিচালনা করুন এবং যেকোনো সময় আপগ্রেড করুন
-              </Typography>
-            </Box>
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 3 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <SubscriptionIcon color="primary" sx={{ fontSize: 32 }} />
+          <Box>
+            <Typography variant="h5" sx={{ fontWeight: 700 }}>সাবস্ক্রিপশন ও বিলিং</Typography>
+            <Typography variant="body2" color="text.secondary">
+              আপনার বর্তমান প্ল্যান, মেয়াদ, ট্রায়াল ও পেমেন্ট ইনভয়েস পরিচালনা করুন।
+            </Typography>
           </Box>
-          <Button
-            variant="outlined"
-            startIcon={<RefreshIcon />}
-            onClick={loadSubscription}
-            sx={{ borderRadius: 2 }}
-          >
-            রিফ্রেশ
-          </Button>
         </Box>
+        <Button
+          variant="outlined"
+          startIcon={loading ? <CircularProgress size={16} /> : <RefreshIcon />}
+          onClick={loadBilling}
+          disabled={loading}
+        >
+          রিফ্রেশ
+        </Button>
       </Box>
 
-      {/* Current plan card */}
-      <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 600, letterSpacing: 1, display: 'block', mb: 2 }}>
-        আপনার বর্তমান প্ল্যান
-      </Typography>
-      <Card
-        sx={{
-          mb: 5,
-          borderRadius: 3,
-          overflow: 'hidden',
-          boxShadow: `0 8px 32px ${alpha(theme.palette.primary.main, 0.12)}`,
-          border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-        }}
-      >
-        <Box
-          sx={{
-            height: 4,
-            background: currentPackage.gradient,
-          }}
-        />
+      {error && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{error}</Alert>}
+      {notice && <Alert severity="success" sx={{ mb: 2, borderRadius: 2 }}>{notice}</Alert>}
+
+      {stateKey === 'grace' && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 3, borderRadius: 2, alignItems: 'center' }}
+          action={(
+            <Button color="inherit" variant="outlined" size="small" onClick={() => navigate(`${UPGRADE_PATH}?plan=${planCode || 'dokandar'}`)}>
+              এখনই রিনিউ করুন
+            </Button>
+          )}
+        >
+          {`আপনার সাবস্ক্রিপশন গ্রেস পিরিয়ডে রয়েছে (আর ${Number(current?.graceDaysLeft || 0).toLocaleString('bn-BD')} দিন বাকি, শেষ তারিখ: ${formatBillingDate(current?.graceEndsAt)})।`}
+        </Alert>
+      )}
+
+      {stateKey === 'expired' && (
+        <Alert
+          severity="error"
+          sx={{ mb: 3, borderRadius: 2, alignItems: 'center' }}
+          action={(
+            <Button color="inherit" variant="contained" size="small" onClick={() => navigate(`${UPGRADE_PATH}?plan=${planCode || 'dokandar'}`)}>
+              প্ল্যান রিনিউ করুন
+            </Button>
+          )}
+        >
+          আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হয়ে গেছে। সব ফিচার পুনরায় চালু করতে রিনিউ করুন।
+        </Alert>
+      )}
+
+      {stateKey === 'trial' && (
+        <Alert severity="info" sx={{ mb: 3, borderRadius: 2 }}>
+          {`ফ্রি ট্রায়াল চলছে — আর ${Number(current?.daysLeft || 0).toLocaleString('bn-BD')} দিন বাকি (শেষ তারিখ: ${formatBillingDate(current?.trialEndsAt || current?.end_date)})।`}
+        </Alert>
+      )}
+
+      <Card variant="outlined" sx={{ mb: 3, borderRadius: 2 }}>
         <CardContent sx={{ p: 3 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, mb: 2 }}>
-            <Typography variant="h4" sx={{ fontWeight: 700 }}>
-              {currentPackage.icon} {currentPackage.label}
-            </Typography>
-            <Chip
-              label="বর্তমান প্ল্যান"
-              color="primary"
-              size="small"
-              icon={<CheckIcon sx={{ fontSize: 16 }} />}
-              sx={{ fontWeight: 600 }}
-            />
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
-              <Typography variant="h5" sx={{ fontWeight: 700, color: 'primary.main' }}>
-                {currentPackage.priceLabel
-                  ? currentPackage.priceLabel
-                  : `৳${formatPrice(currentPackage.priceMonthly)}`}
-              </Typography>
-              {!currentPackage.priceLabel && (
-                <Typography variant="body2" color="text.secondary">/মাস</Typography>
-              )}
-            </Box>
-            {subscriptionStatus && subscriptionStatus !== 'active' && (
-              <Chip label={subscriptionStatus} size="small" variant="outlined" />
-            )}
-            {subscriptionEndDate && (
-              <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
-                মেয়াদ শেষ: {subscriptionEndDate}
-              </Typography>
-            )}
-          </Box>
-          <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-            {currentPackage.description}
-          </Typography>
-          <Box
-            sx={{
-              mb: 3,
-              p: 2,
-              borderRadius: 2,
-              bgcolor: 'action.hover',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2,
-            }}
-          >
-            <CreditCardIcon sx={{ fontSize: 28, color: 'primary.main' }} />
-            <Box>
-              <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                পেমেন্ট মেথড
-              </Typography>
-              <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                {paymentMethod
-                  ? (PAYMENT_METHOD_LABELS[paymentMethod] ?? paymentMethod)
-                  : currentPackage.priceLabel
-                    ? 'ফ্রি প্ল্যান – পেমেন্ট প্রয়োজন নেই'
-                    : 'নির্ধারিত হয়নি'}
-              </Typography>
-            </Box>
-          </Box>
-          <Grid container spacing={3}>
-            <Grid item xs={6} sm={3}>
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-                <PeopleIcon sx={{ fontSize: 28, color: 'primary.main', mb: 1 }} />
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                  {limits.max_users}
+          <Grid container spacing={3} alignItems="center">
+            <Grid item xs={12} md={6}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1, flexWrap: 'wrap' }}>
+                <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                  {current?.plan_name || 'লিগ্যাসি প্ল্যান'}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                  ব্যবহারকারী
-                </Typography>
+                <Chip label={statusMeta.label} color={statusMeta.color} size="small" />
+                {current?.billingPeriod && isPaidPlan && (
+                  <Chip
+                    label={BILLING_PERIOD_LABELS[current.billingPeriod] || current.billingPeriod}
+                    variant="outlined"
+                    size="small"
+                  />
+                )}
               </Box>
+              <Typography variant="h6" color="primary" sx={{ fontWeight: 700, mb: 1.5 }}>
+                {isPaidPlan ? `${formatBillingAmount(current?.amount)} / ${BILLING_PERIOD_LABELS[current?.billingPeriod] || 'মাস'}` : 'ফ্রি প্ল্যান (৳০)'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {`শুরু: ${formatBillingDate(current?.start_date)} • মেয়াদ শেষ: ${formatBillingDate(current?.trialEndsAt || current?.end_date)}`}
+              </Typography>
             </Grid>
-            <Grid item xs={6} sm={3}>
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-                <InventoryIcon sx={{ fontSize: 28, color: 'primary.main', mb: 1 }} />
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                  {limits.max_products == null ? '∞' : limits.max_products}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                  পণ্য
-                </Typography>
+
+            <Grid item xs={12} md={6}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+                <Chip size="small" variant="outlined" label={`পণ্য সীমা: ${formatLimit(limits.products)}`} />
+                <Chip size="small" variant="outlined" label={`ব্যবহারকারী: ${formatLimit(limits.users)}`} />
+                <Chip size="small" variant="outlined" label={`ব্যবসা: ${formatLimit(limits.businesses)}`} />
+                <Chip size="small" variant="outlined" label={`গুদাম: ${formatLimit(limits.warehouses)}`} />
               </Box>
-            </Grid>
-            <Grid item xs={6} sm={3}>
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-                <StoreIcon sx={{ fontSize: 28, color: 'primary.main', mb: 1 }} />
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                  {limits.max_businesses}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                  শাখা
-                </Typography>
-              </Box>
-            </Grid>
-            <Grid item xs={6} sm={3}>
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-                <WarehouseIcon sx={{ fontSize: 28, color: 'primary.main', mb: 1 }} />
-                <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                  {limits.max_warehouses}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                  গুদাম
-                </Typography>
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                <Button
+                  variant="contained"
+                  startIcon={<UpgradeIcon />}
+                  onClick={() => navigate(UPGRADE_PATH)}
+                >
+                  {isPaidPlan ? 'রিনিউ / আপগ্রেড করুন' : 'প্ল্যান আপগ্রেড করুন'}
+                </Button>
+                {current?.trialEligible && (
+                  <Button
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={handleStartTrial}
+                    startIcon={busy ? <CircularProgress size={16} /> : null}
+                  >
+                    ১৪ দিনের ফ্রি ট্রায়াল শুরু করুন
+                  </Button>
+                )}
+                {isPaidPlan && planCode !== 'vendor_free' && (
+                  <Button
+                    variant="text"
+                    color="inherit"
+                    disabled={busy}
+                    onClick={() => setConfirmFreeOpen(true)}
+                  >
+                    ফ্রি প্ল্যানে যান
+                  </Button>
+                )}
               </Box>
             </Grid>
           </Grid>
         </CardContent>
       </Card>
 
-      {/* All packages */}
-      <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 600, letterSpacing: 1, display: 'block', mb: 2 }}>
-        অন্যান্য প্যাকেজ – যেকোনো সময় পরিবর্তন করুন
-      </Typography>
-      <Grid container spacing={3}>
-        {PLAN_PACKAGES.map((pkg) => {
-          const isCurrent = pkg.id === currentPlan;
-          return (
-            <Grid item xs={12} sm={6} md={3} key={pkg.id}>
-              <Card
-                sx={{
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  borderRadius: 3,
-                  overflow: 'hidden',
-                  border: isCurrent ? 2 : 1,
-                  borderColor: isCurrent ? 'primary.main' : 'divider',
-                  boxShadow: isCurrent ? `0 12px 40px ${alpha(theme.palette.primary.main, 0.15)}` : 1,
-                  transition: 'all 0.3s ease',
-                  '&:hover': {
-                    transform: isCurrent ? 'none' : 'translateY(-4px)',
-                    boxShadow: isCurrent ? undefined : `0 12px 28px ${alpha(theme.palette.common.black, 0.12)}`,
-                  },
-                }}
-              >
-                <Box
-                  sx={{
-                    height: 6,
-                    background: pkg.gradient,
-                  }}
-                />
-                <CardContent sx={{ flexGrow: 1, p: 2.5 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                      {pkg.icon} {pkg.label}
-                    </Typography>
-                    {pkg.popular && (
-                      <Chip
-                        label="পপুলার"
-                        size="small"
-                        sx={{
-                          background: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
-                          color: 'white',
-                          fontWeight: 600,
-                        }}
-                        icon={<StarIcon sx={{ fontSize: 14, color: 'white' }} />}
-                      />
-                    )}
-                  </Box>
-                  <Box sx={{ mb: 2 }}>
-                    <Typography variant="h4" sx={{ fontWeight: 700, color: 'primary.main' }}>
-                      {pkg.priceLabel
-                        ? pkg.priceLabel
-                        : `৳${formatPrice(pkg.priceMonthly)}`}
-                    </Typography>
-                    {!pkg.priceLabel && (
-                      <Typography variant="body2" color="text.secondary">
-                        /মাস
-                        {pkg.priceYearly != null && (
-                          <Box component="span" sx={{ ml: 1 }}>
-                            · ৳{formatPrice(pkg.priceYearly)}/বছর
-                          </Box>
-                        )}
-                      </Typography>
-                    )}
-                  </Box>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.6 }}>
-                    {pkg.description}
-                  </Typography>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                    <FeatureRow icon={PeopleIcon} text={`${pkg.max_users} ব্যবহারকারী`} />
-                    <FeatureRow icon={InventoryIcon} text={pkg.max_productsLabel} />
-                    <FeatureRow icon={StoreIcon} text={`${pkg.max_businesses} শাখা`} />
-                    <FeatureRow icon={WarehouseIcon} text={`${pkg.max_warehouses} গুদাম`} />
-                  </Box>
-                </CardContent>
-                <CardActions sx={{ px: 2.5, pb: 2.5, pt: 0 }}>
-                  {isCurrent ? (
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      disabled
-                      startIcon={<CheckIcon />}
-                      sx={{ borderRadius: 2, py: 1.25, fontWeight: 600 }}
-                    >
-                      বর্তমান প্ল্যান
-                    </Button>
-                  ) : (
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      startIcon={upgrading === pkg.id ? <CircularProgress size={18} color="inherit" /> : <UpgradeIcon />}
-                      disabled={upgrading !== null}
-                      onClick={() => handleUpgrade(pkg.id)}
-                      sx={{
-                        borderRadius: 2,
-                        py: 1.25,
-                        fontWeight: 600,
-                        background: pkg.gradient,
-                        boxShadow: `0 4px 14px ${alpha(theme.palette.common.black, 0.2)}`,
-                        '&:hover': {
-                          opacity: 0.95,
-                          background: pkg.gradient,
-                          boxShadow: `0 6px 20px ${alpha(theme.palette.common.black, 0.25)}`,
-                        },
-                      }}
-                    >
-                      {upgrading === pkg.id ? 'পরিবর্তন হচ্ছে...' : 'এই প্ল্যান নিন'}
-                    </Button>
-                  )}
-                </CardActions>
-              </Card>
-            </Grid>
-          );
-        })}
-      </Grid>
+      <Paper variant="outlined" sx={{ borderRadius: 2, p: 2.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>ইনভয়েস ইতিহাস</Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            disabled={invoices.length === 0}
+            onClick={() => downloadCsv({ filename: 'subscription-invoices.csv', columns: INVOICE_CSV_COLUMNS, rows: invoices })}
+          >
+            CSV এক্সপোর্ট
+          </Button>
+        </Box>
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={5000}
-        onClose={() => setSnackbar((s) => ({ ...s, open: false }))}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar((s) => ({ ...s, open: false }))}
-          severity={snackbar.severity}
-          sx={{ width: '100%', borderRadius: 2 }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+        {invoices.length === 0 ? (
+          <Typography color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+            এখনও কোনো সাবস্ক্রিপশন ইনভয়েস নেই
+          </Typography>
+        ) : (
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>ইনভয়েস নম্বর</TableCell>
+                  <TableCell>প্ল্যান</TableCell>
+                  <TableCell>ধরন</TableCell>
+                  <TableCell align="right">মূল মূল্য</TableCell>
+                  <TableCell align="right">ক্রেডিট</TableCell>
+                  <TableCell align="right">প্রদেয়</TableCell>
+                  <TableCell>সময়কাল</TableCell>
+                  <TableCell>অবস্থা</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {invoices.map((inv) => {
+                  const invMeta = INVOICE_STATUS_LABELS[inv.status] || { label: inv.status, color: 'default' };
+                  return (
+                    <TableRow key={inv.invoice_uuid || inv.invoice_number}>
+                      <TableCell sx={{ fontWeight: 600 }}>{inv.invoice_number}</TableCell>
+                      <TableCell>{inv.plan_code}</TableCell>
+                      <TableCell>
+                        {`${BILLING_ACTION_LABELS[inv.billing_action] || inv.billing_action} (${BILLING_PERIOD_LABELS[inv.billing_period] || inv.billing_period})`}
+                      </TableCell>
+                      <TableCell align="right">{formatBillingAmount(inv.original_amount)}</TableCell>
+                      <TableCell align="right" sx={{ color: Number(inv.credit_amount) > 0 ? 'success.main' : 'text.secondary' }}>
+                        {Number(inv.credit_amount) > 0 ? `-${formatBillingAmount(inv.credit_amount)}` : '—'}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{formatBillingAmount(inv.net_amount)}</TableCell>
+                      <TableCell>
+                        {`${formatBillingDate(inv.period_start)} – ${formatBillingDate(inv.period_end)}`}
+                      </TableCell>
+                      <TableCell>
+                        <Chip size="small" label={invMeta.label} color={invMeta.color} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Paper>
+
+      <Dialog open={confirmFreeOpen} onClose={() => !busy && setConfirmFreeOpen(false)}>
+        <DialogTitle>ফ্রি প্ল্যানে পরিবর্তন নিশ্চিত করুন</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            ফ্রি প্ল্যানে (গ্রামীণ ভেন্ডর) গেলে পিওএস, হিসাব এবং অন্যান্য পেইড মডিউল বন্ধ হয়ে যাবে। আপনি কি নিশ্চিত?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmFreeOpen(false)} disabled={busy}>বাতিল</Button>
+          <Button color="error" variant="contained" onClick={handleDowngradeFree} disabled={busy}>
+            নিশ্চিত করুন
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -25,6 +25,7 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  CircularProgress,
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -33,67 +34,78 @@ import {
   Delete as DeleteIcon,
   SubdirectoryArrowRight as SubCategoryIcon,
   Folder as FolderIcon,
+  Refresh as RefreshIcon,
 } from '@mui/icons-material';
+import { catalogApi } from '../../services/ErpApiService';
 
 const CategoriesPage = () => {
-  const [categories, setCategories] = useState([
-    { id: 1, name: 'খাদ্যশস্য', description: 'ধান, চাল, গম', productCount: 320, color: '#4CAF50', parentId: null },
-    { id: 2, name: 'ডাল', description: 'বিভিন্ন ধরনের ডাল', productCount: 180, color: '#FF9800', parentId: null },
-    { id: 3, name: 'মসলা', description: 'হলুদ, জিরা, ধনিয়া', productCount: 95, color: '#F44336', parentId: null },
-    { id: 4, name: 'তেল', description: 'সরিষার তেল, সয়াবিন তেল', productCount: 75, color: '#9C27B0', parentId: null },
-    { id: 5, name: 'খাবার', description: 'বিভিন্ন প্রকার খাবার', productCount: 120, color: '#2196F3', parentId: null },
-    { id: 6, name: 'চাল', description: 'বাসমতি, নাজিরশাইল', productCount: 150, color: '#4CAF50', parentId: 1 },
-    { id: 7, name: 'গম', description: 'গমের আটা, সুজি', productCount: 85, color: '#4CAF50', parentId: 1 },
-    { id: 8, name: 'মসুর ডাল', description: 'সাধারণ মসুর ডাল', productCount: 95, color: '#FF9800', parentId: 2 },
-    { id: 9, name: 'ছোলা', description: 'ভাজা ছোলা, কাঁচা ছোলা', productCount: 60, color: '#FF9800', parentId: 2 },
-    { id: 10, name: 'হলুদ', description: 'হলুদ গুঁড়ো', productCount: 45, color: '#F44336', parentId: 3 },
-    { id: 11, name: 'জিরা', description: 'জিরা গুঁড়ো, গোটা জিরা', productCount: 35, color: '#F44336', parentId: 3 },
-  ]);
-  const [filteredCategories, setFilteredCategories] = useState(categories);
+  const [categories, setCategories] = useState([]);
+  const [filteredCategories, setFilteredCategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all'); // 'all', 'main', 'sub'
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [openDialog, setOpenDialog] = useState(false);
   const [dialogMode, setDialogMode] = useState('add');
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [formData, setFormData] = useState({ name: '', description: '', color: '#4CAF50', parentId: '' });
+  const [formData, setFormData] = useState({ name: '', description: '', color: '#4CAF50', parent_uuid: '' });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+
+  const showSnackbar = (message, severity = 'success') =>
+    setSnackbar({ open: true, message, severity });
+
+  const normalizeCategory = (c) => ({
+    id: c.category_uuid,
+    category_uuid: c.category_uuid,
+    name: c.name || '',
+    description: c.description || '',
+    color: c.color || '#4CAF50',
+    parentId: c.parent_uuid || null,
+    parent_uuid: c.parent_uuid || null,
+    productCount: c.product_count || 0,
+    is_active: c.is_active !== false,
+  });
+
+  const fetchCategories = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await catalogApi.listCategories();
+      const normalized = (Array.isArray(data) ? data : []).map(normalizeCategory);
+      setCategories(normalized);
+      setFilteredCategories(normalized);
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'বিভাগ লোড করতে সমস্যা হয়েছে', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { fetchCategories(); }, [fetchCategories]);
 
   useEffect(() => {
     let filtered = categories.filter(cat =>
       cat.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       cat.description.toLowerCase().includes(searchTerm.toLowerCase())
     );
-
-    // Filter by category type (main or sub)
-    if (categoryFilter === 'main') {
-      filtered = filtered.filter(cat => cat.parentId === null);
-    } else if (categoryFilter === 'sub') {
-      filtered = filtered.filter(cat => cat.parentId !== null);
-    }
-
+    if (categoryFilter === 'main') filtered = filtered.filter(cat => !cat.parentId);
+    else if (categoryFilter === 'sub') filtered = filtered.filter(cat => !!cat.parentId);
     setFilteredCategories(filtered);
   }, [searchTerm, categories, categoryFilter]);
 
-  // Get parent category name
   const getParentName = (parentId) => {
     if (!parentId) return null;
-    const parent = categories.find(cat => cat.id === parentId);
+    const parent = categories.find(cat => cat.category_uuid === parentId);
     return parent ? parent.name : null;
   };
 
-  // Check if category has sub-categories
-  const hasSubCategories = (categoryId) => {
-    return categories.some(cat => cat.parentId === categoryId);
-  };
+  const hasSubCategories = (categoryUuid) =>
+    categories.some(cat => cat.parentId === categoryUuid);
 
-  // Get all main categories for dropdown
-  const getMainCategories = () => {
-    return categories.filter(cat => cat.parentId === null);
-  };
+  const getMainCategories = () => categories.filter(cat => !cat.parentId);
 
   const handleAdd = () => {
     setSelectedCategory(null);
-    setFormData({ name: '', description: '', color: '#4CAF50', parentId: '' });
+    setFormData({ name: '', description: '', color: '#4CAF50', parent_uuid: '' });
     setDialogMode('add');
     setOpenDialog(true);
   };
@@ -104,67 +116,60 @@ const CategoriesPage = () => {
       name: category.name,
       description: category.description,
       color: category.color,
-      parentId: category.parentId || '',
+      parent_uuid: category.parent_uuid || '',
     });
     setDialogMode('edit');
     setOpenDialog(true);
   };
 
-  const handleDelete = (id) => {
-    // Check if it has sub-categories
-    if (hasSubCategories(id)) {
-      setSnackbar({
-        open: true,
-        message: 'এই বিভাগের উপ-বিভাগ আছে। প্রথমে উপ-বিভাগগুলো মুছুন।',
-        severity: 'error',
-      });
+  const handleDelete = async (categoryUuid) => {
+    if (hasSubCategories(categoryUuid)) {
+      showSnackbar('এই বিভাগের উপ-বিভাগ আছে। প্রথমে উপ-বিভাগগুলো মুছুন।', 'error');
       return;
     }
-
-    if (window.confirm('আপনি কি এই বিভাগটি মুছে ফেলতে চান?')) {
-      setCategories(categories.filter(cat => cat.id !== id));
-      setSnackbar({ open: true, message: 'বিভাগ সফলভাবে মুছে ফেলা হয়েছে', severity: 'success' });
+    if (!window.confirm('আপনি কি এই বিভাগটি মুছে ফেলতে চান?')) return;
+    try {
+      await catalogApi.deleteCategory(categoryUuid);
+      setCategories(prev => prev.filter(cat => cat.category_uuid !== categoryUuid));
+      showSnackbar('বিভাগ সফলভাবে মুছে ফেলা হয়েছে');
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'বিভাগ মুছতে সমস্যা হয়েছে', 'error');
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name.trim()) {
-      setSnackbar({ open: true, message: 'বিভাগের নাম প্রয়োজন', severity: 'error' });
+      showSnackbar('বিভাগের নাম প্রয়োজন', 'error');
       return;
     }
-
-    // Validate parent selection - can't set itself as parent
-    if (dialogMode === 'edit' && formData.parentId && parseInt(formData.parentId) === selectedCategory.id) {
-      setSnackbar({ open: true, message: 'বিভাগ নিজেই নিজের মাতৃ-বিভাগ হতে পারে না', severity: 'error' });
+    if (dialogMode === 'edit' && formData.parent_uuid && formData.parent_uuid === selectedCategory.category_uuid) {
+      showSnackbar('বিভাগ নিজেই নিজের মাতৃ-বিভাগ হতে পারে না', 'error');
       return;
     }
-
-    if (dialogMode === 'add') {
-      const newCategory = {
-        id: Math.max(...categories.map(c => c.id), 0) + 1,
+    setSaving(true);
+    try {
+      const payload = {
         name: formData.name,
         description: formData.description,
-        color: formData.color,
-        parentId: formData.parentId ? parseInt(formData.parentId) : null,
-        productCount: 0,
+        parent_uuid: formData.parent_uuid || undefined,
       };
-      setCategories([...categories, newCategory]);
-      setSnackbar({ open: true, message: 'নতুন বিভাগ যোগ করা হয়েছে', severity: 'success' });
-    } else {
-      setCategories(categories.map(cat =>
-        cat.id === selectedCategory.id
-          ? {
-              ...cat,
-              name: formData.name,
-              description: formData.description,
-              color: formData.color,
-              parentId: formData.parentId ? parseInt(formData.parentId) : null,
-            }
-          : cat
-      ));
-      setSnackbar({ open: true, message: 'বিভাগ আপডেট করা হয়েছে', severity: 'success' });
+      if (dialogMode === 'add') {
+        const created = await catalogApi.createCategory(payload);
+        setCategories(prev => [normalizeCategory(created), ...prev]);
+        showSnackbar('নতুন বিভাগ যোগ করা হয়েছে');
+      } else {
+        const updated = await catalogApi.updateCategory(selectedCategory.category_uuid, payload);
+        setCategories(prev =>
+          prev.map(c => c.category_uuid === selectedCategory.category_uuid ? normalizeCategory(updated) : c)
+        );
+        showSnackbar('বিভাগ আপডেট করা হয়েছে');
+      }
+      setOpenDialog(false);
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'বিভাগ সংরক্ষণ করতে সমস্যা হয়েছে', 'error');
+    } finally {
+      setSaving(false);
     }
-    setOpenDialog(false);
   };
 
   return (
@@ -234,7 +239,13 @@ const CategoriesPage = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredCategories.length === 0 ? (
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                    <CircularProgress size={28} />
+                  </TableCell>
+                </TableRow>
+              ) : filteredCategories.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
                     <Typography color="text.secondary">কোন বিভাগ পাওয়া যায়নি</Typography>
@@ -314,7 +325,7 @@ const CategoriesPage = () => {
                             <IconButton
                               size="small"
                               color="error"
-                              onClick={() => handleDelete(category.id)}
+                              onClick={() => handleDelete(category.category_uuid)}
                             >
                               <DeleteIcon fontSize="small" />
                             </IconButton>
@@ -348,15 +359,15 @@ const CategoriesPage = () => {
             <FormControl fullWidth margin="normal">
               <InputLabel>মাতৃ-বিভাগ (ঐচ্ছিক)</InputLabel>
               <Select
-                value={formData.parentId || ''}
+                value={formData.parent_uuid || ''}
                 label="মাতৃ-বিভাগ (ঐচ্ছিক)"
-                onChange={(e) => setFormData({ ...formData, parentId: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, parent_uuid: e.target.value })}
               >
                 <MenuItem value="">মূল বিভাগ (কোনো মাতৃ-বিভাগ নেই)</MenuItem>
                 {getMainCategories()
-                  .filter(cat => !selectedCategory || cat.id !== selectedCategory.id)
+                  .filter(cat => !selectedCategory || cat.category_uuid !== selectedCategory.category_uuid)
                   .map((cat) => (
-                    <MenuItem key={cat.id} value={cat.id.toString()}>
+                    <MenuItem key={cat.category_uuid} value={cat.category_uuid}>
                       {cat.name}
                     </MenuItem>
                   ))}

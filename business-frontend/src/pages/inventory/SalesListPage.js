@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -25,7 +25,9 @@ import {
   Menu,
   MenuItem,
   ListItemIcon,
-  Pagination
+  Pagination,
+  Tabs,
+  Tab
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -34,191 +36,83 @@ import {
   Download as DownloadIcon,
   MoreVert as MoreVertIcon,
   AttachMoney as MoneyIcon,
-  ShoppingCart as CartIcon
+  ShoppingCart as CartIcon,
+  LocalShipping as ChallanIcon,
+  ReceiptLong as VatIcon
 } from '@mui/icons-material';
+import { salesApi } from '../../services/ErpApiService';
+import QuotationsTab from '../../sales/QuotationsTab';
+import DeliveryChallanDialog from '../../sales/DeliveryChallanDialog';
+import DeliveriesDialog from '../../sales/DeliveriesDialog';
+import ProformaTab from '../../sales/ProformaTab';
+import SalesOrdersTab from '../../sales/SalesOrdersTab';
+import Mushak63Dialog from '../../vat/Mushak63Dialog';
 
 const SalesListPage = () => {
+  const [activeTab, setActiveTab] = useState(0);
+  const [challanOrderUuid, setChallanOrderUuid] = useState(null);
+  const [deliveryOrderUuid, setDeliveryOrderUuid] = useState(null);
+  const [mushakOrderUuid, setMushakOrderUuid] = useState(null);
   const [sales, setSales] = useState([]);
   const [filteredSales, setFilteredSales] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'completed', 'pending', 'cancelled'
-  const [sourceFilter] = useState('all'); // 'all', 'pos', 'grameen_bazar', 'website'
-  const [dateFilter, setDateFilter] = useState('all'); // 'all', 'today', 'week', 'month', 'custom'
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sourceFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('all');
   const [selectedSale, setSelectedSale] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [page, setPage] = useState(1);
+  const [, setLoading] = useState(true);
   const rowsPerPage = 10;
 
-  // Mock sales data
-  useEffect(() => {
-    const mockSales = [
-      {
-        id: 1,
-        invoiceNumber: 'INV-2024-001',
-        customerName: 'রহিম উদ্দিন',
-        customerPhone: '+880 1712-345678',
-        date: '2024-01-15',
-        time: '10:30 AM',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 5, unit: 'কেজি', price: 120, total: 600 },
-          { name: 'মসুর ডাল', quantity: 2, unit: 'কেজি', price: 180, total: 360 }
-        ],
-        subtotal: 960,
-        discount: 50,
-        tax: 136.5,
-        total: 1046.5,
-        paymentMethod: 'cash',
-        status: 'completed',
-        salesPerson: 'আব্দুল করিম',
-        source: 'pos' // 'pos', 'grameen_bazar', 'website'
-      },
-      {
-        id: 2,
-        invoiceNumber: 'INV-2024-002',
-        customerName: 'করিম উদ্দিন',
-        customerPhone: '+880 1713-456789',
-        date: '2024-01-15',
-        time: '11:15 AM',
-        items: [
-          { name: 'চিনি', quantity: 3, unit: 'কেজি', price: 95, total: 285 },
-          { name: 'আটা', quantity: 5, unit: 'কেজি', price: 55, total: 275 },
-          { name: 'তেল', quantity: 2, unit: 'লিটার', price: 180, total: 360 }
-        ],
-        subtotal: 920,
-        discount: 0,
-        tax: 138,
-        total: 1058,
-        paymentMethod: 'card',
-        status: 'completed',
-        salesPerson: 'আব্দুল করিম'
-      },
-      {
-        id: 3,
-        invoiceNumber: 'INV-2024-003',
-        customerName: 'মহম্মদ আলী',
-        customerPhone: '+880 1714-567890',
-        date: '2024-01-14',
-        time: '02:45 PM',
-        items: [
-          { name: 'হলুদ গুঁড়ো', quantity: 1, unit: 'কেজি', price: 220, total: 220 },
-          { name: 'ধনিয়া গুঁড়ো', quantity: 1, unit: 'কেজি', price: 200, total: 200 }
-        ],
-        subtotal: 420,
-        discount: 20,
-        tax: 60,
-        total: 460,
-        paymentMethod: 'cash',
-        status: 'completed',
-        salesPerson: 'আব্দুল করিম',
-        source: 'pos' // 'pos', 'grameen_bazar', 'website'
-      },
-      {
-        id: 4,
-        invoiceNumber: 'INV-2024-004',
-        customerName: 'ফজলুল হক',
-        customerPhone: '+880 1715-678901',
-        date: '2024-01-14',
-        time: '04:20 PM',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 10, unit: 'কেজি', price: 120, total: 1200 },
-          { name: 'মসুর ডাল', quantity: 3, unit: 'কেজি', price: 180, total: 540 }
-        ],
-        subtotal: 1740,
-        discount: 100,
-        tax: 246,
-        total: 1886,
-        paymentMethod: 'mobile',
-        status: 'completed',
-        salesPerson: 'আব্দুল করিম',
-        source: 'grameen_bazar'
-      },
-      {
-        id: 5,
-        invoiceNumber: 'INV-2024-005',
-        customerName: 'আবুল কালাম',
-        customerPhone: '+880 1716-789012',
-        date: '2024-01-13',
-        time: '09:15 AM',
-        items: [
-          { name: 'চিনি', quantity: 2, unit: 'কেজি', price: 95, total: 190 },
-          { name: 'তেল', quantity: 1, unit: 'লিটার', price: 180, total: 180 }
-        ],
-        subtotal: 370,
-        discount: 0,
-        tax: 55.5,
-        total: 425.5,
-        paymentMethod: 'cash',
-        status: 'pending',
-        salesPerson: 'আব্দুল করিম',
-        source: 'website'
-      },
-      {
-        id: 6,
-        invoiceNumber: 'INV-2024-006',
-        customerName: 'মনির হোসেন',
-        customerPhone: '+880 1717-890123',
-        date: '2024-01-13',
-        time: '01:30 PM',
-        items: [
-          { name: 'আটা', quantity: 3, unit: 'কেজি', price: 55, total: 165 }
-        ],
-        subtotal: 165,
-        discount: 0,
-        tax: 24.75,
-        total: 189.75,
-        paymentMethod: 'cash',
-        status: 'cancelled',
-        salesPerson: 'আব্দুল করিম',
-        source: 'pos'
-      },
-      {
-        id: 7,
-        invoiceNumber: 'INV-2024-007',
-        customerName: 'ইকবাল আহমেদ',
-        customerPhone: '+880 1718-901234',
-        date: '2024-01-12',
-        time: '03:45 PM',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 8, unit: 'কেজি', price: 120, total: 960 },
-          { name: 'মসুর ডাল', quantity: 2, unit: 'কেজি', price: 180, total: 360 },
-          { name: 'চিনি', quantity: 2, unit: 'কেজি', price: 95, total: 190 }
-        ],
-        subtotal: 1510,
-        discount: 75,
-        tax: 215.25,
-        total: 1650.25,
-        paymentMethod: 'card',
-        status: 'completed',
-        salesPerson: 'আব্দুল করিম',
-        source: 'website'
-      },
-      {
-        id: 8,
-        invoiceNumber: 'INV-2024-008',
-        customerName: 'শফিকুর রহমান',
-        customerPhone: '+880 1719-012345',
-        date: '2024-01-12',
-        time: '10:00 AM',
-        items: [
-          { name: 'হলুদ গুঁড়ো', quantity: 2, unit: 'কেজি', price: 220, total: 440 },
-          { name: 'ধনিয়া গুঁড়ো', quantity: 2, unit: 'কেজি', price: 200, total: 400 }
-        ],
-        subtotal: 840,
-        discount: 40,
-        tax: 120,
-        total: 920,
-        paymentMethod: 'cash',
-        status: 'completed',
-        salesPerson: 'আব্দুল করিম',
-        source: 'grameen_bazar'
-      }
-    ];
-    
-    setSales(mockSales);
-    setFilteredSales(mockSales);
+  const normalizeSale = (s) => ({
+    id: s.order_uuid,
+    order_uuid: s.order_uuid,
+    invoiceNumber: s.order_number || s.invoice_number || '',
+    customerName: s.customer_name || 'ওয়াক-ইন',
+    customerPhone: s.customer_phone || '',
+    date: s.order_date || (s.created_at ? s.created_at.slice(0, 10) : ''),
+    time: s.created_at ? new Date(s.created_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }) : '',
+    items: Array.isArray(s.items) ? s.items.map(i => ({
+      name: i.product_name || i.name || '',
+      quantity: Number(i.quantity || 0),
+      unit: i.unit_name || '',
+      price: Number(i.unit_price || i.price || 0),
+      total: Number(i.total_price || i.total || 0),
+    })) : [],
+    itemCount: Number(s.item_count ?? (Array.isArray(s.items) ? s.items.length : 0)),
+    salesPerson: s.salesperson_name || '—',
+    subtotal: Number(s.subtotal ?? s.total_amount ?? 0),
+    discount: Number(s.discount_amount ?? 0),
+    tax: Number(s.tax_amount ?? 0),
+    total: Number(s.total_amount ?? 0),
+    paymentMethod: s.payment_method || 'cash',
+    status: s.status || 'completed',
+    source: s.sale_type || 'pos',
+  });
+
+  const fetchSales = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await salesApi.listSales({ limit: 200 });
+      const normalized = (Array.isArray(data) ? data : [])
+        .filter((s) => !['quotation', 'proforma', 'sales_order'].includes(s.sale_type))
+        .map(normalizeSale);
+      setSales(normalized);
+      setFilteredSales(normalized);
+    } catch (err) {
+      console.error('Sales load error:', err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchSales();
+  }, [fetchSales]);
+
 
   // Filter sales based on search and filters
   useEffect(() => {
@@ -381,6 +275,26 @@ const SalesListPage = () => {
         </Typography>
       </Box>
 
+      <Tabs
+        value={activeTab}
+        onChange={(_, v) => setActiveTab(v)}
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab label="বিক্রয় তালিকা" />
+        <Tab label="কোটেশন" />
+        <Tab label="প্রোফর্মা" />
+        <Tab label="সেলস অর্ডার" />
+      </Tabs>
+
+      {activeTab === 1 ? (
+        <QuotationsTab onConverted={() => { fetchSales(); setActiveTab(0); }} />
+      ) : activeTab === 2 ? (
+        <ProformaTab />
+      ) : activeTab === 3 ? (
+        <SalesOrdersTab onDelivered={fetchSales} />
+      ) : (
+        <>
+
       {/* Statistics Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
@@ -537,6 +451,7 @@ const SalesListPage = () => {
               <TableCell>তারিখ</TableCell>
               <TableCell>সোর্স</TableCell>
               <TableCell>আইটেম</TableCell>
+              <TableCell>বিক্রয়কর্মী</TableCell>
               <TableCell>মোট পরিমাণ</TableCell>
               <TableCell>পেমেন্ট</TableCell>
               <TableCell>স্ট্যাটাস</TableCell>
@@ -546,7 +461,7 @@ const SalesListPage = () => {
           <TableBody>
             {paginatedSales.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                <TableCell colSpan={10} align="center" sx={{ py: 4 }}>
                   <Typography variant="body1" color="text.secondary">
                     কোন বিক্রয় পাওয়া যায়নি
                   </Typography>
@@ -590,8 +505,11 @@ const SalesListPage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      {sale.items.length} টি আইটেম
+                      {sale.itemCount} টি আইটেম
                     </Typography>
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2">{sale.salesPerson}</Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -680,6 +598,26 @@ const SalesListPage = () => {
             <DownloadIcon fontSize="small" />
           </ListItemIcon>
           ডাউনলোড করুন
+        </MenuItem>
+        <MenuItem onClick={() => {
+          const sale = sales.find(s => s.id === selectedRow);
+          handleMenuClose();
+          if (sale) setDeliveryOrderUuid(sale.order_uuid);
+        }}>
+          <ListItemIcon>
+            <ChallanIcon fontSize="small" />
+          </ListItemIcon>
+          চালান ও আংশিক ডেলিভারি
+        </MenuItem>
+        <MenuItem onClick={() => {
+          const sale = sales.find(s => s.id === selectedRow);
+          handleMenuClose();
+          if (sale) setMushakOrderUuid(sale.order_uuid);
+        }}>
+          <ListItemIcon>
+            <VatIcon fontSize="small" />
+          </ListItemIcon>
+          মূসক-৬.৩ (VAT)
         </MenuItem>
       </Menu>
 
@@ -1704,6 +1642,25 @@ const SalesListPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+        </>
+      )}
+
+      <DeliveriesDialog
+        open={Boolean(deliveryOrderUuid)}
+        orderUuid={deliveryOrderUuid}
+        onClose={() => setDeliveryOrderUuid(null)}
+        onFullChallan={(uuid) => { setDeliveryOrderUuid(null); setChallanOrderUuid(uuid); }}
+      />
+      <DeliveryChallanDialog
+        open={Boolean(challanOrderUuid)}
+        orderUuid={challanOrderUuid}
+        onClose={() => setChallanOrderUuid(null)}
+      />
+      <Mushak63Dialog
+        open={Boolean(mushakOrderUuid)}
+        orderUuid={mushakOrderUuid}
+        onClose={() => setMushakOrderUuid(null)}
+      />
     </Box>
   );
 };

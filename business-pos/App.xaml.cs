@@ -69,14 +69,11 @@ public partial class App : Application
                 services.AddDbContext<ApplicationDbContext>(options =>
                     options.UseSqlite($"Data Source={dbPath}"));
 
-                // HTTP Client
-                services.AddHttpClient<IApiService, ApiService>();
-
                 // Services
                 services.AddSingleton<LocalSettingsService>();
                 services.AddSingleton<ILocalizationService, LocalizationService>();
                 services.AddSingleton<IAuthService, AuthService>();
-                services.AddScoped<IApiService, ApiService>();
+                services.AddHttpClient<IApiService, ApiService>();
                 services.AddScoped<ILocalDbService, LocalDbService>();
                 services.AddScoped<IPrintService, PrintService>();
                 services.AddSingleton<IBarcodeScannerService, BarcodeScannerService>();

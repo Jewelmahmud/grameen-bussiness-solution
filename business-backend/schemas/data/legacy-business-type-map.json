@@ -1,0 +1,1211 @@
+{
+ "description": "Maps the old business.business_types (matched by English name) to taxonomy sub-industries. business_type = the new taxonomy business type it corresponds to (null = none). Review file: business-frontend/docs/phase3-business-type-mapping.md.",
+ "taxonomy_version": "1.1.0",
+ "mappings": [
+  {
+   "name": "Agricultural Machine Rental",
+   "sub_industry": "automotive_machinery_equipment_rental",
+   "business_type": "Agricultural machinery rental",
+   "confidence": "exact"
+  },
+  {
+   "name": "Agricultural Supplies",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Agricultural input suppliers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Agro Processing",
+   "sub_industry": "food_agri_processing_cold_chain",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "AI-Based Services",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "IT service providers",
+   "confidence": "uncertain",
+   "note": "No AI type in the taxonomy."
+  },
+  {
+   "name": "Animation & VFX",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Content production agencies",
+   "confidence": "uncertain",
+   "note": "Could also be Production houses (events and media)."
+  },
+  {
+   "name": "App Development",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Software development companies",
+   "confidence": "close"
+  },
+  {
+   "name": "Architecture Firm",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Architecture firms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Art Supply Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Bookshops and stationery shops",
+   "confidence": "close"
+  },
+  {
+   "name": "Auto Parts Store",
+   "sub_industry": "automotive_machinery_equipment_rental",
+   "business_type": "Spare parts retailers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Auto Rickshaw Business",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Passenger transportation",
+   "confidence": "close"
+  },
+  {
+   "name": "Baby Products Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Bag & Luggage",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Bakery",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Bakeries",
+   "confidence": "exact"
+  },
+  {
+   "name": "Bamboo Products",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "Maker or seller? Manufacturing if the owner produces, retail if only sells."
+  },
+  {
+   "name": "Battery Shop",
+   "sub_industry": "automotive_machinery_equipment_rental",
+   "business_type": "Tyre and battery shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Beauty Parlour",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Beauty salons",
+   "confidence": "exact"
+  },
+  {
+   "name": "Beef Fattening",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Cattle farms",
+   "confidence": "close"
+  },
+  {
+   "name": "Bicycle Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Bookstore",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Bookshops and stationery shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Boutique",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Clothing and fashion shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "BPO Service",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Outsourcing and BPO companies",
+   "confidence": "exact"
+  },
+  {
+   "name": "Brickfield",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Natural resources & extraction, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Building Materials",
+   "sub_industry": "wholesale_distribution_import_export",
+   "business_type": "Building material wholesalers",
+   "confidence": "uncertain",
+   "note": "Wholesale or a retail hardware shop? Wholesale has no POS pack by default."
+  },
+  {
+   "name": "Building Materials Supply",
+   "sub_industry": "wholesale_distribution_import_export",
+   "business_type": "Building material wholesalers",
+   "confidence": "uncertain",
+   "note": "Wholesale or a retail hardware shop? Wholesale has no POS pack by default."
+  },
+  {
+   "name": "Bus Service",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Bus operators",
+   "confidence": "exact"
+  },
+  {
+   "name": "Cafe",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Coffee shops and tea stalls",
+   "confidence": "close"
+  },
+  {
+   "name": "Café",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Coffee shops and tea stalls",
+   "confidence": "close"
+  },
+  {
+   "name": "Cargo Shipping",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Shipping and maritime transport",
+   "confidence": "close"
+  },
+  {
+   "name": "Catering Service",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Catering businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Cattle Feed Production",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Animal feed businesses",
+   "confidence": "uncertain",
+   "note": "A feed factory would be Manufacturing."
+  },
+  {
+   "name": "CCTV & Security",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "CCTV and security equipment businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Cement Factory",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Cement manufacturing",
+   "confidence": "exact"
+  },
+  {
+   "name": "Clinic",
+   "sub_industry": "healthcare_hospitals_medical_services",
+   "business_type": "Private clinics",
+   "confidence": "exact"
+  },
+  {
+   "name": "Clothing Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Clothing and fashion shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Coaching Center",
+   "sub_industry": "education_training_research",
+   "business_type": "Coaching centers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Cold Storage",
+   "sub_industry": "food_agri_processing_cold_chain",
+   "business_type": "Cold storage facilities",
+   "confidence": "exact"
+  },
+  {
+   "name": "Computer Shop",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Computer and laptop shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Construction Firm",
+   "sub_industry": "construction_engineering_infrastructure",
+   "business_type": "Building construction companies",
+   "confidence": "close"
+  },
+  {
+   "name": "Convenience Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Convenience stores",
+   "confidence": "exact"
+  },
+  {
+   "name": "Cosmetics Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Cosmetics and beauty product shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Cosmetics Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Cosmetics and beauty product shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Courier Service",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Courier services",
+   "confidence": "exact"
+  },
+  {
+   "name": "Crop Farming",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Crop farming",
+   "confidence": "exact"
+  },
+  {
+   "name": "Curtain & Upholstery",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Furniture and home appliance shops",
+   "confidence": "uncertain",
+   "note": "Could be Tailoring (personal services)."
+  },
+  {
+   "name": "Cybersecurity",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "IT service providers",
+   "confidence": "close"
+  },
+  {
+   "name": "Dairy Farm",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Dairy farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Dairy Milk Supply",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Dairy farms",
+   "confidence": "uncertain",
+   "note": "Milk trading; dairy processing is under food processing."
+  },
+  {
+   "name": "Dental Clinic",
+   "sub_industry": "healthcare_hospitals_medical_services",
+   "business_type": "Dental clinics",
+   "confidence": "exact"
+  },
+  {
+   "name": "Department Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Department stores",
+   "confidence": "exact"
+  },
+  {
+   "name": "Diagnostic Center",
+   "sub_industry": "healthcare_hospitals_medical_services",
+   "business_type": "Diagnostic centers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Digital Products",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "E-commerce businesses",
+   "confidence": "close"
+  },
+  {
+   "name": "Drone Services",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "No drone type in the taxonomy."
+  },
+  {
+   "name": "Dropshipping",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "E-commerce businesses",
+   "confidence": "close"
+  },
+  {
+   "name": "Duck Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Duck farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "E-Learning Platform",
+   "sub_industry": "education_training_research",
+   "business_type": "Online learning platforms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Electrical Store",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Electrical equipment shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Electronics Assembly",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Electronics manufacturing",
+   "confidence": "close"
+  },
+  {
+   "name": "Electronics Shop",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Electronics retailers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Electronics Store",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Electronics retailers",
+   "confidence": "exact"
+  },
+  {
+   "name": "EV Charging Station",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Utilities & energy, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Event Management",
+   "sub_industry": "events_entertainment_media_recreation",
+   "business_type": "Event management companies",
+   "confidence": "exact"
+  },
+  {
+   "name": "F-Commerce",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Social commerce and F-commerce",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fast Food",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Fast-food restaurants",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fertilizer Business",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Fertilizer businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fertilizer Shop",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Fertilizer businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fish Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Fish farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fish Feed Mill",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Animal feed businesses",
+   "confidence": "close"
+  },
+  {
+   "name": "Fish Feed Production",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Animal feed businesses",
+   "confidence": "close"
+  },
+  {
+   "name": "Fish Market",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "A fish shop sells over a counter (retail); a fish trader would be Fisheries and fish trading."
+  },
+  {
+   "name": "Flour Mill",
+   "sub_industry": "food_agri_processing_cold_chain",
+   "business_type": "Flour mills",
+   "confidence": "exact"
+  },
+  {
+   "name": "Flower Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Food Delivery",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Food delivery businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Footwear Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Footwear shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fruit Orchard",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Fruit farming",
+   "confidence": "exact"
+  },
+  {
+   "name": "Fruit Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Furniture Manufacturing",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Furniture manufacturing",
+   "confidence": "exact"
+  },
+  {
+   "name": "Furniture Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Furniture and home appliance shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Furniture Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Furniture and home appliance shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Garments (RMG)",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Garments manufacturing",
+   "confidence": "exact"
+  },
+  {
+   "name": "General Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "General stores",
+   "confidence": "exact"
+  },
+  {
+   "name": "Generator Sales",
+   "sub_industry": "automotive_machinery_equipment_rental",
+   "business_type": "Industrial equipment dealers",
+   "confidence": "uncertain",
+   "note": "Could be electrical equipment retail."
+  },
+  {
+   "name": "Gift Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Goat Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Goat and sheep farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Graphics Design",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Graphic design studios",
+   "confidence": "exact"
+  },
+  {
+   "name": "Grocery Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Grocery shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Grocery Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Grocery shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Guest House",
+   "sub_industry": "hotel_accommodation_tourism_travel",
+   "business_type": "Guest houses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Handicrafts",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "Seller (retail) or maker (manufacturing)?"
+  },
+  {
+   "name": "Handloom",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Textile manufacturing",
+   "confidence": "uncertain",
+   "note": "Weaver (manufacturing) or cloth seller (retail)?"
+  },
+  {
+   "name": "Hardware Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "The taxonomy has no hardware shop; building material wholesalers are under wholesale."
+  },
+  {
+   "name": "Herbal Store",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "Herbal products with expiry dates: pharmacy packs fit, but it is not a medicine shop."
+  },
+  {
+   "name": "Home Appliances",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Home appliance retailers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Home Cleaning",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Home cleaning services",
+   "confidence": "exact"
+  },
+  {
+   "name": "Home Decor",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Honey & Beekeeping",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "No beekeeping type; closest is agriculture."
+  },
+  {
+   "name": "Hospital",
+   "sub_industry": "healthcare_hospitals_medical_services",
+   "business_type": "Private clinics",
+   "confidence": "uncertain",
+   "note": "Hospitals were removed from the taxonomy (owner, v1.1.0); mapped to clinics."
+  },
+  {
+   "name": "Hotel",
+   "sub_industry": "hotel_accommodation_tourism_travel",
+   "business_type": "Hotels",
+   "confidence": "exact"
+  },
+  {
+   "name": "Human Hauler",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Passenger transportation",
+   "confidence": "close"
+  },
+  {
+   "name": "Ice Cream Factory",
+   "sub_industry": "food_agri_processing_cold_chain",
+   "business_type": "Frozen food manufacturing",
+   "confidence": "uncertain",
+   "note": "Factory, not an ice cream shop."
+  },
+  {
+   "name": "Interior Design",
+   "sub_industry": "construction_engineering_infrastructure",
+   "business_type": "Interior design and fit-out companies",
+   "confidence": "exact"
+  },
+  {
+   "name": "IoT Solutions",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "IT service providers",
+   "confidence": "close"
+  },
+  {
+   "name": "IT Training Center",
+   "sub_industry": "education_training_research",
+   "business_type": "Computer training institutes",
+   "confidence": "exact"
+  },
+  {
+   "name": "IT Training Institute",
+   "sub_industry": "education_training_research",
+   "business_type": "Computer training institutes",
+   "confidence": "exact"
+  },
+  {
+   "name": "Jewellery Shop",
+   "sub_industry": "jewellery_precious_metals_luxury",
+   "business_type": "Gold jewellery shops",
+   "confidence": "close"
+  },
+  {
+   "name": "Jewelry Shop",
+   "sub_industry": "jewellery_precious_metals_luxury",
+   "business_type": "Gold jewellery shops",
+   "confidence": "close"
+  },
+  {
+   "name": "Juice Production",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Food and beverage manufacturing",
+   "confidence": "uncertain",
+   "note": "Juice shop (restaurant) or producer?"
+  },
+  {
+   "name": "Kids Clothing",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Clothing and fashion shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Kitchenware Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Furniture and home appliance shops",
+   "confidence": "close"
+  },
+  {
+   "name": "Language Center",
+   "sub_industry": "education_training_research",
+   "business_type": "Language training centers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Laundry Service",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Laundry services",
+   "confidence": "exact"
+  },
+  {
+   "name": "Leather Processing",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Leather and footwear manufacturing",
+   "confidence": "close"
+  },
+  {
+   "name": "Meat Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Medical Equipment",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": "Medical equipment suppliers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Medical Equipment Supply",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": "Medical equipment suppliers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Mobile Servicing",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Mobile servicing and repair shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Mobile Shop",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Mobile phone shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Motorcycle Shop",
+   "sub_industry": "automotive_machinery_equipment_rental",
+   "business_type": "Motorcycle dealerships",
+   "confidence": "close"
+  },
+  {
+   "name": "Multivendor Marketplace",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Multichannel retailers",
+   "confidence": "close"
+  },
+  {
+   "name": "Mushroom Farming",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Vegetable farming",
+   "confidence": "uncertain",
+   "note": "No mushroom type."
+  },
+  {
+   "name": "Musical Instruments",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "NGO Services",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "The taxonomy recommends a nonprofit and donor pack (nonprofit_donor, not built)."
+  },
+  {
+   "name": "Oil Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Online Grocery Delivery",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "E-commerce businesses",
+   "confidence": "close"
+  },
+  {
+   "name": "Online Pharmacy",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": "Retail pharmacies (medicine shops)",
+   "confidence": "close"
+  },
+  {
+   "name": "Online Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "E-commerce businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Online Tutoring",
+   "sub_industry": "education_training_research",
+   "business_type": "Private tuition centers",
+   "confidence": "close"
+  },
+  {
+   "name": "Optical Shop",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": "Optical shops and eyewear retailers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Packaging Industry",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Packaging factories",
+   "confidence": "exact"
+  },
+  {
+   "name": "Paint Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Pest Control",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Pest control services",
+   "confidence": "exact"
+  },
+  {
+   "name": "Pesticide Sales",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Agricultural input suppliers",
+   "confidence": "close"
+  },
+  {
+   "name": "Pet Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Pharmaceuticals",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Pharmaceutical manufacturing",
+   "confidence": "uncertain",
+   "note": "Manufacturer (manufacturing) or distributor (pharmacy, wholesale)?"
+  },
+  {
+   "name": "Pharmacy",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": "Retail pharmacies (medicine shops)",
+   "confidence": "exact"
+  },
+  {
+   "name": "Photography Shop",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Photography studios",
+   "confidence": "close"
+  },
+  {
+   "name": "Photography Studio",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Photography studios",
+   "confidence": "close"
+  },
+  {
+   "name": "Pickle Manufacturing",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Food and beverage manufacturing",
+   "confidence": "close"
+  },
+  {
+   "name": "Pigeon Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Poultry farms",
+   "confidence": "close"
+  },
+  {
+   "name": "Plastic Factory",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Plastic manufacturing",
+   "confidence": "exact"
+  },
+  {
+   "name": "Plastic Waste Management",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Natural resources & environmental businesses, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Poultry Farm",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Poultry farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Print on Demand",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "E-commerce businesses",
+   "confidence": "uncertain",
+   "note": "Online seller of printed goods; could be a printing business."
+  },
+  {
+   "name": "Printing Shop",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "Cross-industry type \"Printing press\": manufacturing or professional services."
+  },
+  {
+   "name": "Quail Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Poultry farms",
+   "confidence": "close"
+  },
+  {
+   "name": "Real Estate Development",
+   "sub_industry": "real_estate_property_facility_management",
+   "business_type": "Real estate developers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Recycling Plant",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Natural resources & environmental businesses, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Repair Shop",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": "Electronics repair workshops",
+   "confidence": "uncertain",
+   "note": "Cross-industry type: electronics or automotive repair."
+  },
+  {
+   "name": "Resort",
+   "sub_industry": "hotel_accommodation_tourism_travel",
+   "business_type": "Resorts",
+   "confidence": "exact"
+  },
+  {
+   "name": "Restaurant",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Restaurants",
+   "confidence": "exact"
+  },
+  {
+   "name": "Rice Mill",
+   "sub_industry": "food_agri_processing_cold_chain",
+   "business_type": "Rice mills",
+   "confidence": "exact"
+  },
+  {
+   "name": "Rice Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Ride Sharing",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Ride-sharing operators",
+   "confidence": "exact"
+  },
+  {
+   "name": "School",
+   "sub_industry": "education_training_research",
+   "business_type": "Primary schools",
+   "confidence": "close"
+  },
+  {
+   "name": "Security Service",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Seed Business",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Seed production",
+   "confidence": "close"
+  },
+  {
+   "name": "Sheep Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Goat and sheep farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Shrimp Farming",
+   "sub_industry": "livestock_poultry_fisheries_aquaculture",
+   "business_type": "Shrimp farms",
+   "confidence": "exact"
+  },
+  {
+   "name": "Smart Home Systems",
+   "sub_industry": "electronics_technology_telecom_retail",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Snack/Chips Factory",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Food and beverage manufacturing",
+   "confidence": "close"
+  },
+  {
+   "name": "Software Company",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Software development companies",
+   "confidence": "exact"
+  },
+  {
+   "name": "Solar Energy Business",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Utilities & energy, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Spa",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Spas and wellness centers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Spice Grinding",
+   "sub_industry": "food_agri_processing_cold_chain",
+   "business_type": "Spice processing",
+   "confidence": "exact"
+  },
+  {
+   "name": "Spice Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Sports Goods Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Stationery Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Bookshops and stationery shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Steel & Rod Factory",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Steel and metal fabrication",
+   "confidence": "close"
+  },
+  {
+   "name": "Street Food Shop",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Street food businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Super Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Supermarkets and hypermarkets",
+   "confidence": "uncertain",
+   "note": "A small super shop would get the supermarket extras (batch/expiry, dealer, HR): is that wanted, or Grocery shops?"
+  },
+  {
+   "name": "Supermarket",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Supermarkets and hypermarkets",
+   "confidence": "exact"
+  },
+  {
+   "name": "Sweet Shop",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Sweet shops and confectioneries",
+   "confidence": "exact"
+  },
+  {
+   "name": "Tailoring",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Tailoring shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Tailoring Shop",
+   "sub_industry": "personal_care_lifestyle_household_services",
+   "business_type": "Tailoring shops",
+   "confidence": "exact"
+  },
+  {
+   "name": "Tea Shop",
+   "sub_industry": "restaurant_food_beverage",
+   "business_type": "Coffee shops and tea stalls",
+   "confidence": "exact"
+  },
+  {
+   "name": "Textile Mill",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Textile manufacturing",
+   "confidence": "exact"
+  },
+  {
+   "name": "Textile Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": "Clothing and fashion shops",
+   "confidence": "close"
+  },
+  {
+   "name": "Tour Guide Service",
+   "sub_industry": "hotel_accommodation_tourism_travel",
+   "business_type": "Tour operators",
+   "confidence": "close"
+  },
+  {
+   "name": "Toys Store",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Travel Agency",
+   "sub_industry": "hotel_accommodation_tourism_travel",
+   "business_type": "Travel agencies",
+   "confidence": "exact"
+  },
+  {
+   "name": "Tree Nursery",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Nursery businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Truck Transport",
+   "sub_industry": "transportation_logistics_fleet_mobility",
+   "business_type": "Trucking companies",
+   "confidence": "exact"
+  },
+  {
+   "name": "UI/UX Design",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Graphic design studios",
+   "confidence": "close"
+  },
+  {
+   "name": "Vegetable Farming",
+   "sub_industry": "agriculture_farming_plantation",
+   "business_type": "Vegetable farming",
+   "confidence": "exact"
+  },
+  {
+   "name": "Vegetable Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "close"
+  },
+  {
+   "name": "Videography Agency",
+   "sub_industry": "events_entertainment_media_recreation",
+   "business_type": "Photography and videography businesses",
+   "confidence": "exact"
+  },
+  {
+   "name": "Village Pharmacy",
+   "sub_industry": "pharmacy_medical_retail",
+   "business_type": "Retail pharmacies (medicine shops)",
+   "confidence": "exact"
+  },
+  {
+   "name": "Waste Management",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Natural resources & environmental businesses, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Watch Shop",
+   "sub_industry": "retail_supermarkets_ecommerce",
+   "business_type": null,
+   "confidence": "uncertain",
+   "note": "A luxury watch shop would be Jewellery and luxury goods (planned)."
+  },
+  {
+   "name": "Water Bottling",
+   "sub_industry": "manufacturing_industrial_production_factories",
+   "business_type": "Food and beverage manufacturing",
+   "confidence": "close"
+  },
+  {
+   "name": "Water Purification",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Natural resources & environmental businesses (water treatment), which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Water Supply Systems",
+   "sub_industry": "general_universal_erp",
+   "business_type": null,
+   "confidence": "fallback",
+   "note": "Belongs to Utilities & energy / Natural resources, which is hidden at sign-up (status future); kept in General until that industry is supported."
+  },
+  {
+   "name": "Web Development",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Software development companies",
+   "confidence": "close"
+  },
+  {
+   "name": "Wholesale Store",
+   "sub_industry": "wholesale_distribution_import_export",
+   "business_type": "General wholesalers",
+   "confidence": "exact"
+  },
+  {
+   "name": "Wholesale Trader",
+   "sub_industry": "wholesale_distribution_import_export",
+   "business_type": "General wholesalers",
+   "confidence": "exact"
+  },
+  {
+   "name": "YouTube Business",
+   "sub_industry": "professional_business_creative_services",
+   "business_type": "Content production agencies",
+   "confidence": "close"
+  }
+ ]
+}

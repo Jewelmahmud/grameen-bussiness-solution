@@ -29,7 +29,9 @@ import {
   Pagination,
   Select,
   FormControl,
-  InputLabel
+  InputLabel,
+  Tab,
+  Tabs
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -46,168 +48,76 @@ import {
   Print as PrintIcon,
   Refresh as RefreshIcon
 } from '@mui/icons-material';
+import { inventoryApi } from '../../services/ErpApiService';
+import { usePlan } from '../../contexts/PlanContext';
+import { planAllows } from '../../config/planFeatures';
+import { industryAllows, isPackMode } from '../../config/packs';
+import { downloadCsv } from '../../utils/csvExport';
+import StockTransfersTab from '../../inventory/StockTransfersTab';
+import StockCountTab from '../../inventory/StockCountTab';
+import InventoryReportsTab from '../../inventory/InventoryReportsTab';
 
 const StockPage = () => {
+  const { entitlements } = usePlan();
+  const canTransfer = !isPackMode(entitlements)
+    ? planAllows(entitlements, 'stock_transfer')
+    : (industryAllows(entitlements, 'stock_transfer') && planAllows(entitlements, 'stock_transfer'));
+
+  const [activeTab, setActiveTab] = useState('stock');
   const [stockItems, setStockItems] = useState([]);
   const [filteredStock, setFilteredStock] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'in_stock', 'low_stock', 'out_of_stock'
+  const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [selectedItem, setSelectedItem] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
   const rowsPerPage = 10;
 
-  // Mock stock data
+  const getStockStatus = (item) => {
+    const qty = Number(item.available_quantity ?? item.quantity ?? 0);
+    const alert = Number(item.alert_quantity ?? item.reorder_point ?? 0);
+    if (qty <= 0) return 'out_of_stock';
+    if (qty <= alert) return 'low_stock';
+    return 'in_stock';
+  };
+
+  const normalizeStock = (item) => ({
+    id: item.stock_uuid || item.product_uuid,
+    product_uuid: item.product_uuid,
+    productName: item.product_name || item.name || '',
+    sku: item.sku || '',
+    category: item.category_name || '',
+    currentStock: Number(item.available_quantity ?? 0),
+    unit: item.unit_name || '',
+    reorderPoint: Number(item.alert_quantity ?? 0),
+    status: getStockStatus(item),
+    unitPrice: Number(item.cost_price ?? 0),
+    totalValue: Number(item.available_quantity ?? 0) * Number(item.cost_price ?? 0),
+    lastUpdated: item.updated_at ? String(item.updated_at).slice(0, 10) : '',
+    warehouse: item.warehouse_name || '',
+  });
+
+  const fetchStock = async () => {
+    setLoading(true);
+    try {
+      const data = await inventoryApi.listStock();
+      const normalized = (Array.isArray(data) ? data : []).map(normalizeStock);
+      setStockItems(normalized);
+      setFilteredStock(normalized);
+    } catch (err) {
+      console.error('Stock load error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const mockStock = [
-      {
-        id: 1,
-        productName: 'বাসমতি চাল',
-        sku: 'RICE-001',
-        category: 'খাদ্যশস্য',
-        currentStock: 150,
-        unit: 'কেজি',
-        reorderPoint: 50,
-        status: 'in_stock',
-        unitPrice: 120,
-        totalValue: 18000,
-        lastUpdated: '2024-01-15',
-        supplier: 'হাবিব ট্রেডার্স'
-      },
-      {
-        id: 2,
-        productName: 'মসুর ডাল',
-        sku: 'DAL-002',
-        category: 'ডাল',
-        currentStock: 25,
-        unit: 'কেজি',
-        reorderPoint: 30,
-        status: 'low_stock',
-        unitPrice: 180,
-        totalValue: 4500,
-        lastUpdated: '2024-01-14',
-        supplier: 'করিম স্টোর'
-      },
-      {
-        id: 3,
-        productName: 'চিনি',
-        sku: 'SUGAR-003',
-        category: 'খাদ্যশস্য',
-        currentStock: 0,
-        unit: 'কেজি',
-        reorderPoint: 20,
-        status: 'out_of_stock',
-        unitPrice: 95,
-        totalValue: 0,
-        lastUpdated: '2024-01-13',
-        supplier: 'আলম ট্রেডার্স'
-      },
-      {
-        id: 4,
-        productName: 'হলুদ গুঁড়ো',
-        sku: 'SPICE-004',
-        category: 'মসলা',
-        currentStock: 85,
-        unit: 'কেজি',
-        reorderPoint: 25,
-        status: 'in_stock',
-        unitPrice: 220,
-        totalValue: 18700,
-        lastUpdated: '2024-01-15',
-        supplier: 'রহিম স্টোর'
-      },
-      {
-        id: 5,
-        productName: 'ধনিয়া গুঁড়ো',
-        sku: 'SPICE-005',
-        category: 'মসলা',
-        currentStock: 120,
-        unit: 'কেজি',
-        reorderPoint: 30,
-        status: 'in_stock',
-        unitPrice: 200,
-        totalValue: 24000,
-        lastUpdated: '2024-01-15',
-        supplier: 'রহিম স্টোর'
-      },
-      {
-        id: 6,
-        productName: 'আটা',
-        sku: 'FLOUR-006',
-        category: 'খাদ্যশস্য',
-        currentStock: 200,
-        unit: 'কেজি',
-        reorderPoint: 50,
-        status: 'in_stock',
-        unitPrice: 55,
-        totalValue: 11000,
-        lastUpdated: '2024-01-14',
-        supplier: 'হাবিব ট্রেডার্স'
-      },
-      {
-        id: 7,
-        productName: 'তেল',
-        sku: 'OIL-007',
-        category: 'তেল',
-        currentStock: 75,
-        unit: 'লিটার',
-        reorderPoint: 40,
-        status: 'in_stock',
-        unitPrice: 180,
-        totalValue: 13500,
-        lastUpdated: '2024-01-15',
-        supplier: 'করিম স্টোর'
-      },
-      {
-        id: 8,
-        productName: 'লবণ',
-        sku: 'SALT-008',
-        category: 'মসলা',
-        currentStock: 18,
-        unit: 'কেজি',
-        reorderPoint: 20,
-        status: 'low_stock',
-        unitPrice: 35,
-        totalValue: 630,
-        lastUpdated: '2024-01-12',
-        supplier: 'আলম ট্রেডার্স'
-      },
-      {
-        id: 9,
-        productName: 'মরিচ গুঁড়ো',
-        sku: 'SPICE-009',
-        category: 'মসলা',
-        currentStock: 0,
-        unit: 'কেজি',
-        reorderPoint: 15,
-        status: 'out_of_stock',
-        unitPrice: 250,
-        totalValue: 0,
-        lastUpdated: '2024-01-10',
-        supplier: 'রহিম স্টোর'
-      },
-      {
-        id: 10,
-        productName: 'চা পাতা',
-        sku: 'TEA-010',
-        category: 'পানীয়',
-        currentStock: 95,
-        unit: 'কেজি',
-        reorderPoint: 30,
-        status: 'in_stock',
-        unitPrice: 280,
-        totalValue: 26600,
-        lastUpdated: '2024-01-15',
-        supplier: 'হাবিব ট্রেডার্স'
-      }
-    ];
-    
-    setStockItems(mockStock);
-    setFilteredStock(mockStock);
-  }, []);
+    fetchStock();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filter stock based on search and filters
   useEffect(() => {
@@ -325,7 +235,7 @@ const StockPage = () => {
   return (
     <Box>
       {/* Header Section */}
-      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+      <Box sx={{ mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         <Typography variant="h4" sx={{ fontWeight: 600 }}>
           স্টক ব্যবস্থাপনা
         </Typography>
@@ -333,18 +243,26 @@ const StockPage = () => {
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
+            onClick={fetchStock}
+            disabled={loading}
           >
             রিফ্রেশ করুন
           </Button>
           <Button
             variant="outlined"
             startIcon={<DownloadIcon />}
+            onClick={() => downloadCsv(
+              'stock-list.csv',
+              ['পণ্য', 'SKU', 'ক্যাটাগরি', 'গুদাম', 'বর্তমান স্টক', 'রিওর্ডার পয়েন্ট', 'একক মূল্য', 'মোট মূল্য'],
+              filteredStock.map((s) => [s.productName, s.sku, s.category, s.warehouse, s.currentStock, s.reorderPoint, s.unitPrice, s.totalValue]),
+            )}
           >
             এক্সপোর্ট
           </Button>
           <Button
             variant="contained"
             startIcon={<AddIcon />}
+            onClick={() => setActiveTab('count')}
             sx={{
               background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               '&:hover': {
@@ -352,10 +270,30 @@ const StockPage = () => {
               },
             }}
           >
-            স্টক আপডেট
+            স্টক গণনা ও আপডেট
           </Button>
         </Box>
       </Box>
+
+      <Tabs
+        value={activeTab}
+        onChange={(_, v) => setActiveTab(v)}
+        variant="scrollable"
+        scrollButtons="auto"
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab value="stock" label="স্টক তালিকা" />
+        {canTransfer && <Tab value="transfers" label="স্টক ট্রান্সফার" />}
+        <Tab value="count" label="স্টক গণনা ও সমন্বয়" />
+        <Tab value="reports" label="রিপোর্ট ও সতর্কতা" />
+      </Tabs>
+
+      {activeTab === 'transfers' && <StockTransfersTab />}
+      {activeTab === 'count' && <StockCountTab />}
+      {activeTab === 'reports' && <InventoryReportsTab />}
+
+      {activeTab === 'stock' && (
+      <>
 
       {/* Statistics Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
@@ -776,6 +714,8 @@ const StockPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+      </>
+      )}
     </Box>
   );
 };

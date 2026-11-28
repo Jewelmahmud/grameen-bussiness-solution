@@ -1,117 +1,136 @@
-const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const authService = require('../services/authService');
+const TokenVerifier = require('../auth/tokenVerifier');
+const Roles = require('../auth/roles');
+
+const ME_CACHE_TTL_MS = 60 * 1000;
+const PROFILE_CACHE_TTL_MS = 60 * 1000;
+
+/** Tiny in-process TTL cache. */
+class TtlCache {
+  constructor() { this.map = new Map(); }
+
+  get(key) {
+    const hit = this.map.get(key);
+    if (!hit) return undefined;
+    if (hit.expiresAt <= Date.now()) {
+      this.map.delete(key);
+      return undefined;
+    }
+    return hit.value;
+  }
+
+  set(key, value, ttlMs) {
+    if (this.map.size > 10000) this.map.clear();
+    this.map.set(key, { value, expiresAt: Date.now() + ttlMs });
+  }
+
+  clear() { this.map.clear(); }
+}
+
+const meCache = new TtlCache();
+const profileCache = new TtlCache();
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+function bearerToken(req) {
+  const header = req.headers.authorization;
+  if (!header || typeof header !== 'string' || !header.startsWith('Bearer ')) return null;
+  return header.substring(7).trim() || null;
+}
 
 /**
  * Auth Middleware - simple role-based access control
  *
  * Use attachUserFromToken on the router so that requests with
- * Authorization: Bearer <token> get req.user set (from auth server or JWT).
+ * Authorization: Bearer <token> get req.user set from a GiLab access token.
  * Then requireAuth / requireRoles can enforce access.
  */
 class AuthMiddleware {
   /**
    * When Authorization: Bearer <token> is present:
-   * 1. Try auth server GET /oauth/me and set req.user from response.
-   * 2. If that fails, try JWT verify with JWT_SECRET or AUTH_JWT_SECRET and set req.user from payload.
-   * When no Bearer token is present, does nothing (next()).
-   * When both fail: next() without req.user (public routes work; protected routes 401 in requireAuth).
+   * - AUTH_JWT_SECRET set: verify the GiLab token locally (HS256, issuer, audience, expiry).
+   *   No call to the auth server; an invalid token simply leaves req.user unset.
+   * - Otherwise: ask GiLab GET /oauth/me, caching successful answers per token for 60 s.
+   * Unverified tokens are never trusted, in any environment.
    */
   static attachUserFromToken(req, res, next) {
-    const authHeader = req.headers.authorization;
-    const isDev = process.env.NODE_ENV !== 'production';
+    const accessToken = bearerToken(req);
+    if (!accessToken) return next();
 
-    if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+    const options = TokenVerifier.optionsFromEnv();
+    if (options.secret) {
+      try {
+        req.user = TokenVerifier.verify(accessToken, options);
+      } catch (err) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('[Auth] token rejected:', err.message);
+        }
+      }
       return next();
     }
 
-    const accessToken = authHeader.substring(7).trim();
-    if (!accessToken) {
+    const key = hashToken(accessToken);
+    const cached = meCache.get(key);
+    if (cached) {
+      req.user = cached;
       return next();
     }
 
-    authService
+    return authService
       .getProfile(accessToken)
       .then((user) => {
-        if (isDev && (!user || !user.id)) {
-          console.warn('[Auth] getProfile returned user without id:', user ? Object.keys(user) : 'null');
+        if (user && user.id) {
+          meCache.set(key, user, ME_CACHE_TTL_MS);
+          req.user = user;
         }
-        req.user = user;
         next();
       })
       .catch((err) => {
-        if (isDev) {
+        if (process.env.NODE_ENV === 'development') {
           console.warn('[Auth] getProfile failed:', err.message || err);
-        }
-        // Fallback 1: JWT verify with secret
-        const secret = process.env.JWT_SECRET || process.env.AUTH_JWT_SECRET;
-        if (secret) {
-          try {
-            const payload = jwt.verify(accessToken, secret);
-            const id = payload.sub || payload.id;
-            if (id) {
-              const roles = Array.isArray(payload.roles)
-                ? payload.roles.map((r) => (typeof r === 'string' ? { name: r } : r))
-                : payload.realm_access && Array.isArray(payload.realm_access.roles)
-                  ? payload.realm_access.roles.map((r) => ({ name: r }))
-                  : [];
-              req.user = {
-                id,
-                email: payload.email,
-                firstName: payload.given_name || payload.firstName,
-                lastName: payload.family_name || payload.lastName,
-                roles: roles.length ? roles : (payload.role ? [{ name: payload.role }] : []),
-              };
-              if (isDev) {
-                console.log('[Auth] req.user set from JWT. id=', id, 'roles=', req.user.roles?.map((r) => r.name));
-              }
-              return next();
-            }
-          } catch (jwtErr) {
-            if (isDev) {
-              console.warn('[Auth] JWT verify failed:', jwtErr.message);
-            }
-          }
-        }
-        // Fallback 2 (development only): decode without verify so protected routes work when auth server unreachable
-        if (isDev) {
-          try {
-            const payload = jwt.decode(accessToken);
-            if (payload && (payload.sub || payload.id)) {
-              const id = payload.sub || payload.id;
-              const roles = Array.isArray(payload.roles)
-                ? payload.roles.map((r) => (typeof r === 'string' ? { name: r } : r))
-                : payload.role
-                  ? [{ name: payload.role }]
-                  : [{ name: 'super_admin' }];
-              req.user = {
-                id,
-                email: payload.email || 'dev@local',
-                firstName: payload.firstName || payload.given_name,
-                lastName: payload.lastName || payload.family_name,
-                roles,
-              };
-              console.warn('[Auth] req.user set from JWT decode (dev only, unverified). id=', id);
-              return next();
-            }
-          } catch (_) {
-            // ignore
-          }
         }
         next();
       });
   }
 
   /**
-   * Extract user object from the request.
-   * Falls back to `req.body.user` for compatibility with existing code.
+   * Adds the GiLab profile (names, phone, roles with company assignments) to req.user.
+   * Access tokens carry only the user id and role names, so routes that need the
+   * company assignment use this after requireAuth. Cached per user for 60 s.
+   */
+  static async loadProfile(req, res, next) {
+    const user = req.user;
+    if (!user || !user.id) {
+      return res.status(401).json({ success: false, message: 'অনুমোদিত নয় - ব্যবহারকারী তথ্য পাওয়া যায়নি' });
+    }
+
+    let profile = profileCache.get(user.id);
+    if (!profile) {
+      try {
+        profile = await authService.getProfile(bearerToken(req));
+      } catch (err) {
+        return res.status(502).json({ success: false, message: 'প্রোফাইল লোড করা যায়নি, পরে আবার চেষ্টা করুন' });
+      }
+      profileCache.set(user.id, profile, PROFILE_CACHE_TTL_MS);
+    }
+
+    req.user = { ...user, ...profile, id: user.id };
+    return next();
+  }
+
+  /** Test helper: forget cached auth answers. */
+  static clearCaches() {
+    meCache.clear();
+    profileCache.clear();
+  }
+
+  /**
+   * Extract the authenticated user from the request.
+   * Only req.user (set from a verified token) counts; the request body is never an identity source.
    */
   static getUserFromRequest(req) {
     if (req.user && req.user.id) {
       return req.user;
-    }
-
-    if (req.body && req.body.user && req.body.user.id) {
-      return req.body.user;
     }
 
     return null;
@@ -145,8 +164,6 @@ class AuthMiddleware {
    *   router.use(AuthMiddleware.requireRoles(['admin', 'super_admin']));
    */
   static requireRoles(allowedRoles = []) {
-    const normalizedAllowed = allowedRoles.map((r) => String(r).toLowerCase());
-
     return (req, res, next) => {
       const user = AuthMiddleware.getUserFromRequest(req);
 
@@ -157,24 +174,7 @@ class AuthMiddleware {
         });
       }
 
-      const roles = Array.isArray(user.roles) ? user.roles : [];
-
-      const hasAllowedRole = roles.some((role) => {
-        if (!role) return false;
-
-        const candidates = [
-          role.name,
-          role.roleName,
-          role.code,
-          role.slug,
-        ]
-          .filter((v) => v !== undefined && v !== null)
-          .map((v) => String(v).toLowerCase());
-
-        return candidates.some((c) => normalizedAllowed.includes(c));
-      });
-
-      if (!hasAllowedRole) {
+      if (!Roles.hasRole(user, allowedRoles)) {
         return res.status(403).json({
           success: false,
           message: 'আপনার এই রিসোর্সে প্রবেশাধিকার নেই',

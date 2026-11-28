@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GrameenPOS.DTOs;
@@ -11,17 +12,45 @@ namespace GrameenPOS.Services;
 
 public class ApiService : IApiService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<ApiService> _logger;
     private readonly string _baseUrl;
     private readonly IAuthService _authService;
+    private readonly LocalSettingsService _settingsService;
 
-    public ApiService(HttpClient httpClient, ILogger<ApiService> logger, IConfiguration configuration, IAuthService authService)
+    public ApiService(
+        HttpClient httpClient,
+        ILogger<ApiService> logger,
+        IConfiguration configuration,
+        IAuthService authService,
+        LocalSettingsService settingsService)
     {
         _httpClient = httpClient;
         _logger = logger;
-        _baseUrl = configuration["ApiBaseUrl"] ?? "https://business.grameenbazaar.com";
+        _baseUrl = (configuration["ApiBaseUrl"] ?? "http://localhost:3040").TrimEnd('/');
         _authService = authService;
+        _settingsService = settingsService;
+    }
+
+    private void ApplyAuthAndScopeHeaders()
+    {
+        var token = _authService.CurrentUser?.AccessToken;
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        _httpClient.DefaultRequestHeaders.Remove("X-Business-Id");
+        var businessId = _settingsService.GetSettings()?.ActiveBusinessId;
+        if (!string.IsNullOrWhiteSpace(businessId))
+        {
+            _httpClient.DefaultRequestHeaders.Add("X-Business-Id", businessId);
+        }
     }
 
     public async Task<LoginResponse?> LoginAsync(LoginRequest request)
@@ -30,53 +59,37 @@ public class ApiService : IApiService
         {
             _logger.LogInformation("Attempting login for email: {Email}", request.Email);
             var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/v1/auth/login", request);
-            
+
             if (response.IsSuccessStatusCode)
             {
-                var loginResponse = await response.Content.ReadFromJsonAsync<LoginResponse>();
-                _logger.LogInformation("Login response received. Success: {Success}, HasTokens: {HasTokens}", 
-                    loginResponse?.Success ?? false, 
-                    loginResponse?.Tokens != null);
-                
+                var loginResponse = await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions);
                 if (loginResponse != null && loginResponse.Success && loginResponse.Tokens != null)
                 {
-                    // Store access token for future API calls
-                    _httpClient.DefaultRequestHeaders.Authorization = 
-                        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", loginResponse.Tokens.AccessToken);
-                    _logger.LogInformation("Login successful, token stored");
-                }
-                else
-                {
-                    _logger.LogWarning("Login response indicates failure. Message: {Message}", loginResponse?.Message);
+                    _httpClient.DefaultRequestHeaders.Authorization =
+                        new AuthenticationHeaderValue("Bearer", loginResponse.Tokens.AccessToken);
                 }
                 return loginResponse;
             }
-            else
+
+            var errorContent = await response.Content.ReadAsStringAsync();
+            _logger.LogWarning("Login failed with status {StatusCode}: {Error}", response.StatusCode, errorContent);
+            try
             {
-                var errorContent = await response.Content.ReadAsStringAsync();
-                _logger.LogWarning("Login failed with status {StatusCode}: {Error}", response.StatusCode, errorContent);
-                
-                // Try to parse error response to get message
-                try
+                var errorJson = JsonSerializer.Deserialize<JsonElement>(errorContent);
+                if (errorJson.TryGetProperty("message", out var messageProp))
                 {
-                    var errorJson = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(errorContent);
-                    if (errorJson.TryGetProperty("message", out var messageProp))
+                    return new LoginResponse
                     {
-                        var errorResponse = new LoginResponse
-                        {
-                            Success = false,
-                            Message = messageProp.GetString() ?? "Login failed"
-                        };
-                        return errorResponse;
-                    }
+                        Success = false,
+                        Message = messageProp.GetString() ?? "Login failed"
+                    };
                 }
-                catch
-                {
-                    // If parsing fails, return null
-                }
-                
-                return null;
             }
+            catch
+            {
+                // Ignore JSON parse error
+            }
+            return null;
         }
         catch (Exception ex)
         {
@@ -89,34 +102,21 @@ public class ApiService : IApiService
     {
         try
         {
-            // Ensure authorization header is set with current token
-            if (_authService.CurrentUser != null && !string.IsNullOrEmpty(_authService.CurrentUser.AccessToken))
-            {
-                _httpClient.DefaultRequestHeaders.Authorization = 
-                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _authService.CurrentUser.AccessToken);
-            }
-            
+            ApplyAuthAndScopeHeaders();
             var response = await _httpClient.PostAsync($"{_baseUrl}/api/v1/auth/logout", null);
-            
-            // Clear authorization header after logout
             _httpClient.DefaultRequestHeaders.Authorization = null;
-            
+            _httpClient.DefaultRequestHeaders.Remove("X-Business-Id");
+
             if (response.IsSuccessStatusCode)
             {
                 var logoutResponse = await response.Content.ReadFromJsonAsync<JsonElement>();
-                var success = logoutResponse.TryGetProperty("success", out var successProp) && successProp.GetBoolean();
-                return success;
+                return logoutResponse.TryGetProperty("success", out var successProp) && successProp.GetBoolean();
             }
-            else
-            {
-                _logger.LogWarning("Logout failed with status {StatusCode}", response.StatusCode);
-                return false;
-            }
+            return false;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during logout");
-            // Clear authorization header even if request failed
             _httpClient.DefaultRequestHeaders.Authorization = null;
             return false;
         }
@@ -126,13 +126,15 @@ public class ApiService : IApiService
     {
         try
         {
-            var response = await _httpClient.GetAsync($"{_baseUrl}/api/products");
+            ApplyAuthAndScopeHeaders();
+            var response = await _httpClient.GetAsync($"{_baseUrl}/api/v1/pos/products?limit=200");
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<List<Product>>() ?? new List<Product>();
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<List<PosDeltaProductDto>>>(JsonOptions);
+            return envelope?.Data?.Select(PosSyncEngine.MapDeltaProduct).ToList() ?? new List<Product>();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error fetching products");
+            _logger.LogError(ex, "Error fetching POS products");
             return new List<Product>();
         }
     }
@@ -141,12 +143,12 @@ public class ApiService : IApiService
     {
         try
         {
-            var response = await _httpClient.GetAsync($"{_baseUrl}/api/products/barcode/{barcode}");
-            if (response.IsSuccessStatusCode)
-            {
-                return await response.Content.ReadFromJsonAsync<Product>();
-            }
-            return null;
+            ApplyAuthAndScopeHeaders();
+            var encoded = Uri.EscapeDataString(barcode);
+            var response = await _httpClient.GetAsync($"{_baseUrl}/api/v1/pos/products/barcode/{encoded}");
+            if (!response.IsSuccessStatusCode) return null;
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PosDeltaProductDto>>(JsonOptions);
+            return envelope?.Data != null ? PosSyncEngine.MapDeltaProduct(envelope.Data) : null;
         }
         catch (Exception ex)
         {
@@ -155,45 +157,167 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<bool> CreateSaleAsync(SaleRequest sale)
+    public async Task<PosSaleCreateResult> CreateSaleAsync(SaleRequest sale)
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/sales", sale);
-            return response.IsSuccessStatusCode;
+            ApplyAuthAndScopeHeaders();
+            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/v1/sales/pos", sale);
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PosSaleResponseDto>>(JsonOptions);
+
+            if (response.IsSuccessStatusCode && envelope?.Success == true)
+            {
+                return new PosSaleCreateResult
+                {
+                    Success = true,
+                    Duplicate = envelope.Data?.Duplicate ?? false,
+                    OrderUuid = envelope.Data?.OrderUuid,
+                    OrderNumber = envelope.Data?.OrderNumber
+                };
+            }
+
+            return new PosSaleCreateResult
+            {
+                Success = false,
+                ErrorMessage = envelope?.Message ?? $"HTTP {(int)response.StatusCode}"
+            };
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating sale");
-            return false;
+            _logger.LogError(ex, "Error creating POS sale");
+            return new PosSaleCreateResult
+            {
+                Success = false,
+                ErrorMessage = ex.Message
+            };
         }
     }
 
-    public async Task<bool> SyncOfflineSalesAsync(List<Sale> sales)
+    public async Task<PosBatchSyncResponse?> SyncOfflineSalesAsync(List<Sale> sales)
     {
         try
         {
-            var saleRequests = sales.Select(s => new SaleRequest
-            {
-                Items = s.Items.Select(i => new SaleItemDto
-                {
-                    ProductId = i.Product.Id,
-                    Quantity = i.Quantity,
-                    Price = i.Product.Price
-                }).ToList(),
-                TotalAmount = s.TotalAmount,
-                PaymentType = s.PaymentType,
-                CashierId = s.CashierId
-            }).ToList();
+            if (sales.Count == 0) return new PosBatchSyncResponse { Success = true };
 
-            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/sales/sync", saleRequests);
-            return response.IsSuccessStatusCode;
+            ApplyAuthAndScopeHeaders();
+            var payload = new
+            {
+                sales = sales.Select(PosSyncEngine.BuildSaleRequest).ToList()
+            };
+
+            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/v1/pos/sync/offline-sales", payload);
+            if (!response.IsSuccessStatusCode && (int)response.StatusCode != 207)
+            {
+                _logger.LogWarning("Offline sales sync returned HTTP {StatusCode}", response.StatusCode);
+                return null;
+            }
+
+            return await response.Content.ReadFromJsonAsync<PosBatchSyncResponse>(JsonOptions);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error syncing offline sales");
+            return null;
+        }
+    }
+
+    public async Task<PosDeltaDataDto?> PullDeltaAsync(string? sinceCursor = null, int limit = 200)
+    {
+        try
+        {
+            ApplyAuthAndScopeHeaders();
+            var query = $"?limit={limit}";
+            if (!string.IsNullOrWhiteSpace(sinceCursor))
+            {
+                query += $"&since={Uri.EscapeDataString(sinceCursor)}";
+            }
+            var response = await _httpClient.GetAsync($"{_baseUrl}/api/v1/pos/sync/delta{query}");
+            if (!response.IsSuccessStatusCode) return null;
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PosDeltaDataDto>>(JsonOptions);
+            return envelope?.Data;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error pulling POS delta sync");
+            return null;
+        }
+    }
+
+    public async Task<PosSyncStatusDto?> GetSyncStatusAsync()
+    {
+        try
+        {
+            ApplyAuthAndScopeHeaders();
+            var response = await _httpClient.GetAsync($"{_baseUrl}/api/v1/pos/sync/status");
+            if (!response.IsSuccessStatusCode) return null;
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PosSyncStatusDto>>(JsonOptions);
+            return envelope?.Data;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching POS sync status");
+            return null;
+        }
+    }
+
+    public async Task<PosSessionDto?> GetCurrentSessionAsync()
+    {
+        try
+        {
+            ApplyAuthAndScopeHeaders();
+            var response = await _httpClient.GetAsync($"{_baseUrl}/api/v1/pos/sessions/current");
+            if (!response.IsSuccessStatusCode) return null;
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PosSessionDto>>(JsonOptions);
+            return envelope?.Data;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching current POS session");
+            return null;
+        }
+    }
+
+    public async Task<PosSessionDto?> OpenSessionAsync(decimal openingBalance, string? deviceId = null, string? notes = null)
+    {
+        try
+        {
+            ApplyAuthAndScopeHeaders();
+            var body = new
+            {
+                opening_balance = openingBalance,
+                device_id = deviceId ?? Environment.MachineName,
+                client_type = "desktop",
+                notes
+            };
+            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/v1/pos/sessions/open", body);
+            if (!response.IsSuccessStatusCode) return null;
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PosSessionDto>>(JsonOptions);
+            return envelope?.Data;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error opening POS session");
+            return null;
+        }
+    }
+
+    public async Task<bool> CloseSessionAsync(string sessionUuid, decimal closingBalance, string? notes = null)
+    {
+        try
+        {
+            ApplyAuthAndScopeHeaders();
+            var body = new
+            {
+                closing_balance = closingBalance,
+                notes
+            };
+            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/api/v1/pos/sessions/{sessionUuid}/close", body);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error closing POS session");
             return false;
         }
     }
 }
-

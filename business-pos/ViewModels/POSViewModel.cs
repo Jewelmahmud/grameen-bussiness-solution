@@ -30,6 +30,12 @@ public class POSViewModel : ViewModelBase
     private string _discountType = "None"; // None, Percentage, Fixed
     private decimal _discountValue;
     private bool _isCalculatingTotals = false;
+    private int _pendingSyncCount;
+    private bool _isSyncing;
+    private string _syncStatusText = "সিঙ্ক প্রস্তুত";
+    private PosSessionDto? _currentSession;
+    private readonly List<HeldBill> _heldBills = new();
+    private string? _customerPhone;
 
     public POSViewModel(
         IApiService apiService,
@@ -81,11 +87,16 @@ public class POSViewModel : ViewModelBase
         SwitchLanguageCommand = new RelayCommand(_ => SwitchLanguage());
         ApplyDiscountCommand = new RelayCommand(_ => ApplyDiscount());
         ClearDiscountCommand = new RelayCommand(_ => ClearDiscount());
+        SyncNowCommand = new RelayCommand(async _ => await SyncNowAsync(), _ => !IsSyncing);
+        HoldBillCommand = new RelayCommand(_ => HoldCurrentBill(), _ => CartItems.Any());
+        RecallHeldBillCommand = new RelayCommand(_ => RecallLastHeldBill(), _ => _heldBills.Count > 0);
+        ToggleShiftCommand = new RelayCommand(async _ => await ToggleShiftAsync());
 
         _barcodeScannerService.BarcodeScanned += OnBarcodeScanned;
         _barcodeScannerService.StartListening();
 
         LoadProductsAsync();
+        _ = RefreshSyncAndShiftStateAsync();
     }
 
     public string SearchText
@@ -175,6 +186,45 @@ public class POSViewModel : ViewModelBase
     public RelayCommand SwitchLanguageCommand { get; }
     public RelayCommand ApplyDiscountCommand { get; }
     public RelayCommand ClearDiscountCommand { get; }
+    public RelayCommand SyncNowCommand { get; }
+    public RelayCommand HoldBillCommand { get; }
+    public RelayCommand RecallHeldBillCommand { get; }
+    public RelayCommand ToggleShiftCommand { get; }
+
+    public int PendingSyncCount
+    {
+        get => _pendingSyncCount;
+        set
+        {
+            if (SetProperty(ref _pendingSyncCount, value))
+            {
+                OnPropertyChanged(nameof(SyncButtonLabel));
+            }
+        }
+    }
+
+    public bool IsSyncing
+    {
+        get => _isSyncing;
+        set => SetProperty(ref _isSyncing, value);
+    }
+
+    public string SyncStatusText
+    {
+        get => _syncStatusText;
+        set => SetProperty(ref _syncStatusText, value);
+    }
+
+    public string SyncButtonLabel => PendingSyncCount > 0
+        ? $"সিঙ্ক ({PendingSyncCount})"
+        : "সিঙ্ক";
+
+    public int HeldBillsCount => _heldBills.Count;
+    public string HoldRecallLabel => HeldBillsCount > 0 ? $"হোল্ড ({HeldBillsCount})" : "হোল্ড";
+
+    public string ActiveShiftLabel => _currentSession != null
+        ? $"শিফট: {_currentSession.SessionNumber}"
+        : "শিফট খুলুন";
 
     public event EventHandler? NavigateToSettingsRequested;
     public event EventHandler? LogoutRequested;
@@ -295,10 +345,18 @@ public class POSViewModel : ViewModelBase
         {
             Id = string.IsNullOrEmpty(product.Id) ? Guid.NewGuid().ToString() : product.Id,
             Name = product.Name ?? string.Empty,
+            Sku = product.Sku ?? string.Empty,
             Barcode = product.Barcode ?? string.Empty,
             Price = product.Price,
             Stock = product.Stock,
-            ImageUrl = product.ImageUrl ?? string.Empty
+            ImageUrl = product.ImageUrl ?? string.Empty,
+            HasWarranty = product.HasWarranty,
+            WarrantyPeriod = product.WarrantyPeriod,
+            RequiresSerial = product.RequiresSerial,
+            BatchNumber = product.BatchNumber,
+            ExpiryDate = product.ExpiryDate,
+            IsActive = product.IsActive,
+            UpdatedAt = product.UpdatedAt
         };
 
         if (string.IsNullOrEmpty(productCopy.Id))
@@ -635,48 +693,230 @@ public class POSViewModel : ViewModelBase
                 }
             }
 
-            var sale = new Sale
+            // Prompt for serial/IMEI numbers if any product in the cart requires serials
+            var serialItems = CartItems.Where(i => i.Product?.RequiresSerial == true).ToList();
+            if (serialItems.Count > 0 && SerialCaptureHelper.ValidateCartSerials(serialItems).Count > 0)
             {
-                Id = Guid.NewGuid().ToString(),
-                Items = CartItems.ToList(),
-                TotalAmount = Total,
-                PaymentType = paymentType,
-                Timestamp = DateTime.Now,
-                IsSynced = false
-            };
-
-            // Try to save to API, fallback to local DB
-            var saleRequest = new DTOs.SaleRequest
-            {
-                Items = sale.Items.Select(i => new DTOs.SaleItemDto
+                var dialog = new Views.SerialCaptureDialog(serialItems, _customerPhone)
                 {
-                    ProductId = i.Product.Id,
-                    Quantity = i.Quantity,
-                    Price = i.Product.Price
-                }).ToList(),
-                TotalAmount = sale.TotalAmount,
-                PaymentType = sale.PaymentType
-            };
-
-            var apiSuccess = await _apiService.CreateSaleAsync(saleRequest);
-            if (apiSuccess)
-            {
-                sale.IsSynced = true;
+                    Owner = System.Windows.Application.Current?.MainWindow
+                };
+                if (dialog.ShowDialog() != true)
+                {
+                    return;
+                }
+                _customerPhone = dialog.CustomerPhone;
             }
 
-            // Always save to local DB for offline support
+            var saleId = Guid.NewGuid().ToString();
+            var settings = _settingsService.GetSettings();
+            var sale = new Sale
+            {
+                Id = saleId,
+                ClientUuid = saleId,
+                BusinessUuid = settings?.ActiveBusinessId,
+                Items = CartItems.ToList(),
+                Subtotal = Subtotal,
+                DiscountAmount = Discount,
+                TaxAmount = Tax,
+                TotalAmount = Total,
+                PaymentType = paymentType,
+                CustomerPhone = _customerPhone,
+                Timestamp = DateTime.Now,
+                IsSynced = false,
+                SyncStatus = "Pending"
+            };
+
+            // Try to save to API using real /api/v1/sales/pos contract; fallback to SQLite offline queue
+            var saleRequest = PosSyncEngine.BuildSaleRequest(sale);
+            var apiResult = await _apiService.CreateSaleAsync(saleRequest);
+            if (apiResult.Success)
+            {
+                sale.IsSynced = true;
+                sale.SyncStatus = "Synced";
+                sale.ServerOrderUuid = apiResult.OrderUuid;
+                sale.ServerOrderNumber = apiResult.OrderNumber;
+                sale.LastSyncError = null;
+            }
+            else
+            {
+                sale.SyncStatus = "Pending";
+                sale.LastSyncError = apiResult.ErrorMessage;
+            }
+
+            // Always save to local DB for offline support & receipt audit
             await _localDbService.SaveSaleAsync(sale);
+            PendingSyncCount = await _localDbService.GetPendingSyncCountAsync();
+            SyncStatusText = sale.IsSynced
+                ? $"সিঙ্ক সম্পন্ন ({sale.ServerOrderNumber ?? "OK"})"
+                : $"অফলাইন কিউতে সংরক্ষিত ({PendingSyncCount}টি বাকি)";
 
             // Print receipt
             await _printService.PrintReceiptAsync(sale);
 
             // Clear cart
             CartItems.Clear();
+            _customerPhone = null;
             CalculateTotals();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing payment");
+        }
+    }
+
+    private async Task RefreshSyncAndShiftStateAsync()
+    {
+        try
+        {
+            PendingSyncCount = await _localDbService.GetPendingSyncCountAsync();
+            _currentSession = await _apiService.GetCurrentSessionAsync();
+            OnPropertyChanged(nameof(ActiveShiftLabel));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not refresh sync/shift state (offline mode)");
+        }
+    }
+
+    public async Task SyncNowAsync()
+    {
+        if (IsSyncing) return;
+        IsSyncing = true;
+        SyncStatusText = "সিঙ্ক হচ্ছে...";
+        try
+        {
+            // 1. Push pending offline sales idempotently
+            var pending = await _localDbService.GetUnsyncedSalesAsync();
+            int syncedCount = 0;
+            int failedCount = 0;
+            if (pending.Count > 0)
+            {
+                var batchResponse = await _apiService.SyncOfflineSalesAsync(pending);
+                if (batchResponse != null)
+                {
+                    (syncedCount, failedCount) = PosSyncEngine.ApplyBatchResults(pending, batchResponse);
+                    foreach (var sale in pending)
+                    {
+                        await _localDbService.UpdateSaleSyncStateAsync(sale);
+                    }
+                }
+            }
+
+            // 2. Pull delta products using cursor
+            var settings = _settingsService.GetSettings();
+            var delta = await _apiService.PullDeltaAsync(settings?.LastSyncCursor, 200);
+            if (delta != null)
+            {
+                var mapped = delta.Products.Select(PosSyncEngine.MapDeltaProduct).ToList();
+                if (mapped.Count > 0)
+                {
+                    await _localDbService.SaveProductsAsync(mapped);
+                    _products = await _localDbService.GetProductsAsync();
+                    FilterProducts();
+                }
+
+                if (settings != null && !string.IsNullOrWhiteSpace(delta.Cursor))
+                {
+                    settings.LastSyncCursor = delta.Cursor;
+                    _settingsService.SaveSettings(settings);
+                }
+            }
+
+            PendingSyncCount = await _localDbService.GetPendingSyncCountAsync();
+            SyncStatusText = failedCount > 0
+                ? $"সিঙ্ক: {syncedCount}টি সফল, {failedCount}টি ব্যর্থ"
+                : $"সিঙ্ক সম্পন্ন ({DateTime.Now:HH:mm})";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "SyncNowAsync failed");
+            SyncStatusText = "সিঙ্ক ব্যর্থ (অফলাইন)";
+        }
+        finally
+        {
+            IsSyncing = false;
+        }
+    }
+
+    private void HoldCurrentBill()
+    {
+        if (!CartItems.Any()) return;
+        _heldBills.Add(new HeldBill
+        {
+            Label = $"বিল #{_heldBills.Count + 1}",
+            HeldAt = DateTime.Now,
+            Items = CartItems.ToList(),
+            DiscountType = DiscountType,
+            DiscountValue = DiscountValue,
+            CustomerPhone = _customerPhone
+        });
+        CartItems.Clear();
+        DiscountType = "None";
+        DiscountValue = 0;
+        _customerPhone = null;
+        CalculateTotals();
+        OnPropertyChanged(nameof(HeldBillsCount));
+        OnPropertyChanged(nameof(HoldRecallLabel));
+        SyncStatusText = $"বিল হোল্ড করা হয়েছে ({_heldBills.Count}টি)";
+    }
+
+    private void RecallLastHeldBill()
+    {
+        if (_heldBills.Count == 0) return;
+        var last = _heldBills[^1];
+        _heldBills.RemoveAt(_heldBills.Count - 1);
+
+        CartItems.Clear();
+        foreach (var item in last.Items)
+        {
+            CartItems.Add(item);
+        }
+        DiscountType = last.DiscountType;
+        DiscountValue = last.DiscountValue;
+        _customerPhone = last.CustomerPhone;
+        CalculateTotals();
+        OnPropertyChanged(nameof(HeldBillsCount));
+        OnPropertyChanged(nameof(HoldRecallLabel));
+        SyncStatusText = $"{last.Label} ফিরিয়ে আনা হয়েছে";
+    }
+
+    private async Task ToggleShiftAsync()
+    {
+        try
+        {
+            if (_currentSession == null)
+            {
+                var opened = await _apiService.OpenSessionAsync(0m, _settingsService.GetSettings()?.DeviceId);
+                if (opened != null)
+                {
+                    _currentSession = opened;
+                    SyncStatusText = $"শিফট চালু: {opened.SessionNumber}";
+                }
+                else
+                {
+                    SyncStatusText = "শিফট খুলতে ব্যর্থ";
+                }
+            }
+            else
+            {
+                var closed = await _apiService.CloseSessionAsync(_currentSession.SessionUuid, 0m, "Desktop POS close");
+                if (closed)
+                {
+                    SyncStatusText = $"শিফট বন্ধ: {_currentSession.SessionNumber}";
+                    _currentSession = null;
+                }
+                else
+                {
+                    SyncStatusText = "শিফট বন্ধ করতে ব্যর্থ";
+                }
+            }
+            OnPropertyChanged(nameof(ActiveShiftLabel));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ToggleShiftAsync failed");
+            SyncStatusText = "শিফট আপডেট ব্যর্থ";
         }
     }
 

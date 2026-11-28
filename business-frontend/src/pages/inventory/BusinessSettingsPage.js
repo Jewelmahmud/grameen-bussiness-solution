@@ -32,12 +32,17 @@ import {
   Tune as SettingsIcon,
   Store as StoreIcon,
   Warehouse as WarehouseIcon,
-  Extension as ExtensionIcon
+  Extension as ExtensionIcon,
+  AccountTree as BranchIcon,
+  Security as AuditIcon
 } from '@mui/icons-material';
-import { getApiBaseUrl } from '../../config/api';
+import { settingsApi } from '../../services/ErpApiService';
 import BusinessesPage from './BusinessesPage';
 import WarehousesPage from './WarehousesPage';
 import ModuleManagementPage from './ModuleManagementPage';
+import BranchesTab from '../../business/BranchesTab';
+import AuditLogTab from '../../settings/AuditLogTab';
+import InvoiceSettingsTab from '../../settings/InvoiceSettingsTab';
 
 const defaultSettings = {
   currency_code: 'BDT',
@@ -53,6 +58,20 @@ const defaultSettings = {
   low_stock_threshold: 10,
   receipt_header: '',
   receipt_footer: '',
+};
+
+const defaultProfile = {
+  business_name: '',
+  business_name_en: '',
+  tin_number: '',
+  trade_license: '',
+  phone: '',
+  email: '',
+  address: '',
+  postal_code: '',
+  logo_url: '',
+  opening_time: '09:00',
+  closing_time: '21:00',
 };
 
 const CURRENCY_OPTIONS = [
@@ -92,15 +111,19 @@ function TabPanel({ children, value, index, ...rest }) {
   );
 }
 
-const BusinessSettingsPage = () => {
+const trimTime = (val) => (val ? String(val).slice(0, 5) : '');
+
+const BusinessSettingsPage = ({ api = settingsApi }) => {
   const location = useLocation();
   const [tabValue, setTabValue] = useState(() => {
     const tab = location.state?.settingsTab;
-    return typeof tab === 'number' && tab >= 0 && tab <= 3 ? tab : 0;
+    return typeof tab === 'number' && tab >= 0 && tab <= 6 ? tab : 0;
   });
   const [settings, setSettings] = useState(defaultSettings);
+  const [profile, setProfile] = useState(defaultProfile);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [errors, setErrors] = useState({});
 
@@ -110,32 +133,50 @@ const BusinessSettingsPage = () => {
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
   };
 
-  const loadSettings = async () => {
-    setLoading(true);
-    try {
-      const baseUrl = getApiBaseUrl();
-      const token = localStorage.getItem('accessToken');
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await fetch(`${baseUrl}/tenant/settings`, { headers }).catch(() => null);
-      if (res?.ok) {
-        const data = await res.json();
-        const s = data?.data ?? data;
-        if (s) setSettings((prev) => ({ ...prev, ...s }));
-      }
-    } catch (e) {
-      // keep defaults
-    } finally {
-      setLoading(false);
-    }
+  const handleProfileChange = (field, value) => {
+    setProfile((prev) => ({ ...prev, [field]: value }));
   };
 
   useEffect(() => {
-    loadSettings();
-  }, []);
+    let alive = true;
+    setLoading(true);
+    Promise.allSettled([api.getTenantSettings(), api.getBusinessProfile()])
+      .then(([setRes, profRes]) => {
+        if (!alive) return;
+        if (setRes.status === 'fulfilled' && setRes.value) {
+          setSettings((prev) => ({
+            ...prev,
+            ...setRes.value,
+            receipt_header: setRes.value.receipt_header || '',
+            receipt_footer: setRes.value.receipt_footer || '',
+          }));
+        }
+        if (profRes.status === 'fulfilled' && profRes.value) {
+          const p = profRes.value;
+          setProfile({
+            business_name: p.business_name || '',
+            business_name_en: p.business_name_en || '',
+            tin_number: p.tin_number || '',
+            trade_license: p.trade_license || '',
+            phone: p.phone || '',
+            email: p.email || '',
+            address: p.address || '',
+            postal_code: p.postal_code || '',
+            logo_url: p.logo_url || '',
+            opening_time: trimTime(p.opening_time),
+            closing_time: trimTime(p.closing_time),
+          });
+        }
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => { alive = false; };
+  }, [api]);
 
   useEffect(() => {
     const tab = location.state?.settingsTab;
-    if (typeof tab === 'number' && tab >= 0 && tab <= 3) setTabValue(tab);
+    if (typeof tab === 'number' && tab >= 0 && tab <= 6) setTabValue(tab);
   }, [location.state?.settingsTab]);
 
   const validate = () => {
@@ -153,20 +194,32 @@ const BusinessSettingsPage = () => {
     }
     setSaving(true);
     try {
-      const baseUrl = getApiBaseUrl();
-      const token = localStorage.getItem('accessToken');
-      const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-      const res = await fetch(`${baseUrl}/tenant/settings`, { method: 'PATCH', headers, body: JSON.stringify(settings) });
-      if (!res.ok) throw new Error(await res.text());
+      await api.saveTenantSettings(settings);
       setSnackbar({ open: true, message: 'সেটিংস সংরক্ষণ করা হয়েছে', severity: 'success' });
     } catch (err) {
       setSnackbar({
         open: true,
-        message: err?.message || 'সংরক্ষণ করতে সমস্যা হয়েছে।',
+        message: err?.response?.data?.message || err?.message || 'সংরক্ষণ করতে সমস্যা হয়েছে।',
         severity: 'error',
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    setSavingProfile(true);
+    try {
+      await api.saveBusinessProfile(profile);
+      setSnackbar({ open: true, message: 'ব্যবসার প্রোফাইল সংরক্ষণ করা হয়েছে', severity: 'success' });
+    } catch (err) {
+      setSnackbar({
+        open: true,
+        message: err?.response?.data?.message || err?.message || 'প্রোফাইল সংরক্ষণ করতে সমস্যা হয়েছে।',
+        severity: 'error',
+      });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -187,11 +240,14 @@ const BusinessSettingsPage = () => {
         ব্যবসা সেটিংস
       </Typography>
 
-      <Tabs value={tabValue} onChange={handleTabChange} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={tabValue} onChange={handleTabChange} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tab icon={<StoreIcon />} iconPosition="start" label="শাখা / দোকান" id="business-settings-tab-0" />
         <Tab icon={<SettingsIcon />} iconPosition="start" label="সেটিংস (মুদ্রা, ভ্যাট, রশিদ)" id="business-settings-tab-1" />
         <Tab icon={<WarehouseIcon />} iconPosition="start" label="গুদাম" id="business-settings-tab-2" />
         <Tab icon={<ExtensionIcon />} iconPosition="start" label="মডিউল সেটিংস" id="business-settings-tab-3" />
+        <Tab icon={<BranchIcon />} iconPosition="start" label="শাখা সমূহ" id="business-settings-tab-4" />
+        <Tab icon={<AuditIcon />} iconPosition="start" label="অডিট লগ" id="business-settings-tab-5" />
+        <Tab icon={<ReceiptIcon />} iconPosition="start" label="ইনভয়েস ও ছুটি" id="business-settings-tab-6" />
       </Tabs>
 
       <TabPanel value={tabValue} index={0}>
@@ -205,6 +261,112 @@ const BusinessSettingsPage = () => {
           </Box>
         ) : (
           <>
+            <Card sx={{ mb: 3 }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                    কোম্পানি প্রোফাইল ও ব্র্যান্ডিং
+                  </Typography>
+                  <Button
+                    variant="contained"
+                    startIcon={<SaveIcon />}
+                    onClick={handleSaveProfile}
+                    disabled={savingProfile}
+                  >
+                    {savingProfile ? 'সংরক্ষণ হচ্ছে...' : 'প্রোফাইল সংরক্ষণ'}
+                  </Button>
+                </Box>
+                <Grid container spacing={2}>
+                  <Grid item xs={12} sm={6} md={4}>
+                    <TextField
+                      label="ব্যবসার নাম (বাংলা)"
+                      fullWidth
+                      value={profile.business_name}
+                      onChange={(e) => handleProfileChange('business_name', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={4}>
+                    <TextField
+                      label="ব্যবসার নাম (ইংরেজি)"
+                      fullWidth
+                      value={profile.business_name_en}
+                      onChange={(e) => handleProfileChange('business_name_en', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={4}>
+                    <TextField
+                      label="TIN / BIN নম্বর"
+                      fullWidth
+                      value={profile.tin_number}
+                      onChange={(e) => handleProfileChange('tin_number', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={4}>
+                    <TextField
+                      label="ট্রেড লাইসেন্স নম্বর"
+                      fullWidth
+                      value={profile.trade_license}
+                      onChange={(e) => handleProfileChange('trade_license', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={4}>
+                    <TextField
+                      label="ফোন"
+                      fullWidth
+                      value={profile.phone}
+                      onChange={(e) => handleProfileChange('phone', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={4}>
+                    <TextField
+                      label="ইমেইল"
+                      fullWidth
+                      value={profile.email}
+                      onChange={(e) => handleProfileChange('email', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={3}>
+                    <TextField
+                      type="time"
+                      label="খোলার সময়"
+                      fullWidth
+                      InputLabelProps={{ shrink: true }}
+                      value={profile.opening_time}
+                      onChange={(e) => handleProfileChange('opening_time', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6} md={3}>
+                    <TextField
+                      type="time"
+                      label="বন্ধের সময়"
+                      fullWidth
+                      InputLabelProps={{ shrink: true }}
+                      value={profile.closing_time}
+                      onChange={(e) => handleProfileChange('closing_time', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={12} md={6}>
+                    <TextField
+                      label="লোগো URL"
+                      fullWidth
+                      value={profile.logo_url}
+                      onChange={(e) => handleProfileChange('logo_url', e.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="ব্যবসার ঠিকানা"
+                      fullWidth
+                      multiline
+                      rows={2}
+                      value={profile.address}
+                      onChange={(e) => handleProfileChange('address', e.target.value)}
+                    />
+                  </Grid>
+                </Grid>
+              </CardContent>
+            </Card>
+
             <Box sx={{ mb: 2, display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
               <Button variant="outlined" startIcon={<RefreshIcon />} onClick={handleReset}>
                 রিসেট
@@ -385,6 +547,18 @@ const BusinessSettingsPage = () => {
 
       <TabPanel value={tabValue} index={3}>
         <ModuleManagementPage embedded />
+      </TabPanel>
+
+      <TabPanel value={tabValue} index={4}>
+        <BranchesTab />
+      </TabPanel>
+
+      <TabPanel value={tabValue} index={5}>
+        <AuditLogTab />
+      </TabPanel>
+
+      <TabPanel value={tabValue} index={6}>
+        <InvoiceSettingsTab />
       </TabPanel>
 
       <Snackbar open={snackbar.open} autoHideDuration={6000} onClose={() => setSnackbar((s) => ({ ...s, open: false }))} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>

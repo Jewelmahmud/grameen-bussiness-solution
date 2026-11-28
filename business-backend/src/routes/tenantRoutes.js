@@ -4,6 +4,7 @@ const tenantController = require('../controllers/tenantController');
 const TenantSettingsModel = require('../models/TenantSettingsModel');
 const InputValidation = require('../middleware/inputValidation');
 const AuthMiddleware = require('../middleware/authMiddleware');
+const Roles = require('../auth/roles');
 
 /**
  * Tenant Routes (non-admin)
@@ -25,28 +26,16 @@ router.use(InputValidation.sanitize());
 router.use(AuthMiddleware.requireAuth);
 
 // Role sets
-const TENANT_VENDOR_ROLES = [
-  'grameen_bazaar_tenant',
-  'grameen_bazaar_vendor',
-];
+const TENANT_VENDOR_ROLES = Roles.TENANT_WRITE_ROLES;
 
-const ADMIN_ROLES = [
-  'admin',
-  'super_admin',
-  'grameen_bazaar_admin',
-];
+const ADMIN_ROLES = Roles.PLATFORM_ADMIN_ROLES;
 
 const FULL_ACCESS_ROLES = [
   ...TENANT_VENDOR_ROLES,
   ...ADMIN_ROLES,
 ];
 
-const READ_ONLY_ROLES = [
-  'grameen_bazaar_support',
-  'support_agent',
-  'support_supervisor',
-  'support_manager',
-];
+const READ_ONLY_ROLES = Roles.SUPPORT_ROLES;
 
 const ANY_ALLOWED_ROLE = [...FULL_ACCESS_ROLES, ...READ_ONLY_ROLES];
 

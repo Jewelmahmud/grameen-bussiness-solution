@@ -1,271 +1,273 @@
+const crypto = require('crypto');
 const SafeQuery = require('../utils/safeQuery');
 const SecurityUtils = require('../utils/security');
+const Bookkeeper = require('../finance/bookkeeper');
+const { normalizePhone } = require('../warranty/warrantyRules');
+const CustomerDuesModel = require('./CustomerDuesModel');
+const { parseTermDays } = require('../finance/paymentTerms');
+const { assertScope } = require('../utils/businessScope');
+
+/**
+ * Customers of a shop. Identity lives in core.user_cache (user_uuid, first_name, last_name, phone,
+ * email optional since migration 008); sales.customers is the global customer row; the per-shop
+ * link sales.tenant_customers holds the money settings (credit_limit, opening_due, payment_terms_days).
+ * A shop customer without a Grameen login gets a generated user_uuid and no email.
+ */
+const NAME = `NULLIF(concat_ws(' ', uc.first_name, uc.last_name), '')`;
+const PHONE_DIGITS = `RIGHT(regexp_replace(COALESCE(uc.phone, ''), '\\D', '', 'g'), 10)`;
+const SELECT_ROW = `SELECT c.user_uuid, c.customer_code, c.customer_type, c.notes, c.is_active, c.loyalty_points,
+              tc.credit_limit, tc.opening_due, tc.payment_terms_days,
+              ${NAME} AS name, uc.email, uc.phone`;
+const FROM = `FROM sales.tenant_customers tc
+       JOIN sales.customers c ON c.user_uuid = tc.user_uuid
+       LEFT JOIN core.user_cache uc ON uc.user_uuid = c.user_uuid`;
+
+const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+
+/** Money setting from a request: absent → undefined, otherwise a number >= 0. */
+function money(value, label) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 999999999) throw fail(400, `${label} অবৈধ`);
+  return Math.round(n * 100) / 100;
+}
+
+const { isSaleSql } = require('../sales/salesDocRules');
+
+/** What a customer has bought from this business. Quotations and proformas are not sales. */
+const SOLD = `FROM sales.orders o
+                WHERE o.tenant_uuid = tc.tenant_uuid AND o.business_uuid = tc.business_uuid
+                  AND o.customer_uuid = tc.user_uuid AND o.status <> 'cancelled'
+                  AND ${isSaleSql('o')}`;
+const TOTALS = `(SELECT COUNT(*) ${SOLD}) AS total_orders,
+              (SELECT COALESCE(SUM(o.total_amount), 0) ${SOLD}) AS total_amount`;
 
 class CustomerModel {
-  static async listCustomers(tenantUuid, { search, customerType, isActive, limit = 50, offset = 0 } = {}) {
-    const params = [tenantUuid];
-    const conds = ['tc.tenant_uuid = $1'];
-
+  static _filters(scope, { search, phone, customerType, isActive } = {}) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
+    const params = [tenantUuid, businessUuid];
+    const conds = ['tc.tenant_uuid = $1', 'tc.business_uuid = $2'];
     if (search) {
       params.push(`%${search}%`);
       const n = params.length;
-      conds.push(`(uc.full_name ILIKE $${n} OR uc.phone ILIKE $${n} OR c.customer_code ILIKE $${n})`);
+      conds.push(`(${NAME} ILIKE $${n} OR uc.phone ILIKE $${n} OR c.customer_code ILIKE $${n})`);
     }
-    if (customerType) {
-      params.push(customerType); conds.push(`c.customer_type = $${params.length}`);
-    }
-    if (isActive !== undefined) {
-      params.push(isActive); conds.push(`c.is_active = $${params.length}`);
-    }
-
-    params.push(Math.min(Number(limit) || 50, 500));
-    params.push(Number(offset) || 0);
-
-    const result = await SafeQuery.execute(
-      `SELECT c.user_uuid, c.customer_code, c.customer_type,
-              c.opening_balance, c.current_balance, c.credit_limit,
-              c.loyalty_points, c.notes, c.is_active,
-              uc.full_name AS name, uc.email, uc.phone, uc.avatar_url
-       FROM sales.tenant_customers tc
-       JOIN sales.customers c ON c.user_uuid = tc.user_uuid
-       LEFT JOIN core.user_cache uc ON uc.uuid = c.user_uuid
-       WHERE ${conds.join(' AND ')}
-       ORDER BY uc.full_name
-       LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      params,
-    );
-    return result.rows;
-  }
-
-  static async countCustomers(tenantUuid, { search, customerType, isActive } = {}) {
-    const params = [tenantUuid];
-    const conds = ['tc.tenant_uuid = $1'];
-
-    if (search) {
-      params.push(`%${search}%`);
-      const n = params.length;
-      conds.push(`(uc.full_name ILIKE $${n} OR uc.phone ILIKE $${n} OR c.customer_code ILIKE $${n})`);
+    const digits = phone ? normalizePhone(phone) : null;
+    if (phone) {
+      params.push(digits || String(phone).replace(/\D/g, ''));
+      conds.push(`${PHONE_DIGITS} = $${params.length}`);
     }
     if (customerType) { params.push(customerType); conds.push(`c.customer_type = $${params.length}`); }
     if (isActive !== undefined) { params.push(isActive); conds.push(`c.is_active = $${params.length}`); }
+    return { params, where: conds.join(' AND ') };
+  }
 
+  static async listCustomers(scope, { search, phone, customerType, isActive, limit = 50, offset = 0 } = {}) {
+    const { params, where } = this._filters(scope, { search, phone, customerType, isActive });
+    params.push(Math.min(Number(limit) || 50, 500));
+    params.push(Number(offset) || 0);
     const result = await SafeQuery.execute(
-      `SELECT COUNT(*) AS total
-       FROM sales.tenant_customers tc
-       JOIN sales.customers c ON c.user_uuid = tc.user_uuid
-       LEFT JOIN core.user_cache uc ON uc.uuid = c.user_uuid
-       WHERE ${conds.join(' AND ')}`,
+      `${SELECT_ROW},
+              ${TOTALS}
+       ${FROM}
+       WHERE ${where}
+       ORDER BY name NULLS LAST
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,
     );
+    return result.rows.map((r) => ({ ...r, total_orders: Number(r.total_orders || 0), total_amount: Number(r.total_amount || 0) }));
+  }
+
+  static async countCustomers(scope, filters = {}) {
+    const { params, where } = this._filters(scope, filters);
+    const result = await SafeQuery.execute(`SELECT COUNT(*) AS total ${FROM} WHERE ${where}`, params);
     return Number(result.rows[0]?.total || 0);
   }
 
-  static async getCustomer(tenantUuid, userUuid) {
-    if (!SecurityUtils.isValidUUID(userUuid)) {
-      const err = new Error('অবৈধ কাস্টমার UUID'); err.statusCode = 400; throw err;
-    }
+  static async getCustomer(scope, userUuid) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
+    if (!SecurityUtils.isValidUUID(userUuid)) throw fail(400, 'অবৈধ কাস্টমার UUID');
     const result = await SafeQuery.execute(
-      `SELECT c.user_uuid, c.customer_code, c.customer_type,
-              c.opening_balance, c.current_balance, c.credit_limit,
-              c.loyalty_points, c.notes, c.is_active,
-              uc.full_name AS name, uc.email, uc.phone, uc.avatar_url
-       FROM sales.tenant_customers tc
-       JOIN sales.customers c ON c.user_uuid = tc.user_uuid
-       LEFT JOIN core.user_cache uc ON uc.uuid = c.user_uuid
-       WHERE tc.tenant_uuid = $1 AND c.user_uuid = $2
+      `${SELECT_ROW}, ${CustomerDuesModel.dueExpression('tc')} AS due
+       ${FROM}
+       WHERE tc.tenant_uuid = $1 AND tc.business_uuid = $3 AND tc.user_uuid = $2
        LIMIT 1`,
-      [tenantUuid, userUuid],
+      [tenantUuid, userUuid, businessUuid],
     );
     return result.rows[0] || null;
   }
 
-  static async _generateCustomerCode(tenantUuid) {
-    const result = await SafeQuery.execute(
-      `SELECT COUNT(*) AS cnt
-       FROM sales.tenant_customers WHERE tenant_uuid = $1`,
-      [tenantUuid],
-    );
-    const n = Number(result.rows[0]?.cnt || 0) + 1;
-    return `CUS-${String(n).padStart(5, '0')}`;
-  }
-
-  static async createCustomer(tenantUuid, data = {}) {
-    const name = SecurityUtils.sanitizeString(data.name || '', { maxLength: 255 });
-    if (!name) { const err = new Error('কাস্টমারের নাম প্রয়োজন'); err.statusCode = 400; throw err; }
+  static async createCustomer(scope, data = {}, userId = null) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
+    const name = SecurityUtils.sanitizeString(String(data.name || '').trim(), { maxLength: 255 });
+    if (!name) throw fail(400, 'কাস্টমারের নাম প্রয়োজন');
+    const creditLimit = money(data.credit_limit, 'বাকির সীমা (credit_limit)') || 0;
+    const openingDue = money(data.opening_due ?? data.opening_balance, 'আগের বাকি (opening_due)') || 0;
+    const termDays = parseTermDays(data.payment_terms_days) ?? null;
+    const phone = data.phone ? SecurityUtils.sanitizePhone(String(data.phone)) : null;
+    const phoneDigits = phone ? normalizePhone(phone) : null;
+    const email = data.email ? SecurityUtils.sanitizeEmail(data.email) : null;
 
     return SafeQuery.transaction(async (client) => {
-      // Determine user_uuid: use provided one or generate a new local UUID
-      let userUuid = data.user_uuid && SecurityUtils.isValidUUID(data.user_uuid)
-        ? data.user_uuid
-        : null;
+      // One customer number and one phone per business: serialise customer creation for the business.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`sales.tenant_customers:${tenantUuid}:${businessUuid}`]);
 
-      if (!userUuid) {
-        // Create a minimal user_cache entry for a local customer
-        const newUuidRes = await client.query(`SELECT gen_random_uuid() AS uuid`);
-        userUuid = newUuidRes.rows[0].uuid;
+      let known = null; // the same person already a customer of another business of this owner
+      if (phoneDigits) {
+        const dupe = await client.query(
+          `SELECT tc.user_uuid FROM sales.tenant_customers tc
+           JOIN core.user_cache uc ON uc.user_uuid = tc.user_uuid
+           WHERE tc.tenant_uuid = $1 AND ${PHONE_DIGITS} = $2 AND tc.business_uuid = $3 LIMIT 1`,
+          [tenantUuid, phoneDigits, businessUuid],
+        );
+        if (dupe.rows.length) throw fail(409, 'এই ফোন নম্বরে এই দোকানে আগেই একজন গ্রাহক আছে');
+        const person = await client.query(
+          `SELECT tc.user_uuid FROM sales.tenant_customers tc
+           JOIN core.user_cache uc ON uc.user_uuid = tc.user_uuid
+           WHERE tc.tenant_uuid = $1 AND ${PHONE_DIGITS} = $2 LIMIT 1`,
+          [tenantUuid, phoneDigits],
+        );
+        known = person.rows[0] ? person.rows[0].user_uuid : null;
       }
 
-      // Upsert into core.user_cache
-      const email = data.email ? SecurityUtils.sanitizeEmail(data.email) : null;
-      const phone = data.phone ? SecurityUtils.sanitizePhone(data.phone) : null;
-      await client.query(
-        `INSERT INTO core.user_cache (uuid, full_name, email, phone)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (uuid) DO UPDATE
-         SET full_name = COALESCE(EXCLUDED.full_name, core.user_cache.full_name),
-             email = COALESCE(EXCLUDED.email, core.user_cache.email),
-             phone = COALESCE(EXCLUDED.phone, core.user_cache.phone),
-             updated_at = CURRENT_TIMESTAMP`,
-        [userUuid, name, email, phone],
-      );
+      const userUuid = known
+        || (data.user_uuid && SecurityUtils.isValidUUID(data.user_uuid) ? data.user_uuid : crypto.randomUUID());
 
-      const customerCode = data.customer_code
-        ? SecurityUtils.sanitizeString(data.customer_code, { maxLength: 50 })
-        : await this._generateCustomerCode(tenantUuid);
-
-      // Insert into sales.customers (upsert in case user already exists as customer globally)
-      await client.query(
-        `INSERT INTO sales.customers
-           (user_uuid, customer_code, customer_type, opening_balance, credit_limit, notes, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (user_uuid) DO NOTHING`,
-        [
-          userUuid,
-          customerCode,
-          data.customer_type || 'retail',
-          Number(data.opening_balance) || 0,
-          Number(data.credit_limit) || 0,
-          data.notes ? SecurityUtils.sanitizeString(data.notes, { maxLength: 1000 }) : null,
-          data.is_active !== undefined ? Boolean(data.is_active) : true,
-        ],
-      );
-
-      // Link to this tenant
-      await client.query(
-        `INSERT INTO sales.tenant_customers (tenant_uuid, user_uuid)
-         VALUES ($1, $2)
-         ON CONFLICT (tenant_uuid, user_uuid) DO NOTHING`,
-        [tenantUuid, userUuid],
-      );
-
-      const finalRes = await client.query(
-        `SELECT c.user_uuid, c.customer_code, c.customer_type,
-                c.opening_balance, c.current_balance, c.credit_limit,
-                c.loyalty_points, c.notes, c.is_active,
-                uc.full_name AS name, uc.email, uc.phone
-         FROM sales.customers c
-         LEFT JOIN core.user_cache uc ON uc.uuid = c.user_uuid
-         WHERE c.user_uuid = $1 LIMIT 1`,
-        [userUuid],
-      );
-      return finalRes.rows[0];
-    });
-  }
-
-  static async updateCustomer(tenantUuid, userUuid, data = {}) {
-    if (!SecurityUtils.isValidUUID(userUuid)) {
-      const err = new Error('অবৈধ কাস্টমার UUID'); err.statusCode = 400; throw err;
-    }
-
-    return SafeQuery.transaction(async (client) => {
-      // Verify customer belongs to this tenant
-      const check = await client.query(
-        `SELECT 1 FROM sales.tenant_customers WHERE tenant_uuid = $1 AND user_uuid = $2`,
-        [tenantUuid, userUuid],
-      );
-      if (!check.rowCount) { const err = new Error('কাস্টমার পাওয়া যায়নি'); err.statusCode = 404; throw err; }
-
-      // Update user_cache if name/email/phone provided
-      if (data.name || data.email || data.phone) {
-        const ucFields = []; const ucParams = [userUuid]; let ucIdx = 2;
-        if (data.name) { ucFields.push(`full_name = $${ucIdx++}`); ucParams.push(SecurityUtils.sanitizeString(data.name, { maxLength: 255 })); }
-        if (data.email) { ucFields.push(`email = $${ucIdx++}`); ucParams.push(SecurityUtils.sanitizeEmail(data.email)); }
-        if (data.phone) { ucFields.push(`phone = $${ucIdx++}`); ucParams.push(SecurityUtils.sanitizePhone(data.phone)); }
-        if (ucFields.length) {
-          ucFields.push('updated_at = CURRENT_TIMESTAMP');
-          await client.query(
-            `UPDATE core.user_cache SET ${ucFields.join(', ')} WHERE uuid = $1`,
-            ucParams,
-          );
-        }
-      }
-
-      // Update sales.customers
-      const cFields = []; const cParams = []; let cIdx = 1;
-      const cpush = (col, val) => { cFields.push(`${col} = $${cIdx++}`); cParams.push(val); };
-
-      if (data.customer_code !== undefined) cpush('customer_code', SecurityUtils.sanitizeString(data.customer_code, { maxLength: 50 }));
-      if (data.customer_type !== undefined) cpush('customer_type', data.customer_type);
-      if (data.opening_balance !== undefined) cpush('opening_balance', Number(data.opening_balance) || 0);
-      if (data.credit_limit !== undefined) cpush('credit_limit', Number(data.credit_limit) || 0);
-      if (data.notes !== undefined) cpush('notes', data.notes ? SecurityUtils.sanitizeString(data.notes, { maxLength: 1000 }) : null);
-      if (data.is_active !== undefined) cpush('is_active', Boolean(data.is_active));
-
-      if (cFields.length) {
-        cParams.push(userUuid);
+      // A known person keeps their own name/email; a new shop customer is created with what the shop typed.
+      if (!known) {
         await client.query(
-          `UPDATE sales.customers SET ${cFields.join(', ')} WHERE user_uuid = $${cIdx}`,
-          cParams,
+          `INSERT INTO core.user_cache (user_uuid, email, first_name, phone)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (user_uuid) DO NOTHING`,
+          [userUuid, email, name, phone],
         );
       }
 
-      const finalRes = await client.query(
-        `SELECT c.user_uuid, c.customer_code, c.customer_type,
-                c.opening_balance, c.current_balance, c.credit_limit,
-                c.loyalty_points, c.notes, c.is_active,
-                uc.full_name AS name, uc.email, uc.phone
-         FROM sales.customers c
-         LEFT JOIN core.user_cache uc ON uc.uuid = c.user_uuid
-         WHERE c.user_uuid = $1 LIMIT 1`,
-        [userUuid],
+      const count = await client.query(
+        'SELECT COUNT(*) AS cnt FROM sales.tenant_customers WHERE tenant_uuid = $1 AND business_uuid = $2',
+        [tenantUuid, businessUuid],
       );
-      return finalRes.rows[0] || null;
+      const customerCode = data.customer_code
+        ? SecurityUtils.sanitizeString(String(data.customer_code), { maxLength: 50 })
+        : `CUS-${String(Number(count.rows[0]?.cnt || 0) + 1).padStart(5, '0')}`;
+
+      await client.query(
+        `INSERT INTO sales.customers (user_uuid, customer_code, customer_type, notes, is_active)
+         VALUES ($1, $2, $3, $4, true)
+         ON CONFLICT (user_uuid) DO NOTHING`,
+        [
+          userUuid, customerCode, data.customer_type || 'retail',
+          data.notes ? SecurityUtils.sanitizeString(String(data.notes), { maxLength: 1000 }) : null,
+        ],
+      );
+
+      const link = await client.query(
+        `INSERT INTO sales.tenant_customers (tenant_uuid, business_uuid, user_uuid, credit_limit, opening_due, payment_terms_days)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (tenant_uuid, business_uuid, user_uuid) DO NOTHING`,
+        [tenantUuid, businessUuid, userUuid, creditLimit, openingDue, termDays],
+      );
+      // What they already owed goes into the books with them (only for tenants with accounting).
+      if (openingDue > 0 && link.rowCount) {
+        await Bookkeeper.recordCustomerOpeningDue(client, scope, {
+          customerUuid: userUuid, name, amount: openingDue, userId,
+        });
+      }
+
+      const final = await client.query(
+        `${SELECT_ROW}
+         ${FROM}
+         WHERE tc.tenant_uuid = $1 AND tc.business_uuid = $3 AND c.user_uuid = $2 LIMIT 1`,
+        [tenantUuid, userUuid, businessUuid],
+      );
+      return final.rows[0];
     });
   }
 
-  static async getPurchaseHistory(tenantUuid, userUuid, { limit = 20, offset = 0 } = {}) {
-    if (!SecurityUtils.isValidUUID(userUuid)) {
-      const err = new Error('অবৈধ কাস্টমার UUID'); err.statusCode = 400; throw err;
-    }
+  static async updateCustomer(scope, userUuid, data = {}) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
+    if (!SecurityUtils.isValidUUID(userUuid)) throw fail(400, 'অবৈধ কাস্টমার UUID');
+    const creditLimit = money(data.credit_limit, 'বাকির সীমা (credit_limit)');
+    const termDays = parseTermDays(data.payment_terms_days); // undefined = keep, null = no term
+
+    return SafeQuery.transaction(async (client) => {
+      const check = await client.query(
+        'SELECT 1 FROM sales.tenant_customers WHERE tenant_uuid = $1 AND business_uuid = $3 AND user_uuid = $2',
+        [tenantUuid, userUuid, businessUuid],
+      );
+      if (!check.rowCount) throw fail(404, 'কাস্টমার পাওয়া যায়নি');
+
+      // Name / phone belong to the person: a shop may only edit a shop-only customer (no email / Grameen login).
+      const fields = []; const params = [userUuid];
+      if (data.name) { params.push(SecurityUtils.sanitizeString(String(data.name).trim(), { maxLength: 255 })); fields.push(`first_name = $${params.length}`, 'last_name = NULL'); }
+      if (data.phone) { params.push(SecurityUtils.sanitizePhone(String(data.phone))); fields.push(`phone = $${params.length}`); }
+      if (fields.length) {
+        await client.query(
+          `UPDATE core.user_cache SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP
+           WHERE user_uuid = $1 AND email IS NULL`,
+          params,
+        );
+      }
+
+      if (creditLimit !== undefined) {
+        await client.query(
+          `UPDATE sales.tenant_customers SET credit_limit = $1, updated_at = CURRENT_TIMESTAMP
+           WHERE tenant_uuid = $2 AND business_uuid = $4 AND user_uuid = $3`,
+          [creditLimit, tenantUuid, userUuid, businessUuid],
+        );
+      }
+
+      if (termDays !== undefined) {
+        await client.query(
+          `UPDATE sales.tenant_customers SET payment_terms_days = $1, updated_at = CURRENT_TIMESTAMP
+           WHERE tenant_uuid = $2 AND business_uuid = $4 AND user_uuid = $3`,
+          [termDays, tenantUuid, userUuid, businessUuid],
+        );
+      }
+
+      const cFields = []; const cParams = [];
+      const cpush = (col, val) => { cParams.push(val); cFields.push(`${col} = $${cParams.length}`); };
+      if (data.customer_type !== undefined) cpush('customer_type', String(data.customer_type).slice(0, 50));
+      if (data.notes !== undefined) cpush('notes', data.notes ? SecurityUtils.sanitizeString(String(data.notes), { maxLength: 1000 }) : null);
+      if (cFields.length) {
+        cParams.push(userUuid);
+        await client.query(`UPDATE sales.customers SET ${cFields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE user_uuid = $${cParams.length}`, cParams);
+      }
+
+      const final = await client.query(
+        `${SELECT_ROW}
+         ${FROM}
+         WHERE tc.tenant_uuid = $1 AND tc.business_uuid = $3 AND c.user_uuid = $2 LIMIT 1`,
+        [tenantUuid, userUuid, businessUuid],
+      );
+      return final.rows[0] || null;
+    });
+  }
+
+  static async getPurchaseHistory(scope, userUuid, { limit = 20, offset = 0 } = {}) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
+    if (!SecurityUtils.isValidUUID(userUuid)) throw fail(400, 'অবৈধ কাস্টমার UUID');
     const result = await SafeQuery.execute(
-      `SELECT o.order_uuid, o.order_number, o.order_date, o.sale_type,
+      `SELECT o.order_uuid, o.order_number, o.order_date::text AS order_date, o.sale_type,
               o.subtotal, o.discount_amount, o.tax_amount, o.total_amount,
-              o.paid_amount, o.due_amount, o.status, o.payment_status,
+              o.paid_amount, o.due_amount, o.status, o.payment_status, o.payment_method,
               o.created_at,
-              COUNT(oi.id) AS item_count
+              (SELECT COUNT(oi.id)::int FROM sales.order_items oi WHERE oi.order_uuid = o.order_uuid) AS item_count
        FROM sales.orders o
-       LEFT JOIN sales.order_items oi ON oi.order_uuid = o.order_uuid
-       WHERE o.tenant_uuid = $1 AND o.user_uuid = $2
-       GROUP BY o.order_uuid, o.order_number, o.order_date, o.sale_type,
-                o.subtotal, o.discount_amount, o.tax_amount, o.total_amount,
-                o.paid_amount, o.due_amount, o.status, o.payment_status, o.created_at
+       WHERE o.tenant_uuid = $1 AND o.business_uuid = $5 AND o.customer_uuid = $2 AND ${isSaleSql('o')}
        ORDER BY o.created_at DESC
        LIMIT $3 OFFSET $4`,
-      [tenantUuid, userUuid, Math.min(Number(limit) || 20, 200), Number(offset) || 0],
+      [tenantUuid, userUuid, Math.min(Number(limit) || 20, 200), Number(offset) || 0, businessUuid],
     );
     return result.rows;
   }
 
-  static async getCustomerBalance(tenantUuid, userUuid) {
-    if (!SecurityUtils.isValidUUID(userUuid)) {
-      const err = new Error('অবৈধ কাস্টমার UUID'); err.statusCode = 400; throw err;
-    }
-    // Get balance from both current_balance in customers table and general_ledger via AR account
-    const result = await SafeQuery.execute(
-      `SELECT c.current_balance,
-              COALESCE(
-                (SELECT SUM(gl.debit_amount) - SUM(gl.credit_amount)
-                 FROM finance.customer_account_mapping cam
-                 JOIN finance.general_ledger gl ON gl.account_uuid = cam.account_receivable_uuid
-                 WHERE cam.tenant_uuid = $1 AND cam.user_uuid = $2 AND cam.is_active = true),
-                c.current_balance
-              ) AS ledger_balance
-       FROM sales.customers c
-       WHERE c.user_uuid = $2
-       LIMIT 1`,
-      [tenantUuid, userUuid],
-    );
-    return result.rows[0] || { current_balance: 0, ledger_balance: 0 };
+  /** What the customer owes this shop (same figure as halkhata). */
+  static async getCustomerBalance(scope, userUuid) {
+    const customer = await this.getCustomer(scope, userUuid);
+    if (!customer) throw fail(404, 'কাস্টমার পাওয়া যায়নি');
+    const due = Number(customer.due || 0);
+    return { due, current_balance: due, credit_limit: Number(customer.credit_limit || 0) };
   }
 }
 

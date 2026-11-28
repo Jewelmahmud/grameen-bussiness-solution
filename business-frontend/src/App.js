@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { BusinessProvider } from './business/BusinessContext';
 import { ModuleProvider } from './contexts/ModuleContext';
+import { PlanProvider } from './contexts/PlanContext';
 import { CartProvider } from './contexts/CartContext';
 import { LocationProvider } from './contexts/LocationContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -13,7 +15,6 @@ import Login from './pages/auth/Login';
 import Registration from './pages/auth/Registration';
 import VerifyAccount from './pages/auth/VerifyAccount';
 import InventoryDashboard from './pages/inventory/InventoryDashboard';
-import BusinessSetupForm from './pages/inventory/BusinessSetupForm';
 import BusinessSetupBlankPage from './pages/inventory/BusinessSetupBlankPage';
 import LandingPage from './pages/landing/LandingPage';
 
@@ -139,14 +140,8 @@ const AppContent = () => {
         <Route path="/verify" element={<VerifyAccount />} />
         
         {/* Business Setup Route - Standalone without dashboard layout */}
-        <Route 
-          path="/business/dashboard/setup" 
-          element={
-            <ProtectedRoute>
-              <BusinessSetupForm />
-            </ProtectedRoute>
-          } 
-        />
+        {/* Old setup form retired (owner decision 2026-11-20): one setup page */}
+        <Route path="/business/dashboard/setup" element={<Navigate to="/business/setup" replace />} />
         <Route 
           path="/business/setup" 
           element={
@@ -186,6 +181,18 @@ const AppContent = () => {
   );
 };
 
+// Reload the tenant's businesses whenever the signed-in user changes.
+const BusinessProviderForUser = ({ children }) => {
+  const { user } = useAuth();
+  return <BusinessProvider key={(user && user.id) || 'signed-out'}>{children}</BusinessProvider>;
+};
+
+// Reload the tenant's plan entitlements whenever the signed-in user changes.
+const PlanProviderForUser = ({ children }) => {
+  const { user } = useAuth();
+  return <PlanProvider key={(user && user.id) || 'signed-out'}>{children}</PlanProvider>;
+};
+
 function App() {
   // Setup axios interceptors on app mount
   useEffect(() => {
@@ -195,15 +202,19 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <AuthProvider>
-        <ModuleProvider>
-          <CartProvider>
-            <LocationProvider>
-              <Router>
-                <AppContent />
-              </Router>
-            </LocationProvider>
-          </CartProvider>
-        </ModuleProvider>
+        <BusinessProviderForUser>
+          <PlanProviderForUser>
+            <ModuleProvider>
+              <CartProvider>
+                <LocationProvider>
+                  <Router>
+                    <AppContent />
+                  </Router>
+                </LocationProvider>
+              </CartProvider>
+            </ModuleProvider>
+          </PlanProviderForUser>
+        </BusinessProviderForUser>
       </AuthProvider>
     </ThemeProvider>
   );

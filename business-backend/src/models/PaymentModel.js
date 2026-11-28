@@ -1,30 +1,46 @@
 const SafeQuery = require('../utils/safeQuery');
 const SecurityUtils = require('../utils/security');
+const BusinessScope = require('../utils/businessScope');
 
 /**
  * Payment Model - Handles payment-related database operations
  */
+/** Runs a query on a transaction client when given, else on the pool. */
+const runner = (client) => (client ? (sql, params) => client.query(sql, params) : (sql, params) => SafeQuery.execute(sql, params));
+
+/**
+ * The business a subscription payment is recorded under: the tenant's primary active business.
+ * (finance.payments and finance.payment_methods are per business; paying the platform is the tenant's
+ * own act, so it goes to the main business.) 400 when the tenant has none.
+ */
+const primaryBusiness = (tenantUuid, client) => BusinessScope.resolveBusiness(
+  tenantUuid,
+  null,
+  client || { query: (sql, params) => SafeQuery.execute(sql, params) },
+);
+
 class PaymentModel {
   /**
    * Ensure payment method exists for tenant
    * @param {string} tenantUuid - Tenant UUID
    * @returns {Promise<void>}
    */
-  static async ensurePaymentMethod(tenantUuid) {
+  static async ensurePaymentMethod(tenantUuid, client = null) {
     // Validate UUID
     if (!SecurityUtils.isValidUUID(tenantUuid)) {
       throw new Error('Invalid tenant UUID format');
     }
 
+    const businessUuid = await primaryBusiness(tenantUuid, client);
     const query = `
-      INSERT INTO finance.payment_methods (payment_method_uuid, tenant_uuid, name, type, is_active)
-      SELECT gen_random_uuid(), $1, 'SSLCommerz', 'mobile_banking', true
+      INSERT INTO finance.payment_methods (payment_method_uuid, tenant_uuid, business_uuid, name, type, is_active)
+      SELECT gen_random_uuid(), $1, $2, 'SSLCommerz', 'mobile_banking', true
       WHERE NOT EXISTS (
-        SELECT 1 FROM finance.payment_methods WHERE tenant_uuid = $1 AND type = 'mobile_banking'
+        SELECT 1 FROM finance.payment_methods WHERE tenant_uuid = $1 AND business_uuid = $2 AND type = 'mobile_banking'
       )
     `;
-    
-    await SafeQuery.execute(query, [tenantUuid]);
+
+    await runner(client)(query, [tenantUuid, businessUuid]);
   }
 
   /**
@@ -32,20 +48,21 @@ class PaymentModel {
    * @param {string} tenantUuid - Tenant UUID
    * @returns {Promise<string|null>}
    */
-  static async getPaymentMethodUuid(tenantUuid) {
+  static async getPaymentMethodUuid(tenantUuid, client = null) {
     // Validate UUID
     if (!SecurityUtils.isValidUUID(tenantUuid)) {
       throw new Error('Invalid tenant UUID format');
     }
 
+    const businessUuid = await primaryBusiness(tenantUuid, client);
     const query = `
-      SELECT payment_method_uuid 
-      FROM finance.payment_methods 
-      WHERE tenant_uuid = $1 AND type = 'mobile_banking' AND is_active = true
+      SELECT payment_method_uuid
+      FROM finance.payment_methods
+      WHERE tenant_uuid = $1 AND business_uuid = $2 AND type = 'mobile_banking' AND is_active = true
       LIMIT 1
     `;
-    
-    const result = await SafeQuery.execute(query, [tenantUuid]);
+
+    const result = await runner(client)(query, [tenantUuid, businessUuid]);
     return result.rows[0]?.payment_method_uuid || null;
   }
 
@@ -60,7 +77,7 @@ class PaymentModel {
    * @param {string} paymentData.paymentMethodUuid - Payment method UUID
    * @returns {Promise<Object>}
    */
-  static async createPayment(paymentData) {
+  static async createPayment(paymentData, client = null) {
     const {
       tenantUuid,
       paymentNumber,
@@ -95,26 +112,28 @@ class PaymentModel {
       throw new Error('Invalid payment amount');
     }
 
+    const businessUuid = await primaryBusiness(tenantUuid, client);
     const query = `
       INSERT INTO finance.payments (
         payment_uuid, tenant_uuid, payment_number, payment_type,
         reference_type, reference_uuid, payment_date, amount,
-        payment_method_uuid, transaction_id, notes
+        payment_method_uuid, transaction_id, notes, business_uuid
       ) VALUES (
         gen_random_uuid(), $1, $2, 'subscription',
         'subscription', $3, CURRENT_DATE, $4,
-        $5, $6, 'SSLCommerz payment for subscription'
+        $5, $6, 'SSLCommerz payment for subscription', $7
       )
       RETURNING *
     `;
-    
-    const result = await SafeQuery.execute(query, [
+
+    const result = await runner(client)(query, [
       tenantUuid,
       sanitizedPaymentNumber,
       referenceUuid,
       validatedAmount,
       paymentMethodUuid,
-      sanitizedTransactionId
+      sanitizedTransactionId,
+      businessUuid
     ]);
     
     return result.rows[0];

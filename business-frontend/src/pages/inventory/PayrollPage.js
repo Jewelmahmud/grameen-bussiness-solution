@@ -41,6 +41,7 @@ import {
   Pending as PendingIcon,
   AccountBalance as AccountBalanceIcon
 } from '@mui/icons-material';
+import { hrApi } from '../../services/ErpApiService';
 
 const PayrollPage = () => {
   const [payrolls, setPayrolls] = useState([]);
@@ -55,150 +56,45 @@ const PayrollPage = () => {
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
 
-  // Mock payroll data
+  const normalizePayroll = (p) => ({
+    id: p.payroll_run_uuid || p.payroll_item_uuid,
+    payroll_run_uuid: p.payroll_run_uuid,
+    payrollNumber: p.run_reference || p.payroll_number || '',
+    employeeId: p.employee_code || '',
+    employeeName: p.employee_name || p.full_name || '',
+    month: p.pay_period_start ? p.pay_period_start.slice(0, 7) : '',
+    monthName: p.pay_period_start ? new Date(p.pay_period_start).toLocaleDateString('bn-BD', { year: 'numeric', month: 'long' }) : '',
+    basicSalary: Number(p.basic_salary || 0),
+    allowances: Number(p.total_allowances || p.allowances || 0),
+    deductions: Number(p.total_deductions || p.deductions || 0),
+    overtime: Number(p.overtime_amount || p.overtime || 0),
+    netSalary: Number(p.net_salary || p.gross_salary || 0),
+    status: p.status || 'pending',
+    paymentDate: p.processed_at ? p.processed_at.slice(0, 10) : null,
+    paymentMethod: p.payment_method || null,
+    remarks: p.notes || '',
+  });
+
   useEffect(() => {
-    const mockPayrolls = [
-      {
-        id: 1,
-        payrollNumber: 'PAY-2024-01-001',
-        employeeId: 'EMP-001',
-        employeeName: 'আব্দুল করিম',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 20000,
-        allowances: 3000,
-        deductions: 2000,
-        overtime: 2000,
-        netSalary: 23000,
-        status: 'paid',
-        paymentDate: '2024-02-05',
-        paymentMethod: 'bank_transfer',
-        remarks: 'সম্পূর্ণ পরিশোধিত'
-      },
-      {
-        id: 2,
-        payrollNumber: 'PAY-2024-01-002',
-        employeeId: 'EMP-002',
-        employeeName: 'রহিম উদ্দিন',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 30000,
-        allowances: 4000,
-        deductions: 2500,
-        overtime: 1000,
-        netSalary: 32500,
-        status: 'paid',
-        paymentDate: '2024-02-05',
-        paymentMethod: 'bank_transfer',
-        remarks: 'সম্পূর্ণ পরিশোধিত'
-      },
-      {
-        id: 3,
-        payrollNumber: 'PAY-2024-01-003',
-        employeeId: 'EMP-003',
-        employeeName: 'ফাতেমা বেগম',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 25000,
-        allowances: 3500,
-        deductions: 2000,
-        overtime: 1500,
-        netSalary: 28000,
-        status: 'paid',
-        paymentDate: '2024-02-05',
-        paymentMethod: 'cash',
-        remarks: 'সম্পূর্ণ পরিশোধিত'
-      },
-      {
-        id: 4,
-        payrollNumber: 'PAY-2024-01-004',
-        employeeId: 'EMP-004',
-        employeeName: 'করিম উদ্দিন',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 15000,
-        allowances: 3000,
-        deductions: 1000,
-        overtime: 2000,
-        netSalary: 19000,
-        status: 'pending',
-        paymentDate: null,
-        paymentMethod: null,
-        remarks: 'অপেক্ষমাণ'
-      },
-      {
-        id: 5,
-        payrollNumber: 'PAY-2024-01-005',
-        employeeId: 'EMP-005',
-        employeeName: 'মহম্মদ আলী',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 35000,
-        allowances: 5000,
-        deductions: 3000,
-        overtime: 0,
-        netSalary: 37000,
-        status: 'paid',
-        paymentDate: '2024-02-05',
-        paymentMethod: 'bank_transfer',
-        remarks: 'সম্পূর্ণ পরিশোধিত'
-      },
-      {
-        id: 6,
-        payrollNumber: 'PAY-2024-01-006',
-        employeeId: 'EMP-006',
-        employeeName: 'আয়েশা খাতুন',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 18000,
-        allowances: 2500,
-        deductions: 1500,
-        overtime: 0,
-        netSalary: 19000,
-        status: 'pending',
-        paymentDate: null,
-        paymentMethod: null,
-        remarks: 'ছুটিতে থাকায় বিলম্ব'
-      },
-      {
-        id: 7,
-        payrollNumber: 'PAY-2024-01-007',
-        employeeId: 'EMP-007',
-        employeeName: 'ইকবাল আহমেদ',
-        month: '2024-01',
-        monthName: 'জানুয়ারি ২০২৪',
-        basicSalary: 28000,
-        allowances: 4000,
-        deductions: 2000,
-        overtime: 0,
-        netSalary: 30000,
-        status: 'paid',
-        paymentDate: '2024-02-05',
-        paymentMethod: 'bank_transfer',
-        remarks: 'সম্পূর্ণ পরিশোধিত'
-      },
-      {
-        id: 8,
-        payrollNumber: 'PAY-2024-02-001',
-        employeeId: 'EMP-001',
-        employeeName: 'আব্দুল করিম',
-        month: '2024-02',
-        monthName: 'ফেব্রুয়ারি ২০২৪',
-        basicSalary: 20000,
-        allowances: 3000,
-        deductions: 2000,
-        overtime: 1000,
-        netSalary: 22000,
-        status: 'pending',
-        paymentDate: null,
-        paymentMethod: null,
-        remarks: 'অপেক্ষমাণ'
+    const fetchPayroll = async () => {
+      try {
+        const runs = await hrApi.listPayrollRuns();
+        const runList = Array.isArray(runs) ? runs : [];
+        if (runList.length === 0) { setPayrolls([]); setFilteredPayrolls([]); return; }
+        // Fetch items from the most recent run for detailed view
+        const latestRun = runList[0];
+        const items = await hrApi.getPayrollItems(latestRun.payroll_run_uuid).catch(() => []);
+        const normalized = (Array.isArray(items) ? items : []).map(item =>
+          normalizePayroll({ ...item, payroll_run_uuid: latestRun.payroll_run_uuid, ...latestRun })
+        );
+        setPayrolls(normalized);
+        setFilteredPayrolls(normalized);
+      } catch (err) {
+        console.error('Payroll load error:', err);
       }
-    ];
-    
-    setPayrolls(mockPayrolls);
-    setFilteredPayrolls(mockPayrolls);
-  }, []);
+    };
+    fetchPayroll();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filter payrolls based on search and filters
   useEffect(() => {

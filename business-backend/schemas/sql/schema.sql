@@ -1023,7 +1023,8 @@ CREATE TABLE catalog.products (
     has_warranty BOOLEAN DEFAULT false,
     warranty_period INT,
     warranty_type VARCHAR(50),
-    
+    requires_serial BOOLEAN DEFAULT false, -- serial / IMEI needed per unit at sale
+
     -- Media
     primary_image_url VARCHAR(500),
     online_description TEXT,               -- Optional: description for online listing (HTML/long form)
@@ -1948,9 +1949,13 @@ CREATE TABLE warranty.warranties (
     warranty_number VARCHAR(50) NOT NULL,
     order_uuid UUID NOT NULL,
     order_item_id BIGINT,
-    user_uuid UUID,
+    customer_uuid UUID,
+    customer_name VARCHAR(255),
+    customer_phone VARCHAR(30), -- last 10 digits, for lookup
     product_uuid UUID NOT NULL,
     variant_uuid UUID,
+    serial_number VARCHAR(100),
+    imei VARCHAR(20),
     warranty_type VARCHAR(50) NOT NULL,
     warranty_period INT NOT NULL,
     start_date DATE NOT NULL,
@@ -1970,7 +1975,7 @@ CREATE TABLE warranty.claims (
     tenant_uuid UUID NOT NULL,
     claim_number VARCHAR(50) NOT NULL,
     warranty_uuid UUID NOT NULL REFERENCES warranty.warranties(warranty_uuid) ON DELETE RESTRICT,
-    user_uuid UUID,
+    customer_uuid UUID,
     product_uuid UUID NOT NULL,
     claim_date DATE NOT NULL,
     issue_description TEXT NOT NULL,
@@ -2830,22 +2835,19 @@ FROM finance.journal_entries;
 
 -- HR Module API
 CREATE VIEW hr.api_employees AS
-SELECT 
-    e.user_uuid,
+SELECT
+    e.employee_uuid,
     e.tenant_uuid,
-    e.employee_id,
-    uc.first_name,
-    uc.last_name,
+    e.employee_code,
+    e.name,
+    e.designation,
     e.department_uuid,
-    e.position_uuid,
     e.status
-FROM hr.employees e
-JOIN core.user_cache uc
-  ON uc.user_uuid = e.user_uuid;
+FROM hr.employees e;
 
 -- Payroll Module API
 CREATE VIEW payroll.api_payroll_records AS
-SELECT payroll_uuid, tenant_uuid, payroll_number, period_uuid, user_uuid, 
+SELECT payroll_uuid, tenant_uuid, payroll_number, period_uuid, employee_uuid,
        net_salary, payment_status, status
 FROM payroll.payroll_records;
 
@@ -2945,6 +2947,11 @@ CREATE INDEX IF NOT EXISTS idx_payments_reference ON finance.payments(reference_
 -- Warranty module indexes
 CREATE INDEX IF NOT EXISTS idx_warranties_uuid ON warranty.warranties(warranty_uuid);
 CREATE INDEX IF NOT EXISTS idx_warranties_expiry ON warranty.warranties(expiry_date, status);
+CREATE INDEX IF NOT EXISTS idx_warranties_serial ON warranty.warranties(tenant_uuid, serial_number);
+CREATE INDEX IF NOT EXISTS idx_warranties_imei ON warranty.warranties(tenant_uuid, imei);
+CREATE INDEX IF NOT EXISTS idx_warranties_phone ON warranty.warranties(tenant_uuid, customer_phone);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_warranties_active_imei ON warranty.warranties(tenant_uuid, imei)
+    WHERE imei IS NOT NULL AND status = 'active';
 
 -- Accounting module indexes (already added above in module definition)
 -- Halkhata module indexes (already added above in module definition, part of finance)
@@ -3126,7 +3133,10 @@ FOR EACH ROW EXECUTE FUNCTION sales.publish_order_completed();
 -- use the auth/location API. No local verification queries for removed core.* geo tables.
 
 -- Business types - Comprehensive list for Bangladesh market (Multilingual: English & Bengali)
-INSERT INTO business.business_types (id, name, name_bn, description, description_bn, icon, is_active) VALUES
+-- Ids come from the sequence (the farming list above already uses the low ids).
+-- Names already seeded above keep their row and gain this list's description and icon.
+INSERT INTO business.business_types (name, name_bn, description, description_bn, icon, is_active)
+SELECT name, name_bn, description, description_bn, icon, is_active FROM (VALUES
 -- Food & Grocery
 (1, 'Grocery Store', 'মুদি দোকান', 'Food, beverages, and household items', 'খাদ্য, পানীয় এবং গৃহস্থালির জিনিসপত্র', 'grocery', true),
 (2, 'Supermarket', 'সুপারমার্কেট', 'Large grocery store with wide variety of products', 'বিভিন্ন ধরনের পণ্যের বিশাল দোকান', 'supermarket', true),
@@ -3215,7 +3225,13 @@ INSERT INTO business.business_types (id, name, name_bn, description, description
 (61, 'General Store', 'সাধারণ দোকান', 'Mixed general merchandise', 'মিশ্র সাধারণ পণ্য', 'general', true),
 (62, 'Department Store', 'ডিপার্টমেন্ট স্টোর', 'Large retail store with multiple departments', 'বিভিন্ন বিভাগ সহ বড় খুচরা দোকান', 'department', true),
 (63, 'Wholesale Store', 'পাইকারি দোকান', 'Bulk and wholesale products', 'পাইকারি ও বাল্ক পণ্য', 'wholesale', true),
-(64, 'Convenience Store', 'কনভেনিয়েন্স স্টোর', 'Small convenience store', 'ছোট সুবিধাজনক দোকান', 'convenience', true);
+(64, 'Convenience Store', 'কনভেনিয়েন্স স্টোর', 'Small convenience store', 'ছোট সুবিধাজনক দোকান', 'convenience', true)
+) AS v(id, name, name_bn, description, description_bn, icon, is_active)
+ORDER BY v.id
+ON CONFLICT (name) DO UPDATE SET
+    description = COALESCE(business.business_types.description, EXCLUDED.description),
+    description_bn = COALESCE(business.business_types.description_bn, EXCLUDED.description_bn),
+    icon = COALESCE(business.business_types.icon, EXCLUDED.icon);
 
 -- Note: Permissions are managed by external auth server
 -- This system validates permissions from JWT token claims

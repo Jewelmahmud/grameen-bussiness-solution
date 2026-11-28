@@ -14,7 +14,13 @@ import {
 import { styled } from '@mui/material/styles';
 import InventoryIcon from '@mui/icons-material/Inventory';
 import axios from 'axios';
-import { getApiBaseUrl, getAuthApiBaseUrl } from '../../config/api';
+import { useNavigate } from 'react-router-dom';
+import { getApiBaseUrl } from '../../config/api';
+import useAddressLevels from '../../location/useAddressLevels';
+import { buildOnboardingPayload, rememberOnboarding, validateSetupForm } from '../../onboarding/onboarding';
+import IndustrySelector from '../../industry/IndustrySelector';
+import { fetchIndustries } from '../../industry/industryApi';
+import { findTypeSelection, getSelectedIndustry, getWebsiteLanguage, groupsFromCatalog, saveSelectedIndustry } from '../../industry/industryData';
 
 const initialForm = {
   tenant_uuid: '',
@@ -204,29 +210,54 @@ const DottedPattern = styled(Box)(() => ({
 }));
 
 const BusinessSetupBlankPage = () => {
+  const navigate = useNavigate();
   const [form, setForm] = useState(initialForm);
   const [activeStep, setActiveStep] = useState(0);
-  const [countries, setCountries] = useState([]);
-  const [divisions, setDivisions] = useState([]);
-  const [districts, setDistricts] = useState([]);
-  const [upazilas, setUpazilas] = useState([]);
-  const [unions, setUnions] = useState([]);
-  const [villages, setVillages] = useState([]);
   const [businessTypes, setBusinessTypes] = useState([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [industryCatalog, setIndustryCatalog] = useState(null);
+  const [industrySelection, setIndustrySelection] = useState(() => getSelectedIndustry());
+  const [siteLang, setSiteLang] = useState(() => getWebsiteLanguage());
   const [submitError, setSubmitError] = useState('');
+  const hasIndustryCatalog = groupsFromCatalog(industryCatalog).length > 0;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncLang = () => setSiteLang(getWebsiteLanguage());
+    const onStorage = (e) => { if (!e.key || e.key === 'preferredLanguage') syncLang(); };
+    window.addEventListener('preferredLanguageChanged', syncLang);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('preferredLanguageChanged', syncLang);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const switchSiteLanguage = (code) => {
+    setSiteLang(code);
+    try {
+      localStorage.setItem('preferredLanguage', code);
+    } catch {
+      /* storage unavailable */
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('preferredLanguageChanged'));
+    }
+  };
 
   const apiBaseUrl = getApiBaseUrl();
-  const authBaseUrl = getAuthApiBaseUrl();
 
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem('accessToken');
-    return token
-      ? {
-          Authorization: `Bearer ${token}`,
-        }
-      : {};
-  };
+  // Address lists (country > division > district > upazila > union > ward) from the auth server
+  const address = useAddressLevels({
+    countryCode: form.country_code,
+    parentIds: [
+      form.location_level_1_id,
+      form.location_level_2_id,
+      form.location_level_3_id,
+      form.location_level_4_id,
+    ],
+  });
+  const { countries } = address;
+  const [divisions, districts, upazilas, unions, villages] = address.options;
 
   const steps = [
     { label: 'ব্যবসার তথ্য' },
@@ -270,90 +301,24 @@ const BusinessSetupBlankPage = () => {
 
     // Step 0: create business first
     if (activeStep === 0) {
-      const tenantUuid = localStorage.getItem('tenant_uuid');
-      const token = localStorage.getItem('accessToken');
-
-      const errors = [];
-      if (!tenantUuid) errors.push('tenant_uuid অনুপস্থিত। আবার লগইন করুন।');
-      if (!form.business_type_uuid) errors.push('বিজনেস টাইপ নির্বাচন করুন।');
-      if (!form.business_name) errors.push('বাংলা বিজনেস নাম দিন।');
-      if (!form.name) errors.push('ইংরেজি বিজনেস নাম দিন।');
-      if (!form.phone) errors.push('মোবাইল নম্বর দিন।');
-      if (!form.email) errors.push('ইমেইল দিন।');
-
+      // One request creates tenant + business + main warehouse + modules (POST /onboarding/business).
+      const errors = validateSetupForm(form);
       if (errors.length) {
         setSubmitError(errors.join(' '));
         return;
       }
+      const token = localStorage.getItem('accessToken');
+      const payload = buildOnboardingPayload(form, localStorage.getItem('selectedPlan'));
 
-      // Prepare payload
-      const code =
-        form.code && form.code.length <= 4
-          ? form.code
-          : (() => {
-              const cleaned = (form.name || form.business_name || '')
-                .toString()
-                .toUpperCase()
-                .replace(/[^A-Z0-9]/g, '');
-              let c = cleaned.slice(0, 4);
-              if (!c) c = 'BIZ1';
-              if (c.length < 4) c = c.padEnd(4, '1').slice(0, 4);
-              return c;
-            })();
-
-      const payload = {
-        tenant_uuid: tenantUuid,
-        business_type_uuid: form.business_type_uuid,
-        business_name: form.business_name,
-        business_name_en: form.name,
-        code,
-        logo_url: form.logo_url || undefined,
-        domain: form.domain || undefined,
-        company_id: form.company_id || undefined,
-        address: form.address || '',
-        country_code: form.country_code || undefined,
-        location_level_1_id: form.location_level_1_id || null,
-        location_level_2_id: form.location_level_2_id || null,
-        location_level_3_id: form.location_level_3_id || null,
-        location_level_4_id: form.location_level_4_id || null,
-        location_level_5_id: form.location_level_5_id || null,
-        location_level_6_id: form.location_level_6_id || null,
-        location_level_7_id: form.location_level_7_id || null,
-        location_rank: form.location_rank || 1,
-        postal_code: form.postal_code || '',
-        phone: form.phone,
-        email: form.email,
-        manager_uuid: form.manager_uuid || undefined,
-        tin_number: form.tin_number || undefined,
-        trade_license: form.trade_license || undefined,
-        opening_time: form.opening_time
-          ? `${form.opening_time}:00`
-          : undefined,
-        closing_time: form.closing_time
-          ? `${form.closing_time}:00`
-          : undefined,
-        enable_pos: true,
-        is_active: true,
-        is_primary: true,
-        is_personal_website_enabled: form.is_personal_website_enabled,
-        is_marketplace_enabled: form.is_marketplace_enabled,
-      };
-
-      setSubmitting(true);
       try {
-        const headers = {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        };
-        const response = await axios.post(
-          `${apiBaseUrl}/admin/businesses`,
-          payload,
-          { headers }
-        );
+        const response = await axios.post(`${apiBaseUrl}/onboarding/business`, payload, {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
         const data = response.data?.data ?? response.data;
-        if (data?.business_uuid) {
-          localStorage.setItem('business_uuid', data.business_uuid);
-        }
+        if (data?.business_uuid) rememberOnboarding(data);
         // Move to next step on success
         setActiveStep((prev) => Math.min(prev + 1, 2));
       } catch (err) {
@@ -362,17 +327,16 @@ const BusinessSetupBlankPage = () => {
           err?.message ||
           'ব্যবসা তৈরি করতে সমস্যা হয়েছে।';
         setSubmitError(msg);
-      } finally {
-        setSubmitting(false);
       }
       return;
     }
 
-    // Later steps: just advance for now
+    // Later steps: just advance for now; the last one opens the dashboard
     if (activeStep < steps.length - 1) {
       setActiveStep((prev) => prev + 1);
       return;
     }
+    navigate('/business/dashboard');
   };
 
   // Prefill phone and email from logged-in user (from token/localStorage)
@@ -394,210 +358,69 @@ const BusinessSetupBlankPage = () => {
     }
   }, []);
 
-  // Load countries on first mount
+  // Load 3-step industry taxonomy catalog; fall back to legacy flat business-types when unavailable/empty
   useEffect(() => {
-    const fetchCountries = async () => {
+    let active = true;
+    const loadTypes = async () => {
       try {
-        const response = await axios.get(
-          `${authBaseUrl}/locations/countries`,
-          { headers: getAuthHeaders() }
-        );
-        const data = response.data?.data ?? [];
-        setCountries(data);
-      } catch (err) {
-        console.error('Failed to load countries', err);
+        const catalog = await fetchIndustries(axios, apiBaseUrl);
+        if (!active) return;
+        if (groupsFromCatalog(catalog).length > 0) {
+          setIndustryCatalog(catalog);
+          const stored = getSelectedIndustry();
+          const matched = stored?.businessTypeUuid ? findTypeSelection(catalog, stored.businessTypeUuid) : null;
+          if (matched) {
+            setIndustrySelection(matched);
+            setForm((prev) => (prev.business_type_uuid ? prev : { ...prev, business_type_uuid: matched.businessTypeUuid }));
+          }
+          return;
+        }
+      } catch {
+        // Fallback below
       }
-    };
-
-    fetchCountries();
-  }, [authBaseUrl]);
-
-  // Load business types from main server
-  useEffect(() => {
-    const fetchBusinessTypes = async () => {
       try {
         const token = localStorage.getItem('accessToken');
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        // limit=0 → all types (the API pages 20 at a time by default)
         const response = await axios.get(`${apiBaseUrl}/business-types`, {
           headers,
+          params: { limit: 0 },
         });
-        const data = response.data?.data ?? [];
-        setBusinessTypes(data);
+        if (!active) return;
+        setBusinessTypes(response.data?.data ?? []);
       } catch (err) {
         console.error('Failed to load business types', err);
       }
     };
 
-    fetchBusinessTypes();
+    loadTypes();
+    return () => { active = false; };
   }, [apiBaseUrl]);
 
-  const handleCountrySelect = async (event) => {
+  // Choosing a level clears the ones below it; the lists reload from the auth server (useAddressLevels).
+  const CLEAR_FROM = [
+    'location_level_1_id', 'location_level_2_id', 'location_level_3_id', 'location_level_4_id',
+    'location_level_5_id', 'location_level_6_id', 'location_level_7_id',
+  ];
+  const selectLevel = (levelIndex, id) => setForm((prev) => {
+    const next = { ...prev, [CLEAR_FROM[levelIndex]]: id };
+    CLEAR_FROM.slice(levelIndex + 1).forEach((field) => { next[field] = ''; });
+    return next;
+  });
+
+  const handleCountrySelect = (event) => {
     const countryCode = event.target.value;
-    setForm((prev) => ({
-      ...prev,
-      country_code: countryCode,
-      location_level_1_id: '',
-      location_level_2_id: '',
-      location_level_3_id: '',
-      location_level_4_id: '',
-      location_level_5_id: '',
-      location_level_6_id: '',
-      location_level_7_id: '',
-    }));
-    setDivisions([]);
-    setDistricts([]);
-    setUpazilas([]);
-    setUnions([]);
-    setVillages([]);
-
-    if (!countryCode) return;
-
-    try {
-      const response = await axios.get(
-        `${authBaseUrl}/locations`,
-        {
-          params: { typeName: 'division', countryCode },
-          headers: getAuthHeaders(),
-        }
-      );
-      const data = response.data?.data ?? [];
-      setDivisions(data);
-    } catch (err) {
-      console.error('Failed to load divisions', err);
-    }
+    setForm((prev) => {
+      const next = { ...prev, country_code: countryCode };
+      CLEAR_FROM.forEach((field) => { next[field] = ''; });
+      return next;
+    });
   };
-
-  const handleDivisionSelect = async (event) => {
-    const divisionId = event.target.value;
-    setForm((prev) => ({
-      ...prev,
-      location_level_1_id: divisionId,
-      location_level_2_id: '',
-      location_level_3_id: '',
-      location_level_4_id: '',
-      location_level_5_id: '',
-      location_level_6_id: '',
-      location_level_7_id: '',
-    }));
-    setDistricts([]);
-    setUpazilas([]);
-    setUnions([]);
-    setVillages([]);
-
-    if (!divisionId) return;
-
-    try {
-      const response = await axios.get(
-        `${authBaseUrl}/locations`,
-        {
-          params: { parentId: divisionId },
-          headers: getAuthHeaders(),
-        }
-      );
-      const data = response.data?.data ?? [];
-      setDistricts(data);
-    } catch (err) {
-      console.error('Failed to load districts', err);
-    }
-  };
-
-  const handleDistrictSelect = async (event) => {
-    const districtId = event.target.value;
-    setForm((prev) => ({
-      ...prev,
-      location_level_2_id: districtId,
-      location_level_3_id: '',
-      location_level_4_id: '',
-      location_level_5_id: '',
-      location_level_6_id: '',
-      location_level_7_id: '',
-    }));
-    setUpazilas([]);
-    setUnions([]);
-    setVillages([]);
-
-    if (!districtId) return;
-
-    try {
-      const response = await axios.get(
-        `${authBaseUrl}/locations`,
-        {
-          params: { parentId: districtId },
-          headers: getAuthHeaders(),
-        }
-      );
-      const data = response.data?.data ?? [];
-      setUpazilas(data);
-    } catch (err) {
-      console.error('Failed to load upazilas', err);
-    }
-  };
-
-  const handleUpazilaSelect = async (event) => {
-    const upazilaId = event.target.value;
-    setForm((prev) => ({
-      ...prev,
-      location_level_3_id: upazilaId,
-      location_level_4_id: '',
-      location_level_5_id: '',
-      location_level_6_id: '',
-      location_level_7_id: '',
-    }));
-    setUnions([]);
-    setVillages([]);
-
-    if (!upazilaId) return;
-
-    try {
-      const response = await axios.get(
-        `${authBaseUrl}/locations`,
-        {
-          params: { parentId: upazilaId },
-          headers: getAuthHeaders(),
-        }
-      );
-      const data = response.data?.data ?? [];
-      setUnions(data);
-    } catch (err) {
-      console.error('Failed to load unions', err);
-    }
-  };
-
-  const handleUnionSelect = async (event) => {
-    const unionId = event.target.value;
-    setForm((prev) => ({
-      ...prev,
-      location_level_4_id: unionId,
-      location_level_5_id: '',
-      location_level_6_id: '',
-      location_level_7_id: '',
-    }));
-    setVillages([]);
-
-    if (!unionId) return;
-
-    try {
-      const response = await axios.get(
-        `${authBaseUrl}/locations`,
-        {
-          params: { parentId: unionId },
-          headers: getAuthHeaders(),
-        }
-      );
-      const data = response.data?.data ?? [];
-      setVillages(data);
-    } catch (err) {
-      console.error('Failed to load villages', err);
-    }
-  };
-
-  const handleVillageSelect = (event) => {
-    const villageId = event.target.value;
-    setForm((prev) => ({
-      ...prev,
-      location_level_5_id: villageId,
-    }));
-  };
+  const handleDivisionSelect = (event) => selectLevel(0, event.target.value);
+  const handleDistrictSelect = (event) => selectLevel(1, event.target.value);
+  const handleUpazilaSelect = (event) => selectLevel(2, event.target.value);
+  const handleUnionSelect = (event) => selectLevel(3, event.target.value);
+  const handleVillageSelect = (event) => selectLevel(4, event.target.value);
 
   return (
     <PageWrapper>
@@ -629,42 +452,88 @@ const BusinessSetupBlankPage = () => {
       />
 
       <FormCard>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-          <Box
-            sx={{
-              width: 40,
-              height: 40,
-              borderRadius: 4,
-              background:
-                'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              mr: 1.5,
-            }}
-          >
-            <InventoryIcon sx={{ color: 'white' }} />
-          </Box>
-          <Box>
-            <Typography
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            <Box
               sx={{
-                fontWeight: 800,
-                letterSpacing: '.02em',
-                fontSize: '1.25rem',
+                width: 40,
+                height: 40,
+                borderRadius: 4,
                 background:
                   'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mr: 1.5,
               }}
             >
-              গ্রামীণ ব্যবসা
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{ color: '#64748b', mt: 0.25 }}
-            >
-              প্রথমবারের মতো ব্যবসা সেটআপ করুন
-            </Typography>
+              <InventoryIcon sx={{ color: 'white' }} />
+            </Box>
+            <Box>
+              <Typography
+                sx={{
+                  fontWeight: 800,
+                  letterSpacing: '.02em',
+                  fontSize: '1.25rem',
+                  background:
+                    'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                }}
+              >
+                গ্রামীণ ব্যবসা
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ color: '#64748b', mt: 0.25 }}
+              >
+                প্রথমবারের মতো ব্যবসা সেটআপ করুন
+              </Typography>
+            </Box>
+          </Box>
+
+          <Box
+            role="group"
+            aria-label="ভাষা পরিবর্তন"
+            sx={{
+              display: 'inline-flex',
+              border: '1px solid #cbd5e1',
+              borderRadius: '6px',
+              p: '2px',
+              bgcolor: '#f8fafc',
+              flexShrink: 0,
+            }}
+          >
+            {[
+              { code: 'bn', label: 'বাং' },
+              { code: 'en', label: 'EN' },
+            ].map((item) => {
+              const active = siteLang === item.code;
+              return (
+                <Button
+                  key={item.code}
+                  size="small"
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => switchSiteLanguage(item.code)}
+                  sx={{
+                    minWidth: 40,
+                    px: 1.25,
+                    py: 0.25,
+                    borderRadius: '4px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    bgcolor: active ? '#1e293b' : 'transparent',
+                    color: active ? '#ffffff' : '#475569',
+                    '&:hover': {
+                      bgcolor: active ? '#1e293b' : '#e2e8f0',
+                    },
+                  }}
+                >
+                  {item.label}
+                </Button>
+              );
+            })}
           </Box>
         </Box>
 
@@ -769,34 +638,48 @@ const BusinessSetupBlankPage = () => {
                     </Alert>
                   </Grid>
                 )}
-                <Grid item xs={12} sm={6}>
-                  <StyledAutocomplete
-                    fullWidth
-                    options={businessTypes}
-                    getOptionLabel={(option) => {
-                      const bn = option?.name_bn || '';
-                      const en = option?.name || '';
-                      return `${bn} ${en}`.trim();
-                    }}
-                    value={
-                      businessTypes.find(
-                        (t) => t.business_type_uuid === form.business_type_uuid
-                      ) || null
-                    }
-                    onChange={(_, newValue) =>
-                      handleChange('business_type_uuid')({
-                        target: { value: newValue?.business_type_uuid || '' },
-                      })
-                    }
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        label="বিজনেস টাইপ নির্বাচন করুন"
-                        placeholder="কৃষি, ফার্মেসি, মুদি ইত্যাদি লিখে সার্চ করুন"
-                      />
-                    )}
-                  />
-                </Grid>
+                {hasIndustryCatalog ? (
+                  <Grid item xs={12}>
+                    <IndustrySelector
+                      catalog={industryCatalog}
+                      value={industrySelection}
+                      onChange={(sel) => {
+                        setIndustrySelection(sel);
+                        saveSelectedIndustry(sel);
+                        setForm((prev) => ({ ...prev, business_type_uuid: sel?.businessTypeUuid || '' }));
+                      }}
+                    />
+                  </Grid>
+                ) : (
+                  <Grid item xs={12} sm={6}>
+                    <StyledAutocomplete
+                      fullWidth
+                      options={businessTypes}
+                      getOptionLabel={(option) => {
+                        const bn = option?.name_bn || '';
+                        const en = option?.name || '';
+                        return getWebsiteLanguage() === 'en' ? (en || bn) : (bn || en);
+                      }}
+                      value={
+                        businessTypes.find(
+                          (t) => t.business_type_uuid === form.business_type_uuid
+                        ) || null
+                      }
+                      onChange={(_, newValue) =>
+                        handleChange('business_type_uuid')({
+                          target: { value: newValue?.business_type_uuid || '' },
+                        })
+                      }
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="বিজনেস টাইপ নির্বাচন করুন"
+                          placeholder="কৃষি, ফার্মেসি, মুদি ইত্যাদি লিখে সার্চ করুন"
+                        />
+                      )}
+                    />
+                  </Grid>
+                )}
                 <Grid item xs={12} sm={6}>
                   <StyledTextField
                     fullWidth
@@ -831,6 +714,16 @@ const BusinessSetupBlankPage = () => {
                   />
                 </Grid>
 
+                {address.error && (
+                  <Grid item xs={12}>
+                    <Alert severity="warning">{address.error}</Alert>
+                  </Grid>
+                )}
+                {form.country_code && !address.error && address.loaded[0] && !divisions.length && (
+                  <Grid item xs={12}>
+                    <Alert severity="info">এই দেশের জন্য ঠিকানার তালিকা এখনো যোগ করা হয়নি।</Alert>
+                  </Grid>
+                )}
                 <Grid item xs={12} sm={6}>
                   <StyledAutocomplete
                     fullWidth

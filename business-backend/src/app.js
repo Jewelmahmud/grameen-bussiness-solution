@@ -25,18 +25,23 @@ function createApp() {
         .filter((origin) => origin.length > 0)
     : ['http://localhost:3000', 'http://localhost:3001'];
 
+  const corsMiddleware = cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.indexOf(origin) !== -1 || (process.env.NODE_ENV !== 'production' && /^http:\/\/localhost(:\d+)?$/.test(origin))) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    credentials: true,
+  });
+  // The payment gateway's server callback and the browser it sends back (a cross-site form POST,
+  // Origin = gateway or "null") are not our frontend; they answer with plain text / a redirect,
+  // never data, so the browser-origin check does not apply to them.
+  const GATEWAY_PATHS = /^\/api\/v1\/payment\/(ipn|return\/(success|fail|cancel))$/;
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.indexOf(origin) !== -1 || (process.env.NODE_ENV !== 'production' && /^http:\/\/localhost(:\d+)?$/.test(origin))) {
-          callback(null, true);
-        } else {
-          callback(new Error('Not allowed by CORS'));
-        }
-      },
-      credentials: true,
-    }),
+    (req, res, next) => (GATEWAY_PATHS.test(req.path) ? next() : corsMiddleware(req, res, next)),
   );
 
   if (process.env.NODE_ENV !== 'test') {

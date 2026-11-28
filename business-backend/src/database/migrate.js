@@ -14,6 +14,8 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const pool = require('../config/database');
+const { runMigrations: runIncremental } = require('./migrations');
+const { seedIfAvailable } = require('../taxonomy/seedTaxonomy');
 
 const SCHEMA_FILE = path.join(__dirname, '..', '..', 'schemas', 'sql', 'schema.sql');
 
@@ -75,14 +77,27 @@ async function runMigrations({ force = false } = {}) {
     await dropDomainSchemas();
   }
 
-  if (!force && (await schemaExists())) {
-    return { skipped: true, durationMs: Date.now() - start };
+  let skipped = true;
+  if (force || !(await schemaExists())) {
+    // pg needs a moment after DROP statements for locks to settle
+    await sleep(SLEEP_MS);
+    await applySchema();
+    skipped = false;
   }
 
-  // pg needs a moment after DROP statements for locks to settle
-  await sleep(SLEEP_MS);
-  await applySchema();
-  return { skipped: false, durationMs: Date.now() - start };
+  // Incremental migrations (schemas/migrations/NNN_*.sql) always run after the base schema
+  const client = await pool.connect();
+  let applied;
+  try {
+    applied = await runIncremental({ client });
+    // Industry taxonomy tables (migration 011) are filled from the taxonomy JSON; idempotent.
+    const seeded = await seedIfAvailable(client);
+    if (seeded) console.log(`   Taxonomy seeded: ${JSON.stringify(seeded)}`);
+  } finally {
+    client.release();
+  }
+
+  return { skipped, applied, durationMs: Date.now() - start };
 }
 
 async function main() {
@@ -92,11 +107,14 @@ async function main() {
   try {
     const result = await runMigrations({ force });
     if (result.skipped) {
-      console.log('ℹ️  Schema already applied — nothing to do.');
+      console.log('ℹ️  Base schema already applied.');
       console.log('   Re-apply with: npm run db:migrate -- --force');
     } else {
-      console.log(`✅ Schema applied in ${result.durationMs}ms`);
+      console.log(`✅ Base schema applied in ${result.durationMs}ms`);
     }
+    console.log(result.applied.length
+      ? `✅ Applied migrations: ${result.applied.join(', ')}`
+      : 'ℹ️  No pending migrations.');
     await pool.end();
     process.exit(0);
   } catch (error) {

@@ -1,5 +1,6 @@
 const SaleModel = require('../models/SaleModel');
 const TenantContext = require('../utils/tenantContext');
+const { buildOfflineBatchSale, summarizeBatchResults } = require('../pos/posSyncRules');
 
 /**
  * Sale Controller - /sales and /pos/* endpoints
@@ -17,7 +18,6 @@ class SaleController {
   static parseSaleBody(req) {
     const body = req.body || {};
     return {
-      businessUuid: body.business_uuid || body.businessUuid || null,
       warehouseUuid: body.warehouse_uuid || body.warehouseUuid || null,
       items: body.items || [],
       subtotal: body.subtotal !== undefined ? Number(body.subtotal) : null,
@@ -34,7 +34,19 @@ class SaleController {
       saleType: body.sale_type || body.saleType || 'pos',
       customerInfo: body.customer_info || body.customerInfo || body.customer || null,
       customerId: body.customer_uuid || body.customerId || body.customer_id || null,
+      dueDate: body.due_date || body.dueDate || null,
+      loyaltyRedeemPoints: Number(body.loyalty_redeem_points ?? body.loyaltyRedeemPoints ?? 0) || 0,
       notes: body.notes || null,
+      salespersonUuid: body.salesperson_uuid || body.salespersonUuid || null,
+      ...SaleController.parseChannel(req, body),
+    };
+  }
+
+  /** Sales channel (routes may force one) and the client-generated sale id for idempotent uploads. */
+  static parseChannel(req, body) {
+    return {
+      channel: req.forceChannel || body.channel || 'pos',
+      clientUuid: body.client_uuid || body.clientUuid || body.client_id || body.clientId || null,
     };
   }
 
@@ -44,11 +56,11 @@ class SaleController {
    */
   async createPosSale(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const parsed = SaleController.parseSaleBody(req);
 
       const order = await SaleModel.createOrder({
-        tenantUuid,
+        ...scope,
         userId: req.user?.id || null,
         deductInventory: req.autoDeductInventory === true,
         ...parsed,
@@ -66,14 +78,22 @@ class SaleController {
         payment_status: order.payment_status,
         created_at: order.created_at,
         items: order.items,
+        ...(order.loyalty ? { loyalty: order.loyalty } : {}),
+        duplicate: Boolean(order.duplicate),
       };
 
-      return res.status(201).json({
+      // A retried upload of a sale that is already stored is not a new sale.
+      return res.status(order.duplicate ? 200 : 201).json({
         success: true,
         data: result,
-        message: 'বিক্রয় সফলভাবে সম্পন্ন হয়েছে',
+        message: order.duplicate ? 'এই বিক্রয় আগেই সংরক্ষিত হয়েছে' : 'বিক্রয় সফলভাবে সম্পন্ন হয়েছে',
       });
     } catch (error) {
+      // Model 4xx messages (serial / IMEI problems) reach the cashier; DB errors never do.
+      if (!error || !error.statusCode) {
+        console.error('[Sale] create failed:', error && error.message);
+        return res.status(500).json({ success: false, message: 'বিক্রয় সম্পন্ন করতে ব্যর্থ' });
+      }
       return TenantContext.sendError(res, error, 'বিক্রয় সম্পন্ন করতে ব্যর্থ');
     }
   }
@@ -84,7 +104,7 @@ class SaleController {
    */
   async batchCreateSales(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const body = req.body || {};
       const sales = Array.isArray(body) ? body : body.sales;
 
@@ -94,35 +114,40 @@ class SaleController {
 
       const results = [];
       for (const sale of sales) {
+        const prepared = buildOfflineBatchSale(sale, req);
         try {
           const order = await SaleModel.createOrder({
-            tenantUuid,
+            ...scope,
             userId: req.user?.id || sale.cashierId || sale.cashier_id || null,
             deductInventory: true,
-            businessUuid: sale.business_uuid || sale.businessUuid || null,
-            warehouseUuid: sale.warehouse_uuid || sale.warehouseUuid || null,
-            items: sale.items || [],
-            totalAmount: sale.total_amount !== undefined ? Number(sale.total_amount) : sale.totalAmount,
-            paymentMethod: sale.payment_method || sale.paymentMethod || sale.payment_type || sale.paymentType || 'cash',
-            status: sale.status || 'completed',
-            saleType: sale.sale_type || sale.saleType || 'pos',
-            customerInfo: sale.customer_info || sale.customerInfo || null,
-            customerId: sale.customer_uuid || sale.customerId || null,
-            notes: sale.notes || 'offline_sync',
+            ...prepared,
           });
-          results.push({ success: true, id: order.order_uuid, order_uuid: order.order_uuid, order_number: order.order_number });
+          results.push({
+            success: true,
+            duplicate: Boolean(order.duplicate),
+            client_uuid: prepared.clientUuid,
+            id: order.order_uuid,
+            order_uuid: order.order_uuid,
+            order_number: order.order_number,
+          });
         } catch (saleError) {
-          results.push({ success: false, error: saleError.message });
+          if (!saleError || !saleError.statusCode) console.error('[Sale] batch item failed:', saleError && saleError.message);
+          results.push({
+            success: false,
+            client_uuid: prepared.clientUuid,
+            error: saleError && saleError.statusCode ? saleError.message : 'বিক্রয় সংরক্ষণ ব্যর্থ',
+          });
         }
       }
 
-      const createdCount = results.filter((item) => item.success).length;
-      return res.status(createdCount === sales.length ? 201 : 207).json({
+      const summary = summarizeBatchResults(results);
+      return res.status(summary.statusCode).json({
         success: true,
-        created: createdCount,
-        failed: sales.length - createdCount,
+        created: summary.created,
+        duplicates: summary.duplicates,
+        failed: summary.failed,
         results,
-        message: `${createdCount}/${sales.length} বিক্রয় সিঙ্ক হয়েছে`,
+        message: `${summary.created}/${sales.length} বিক্রয় সিঙ্ক হয়েছে`,
       });
     } catch (error) {
       return TenantContext.sendError(res, error, 'অফলাইন বিক্রয় সিঙ্ক করতে ব্যর্থ');
@@ -132,11 +157,11 @@ class SaleController {
   /** GET /sales and GET /pos/sales */
   async listSales(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const limit = Math.min(Number(req.query.limit) || 20, 200);
       const offset = Number(req.query.offset) || 0;
       const sales = await SaleModel.listOrders({
-        tenantUuid,
+        ...scope,
         limit,
         offset,
         startDate: req.query.start_date || req.query.startDate || null,
@@ -160,8 +185,8 @@ class SaleController {
   /** GET /pos/sales/:saleId */
   async getSale(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
-      const sale = await SaleModel.getOrderByUuid(tenantUuid, req.params.saleId);
+      const scope = await TenantContext.resolveScope(req);
+      const sale = await SaleModel.getOrderByUuid(scope, req.params.saleId || req.params.orderUuid);
       if (!sale) {
         return res.status(404).json({ success: false, message: 'বিক্রয় পাওয়া যায়নি' });
       }
@@ -174,12 +199,12 @@ class SaleController {
   /** PATCH /pos/sales/:saleId/status */
   async updateSaleStatus(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const status = req.body?.status;
       if (!status) {
         return res.status(400).json({ success: false, message: 'status প্রয়োজন' });
       }
-      const updated = await SaleModel.updateOrderStatus(tenantUuid, req.params.saleId, status);
+      const updated = await SaleModel.updateOrderStatus(scope, req.params.saleId, status);
       if (!updated) {
         return res.status(404).json({ success: false, message: 'বিক্রয় পাওয়া যায়নি' });
       }
@@ -192,9 +217,9 @@ class SaleController {
   /** POST /pos/sales/:saleId/update-inventory */
   async updateInventoryAfterSale(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const result = await SaleModel.deductInventoryForOrder(
-        tenantUuid,
+        scope,
         req.params.saleId,
         req.user?.id || null,
       );
@@ -211,9 +236,9 @@ class SaleController {
   /** GET /pos/products (supports category + search) */
   async getPosProducts(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const products = await SaleModel.getPosProductsWithStock({
-        tenantUuid,
+        ...scope,
         categoryUuid: req.query.category || req.query.category_uuid || req.query.categoryUuid || null,
         search: req.query.search || null,
         limit: Math.min(Number(req.query.limit) || 100, 500),
@@ -236,8 +261,8 @@ class SaleController {
   /** GET /pos/products/barcode/:barcode */
   async getPosProductByBarcode(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
-      const product = await SaleModel.getPosProductByBarcode(tenantUuid, req.params.barcode);
+      const scope = await TenantContext.resolveScope(req);
+      const product = await SaleModel.getPosProductByBarcode(scope, req.params.barcode);
       if (!product) {
         return res.status(404).json({ success: false, message: 'বারকোডে পণ্য পাওয়া যায়নি' });
       }
@@ -253,12 +278,12 @@ class SaleController {
   /** GET /pos/inventory?productIds=uuid,uuid */
   async getInventory(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const raw = req.query.productIds || req.query.product_ids || null;
       const productIds = raw
         ? String(raw).split(',').map((id) => id.trim()).filter(Boolean)
         : [];
-      const levels = await SaleModel.getStockLevels(tenantUuid, productIds);
+      const levels = await SaleModel.getStockLevels(scope, productIds);
       return res.json({
         success: true,
         data: levels.map((level) => ({
@@ -276,13 +301,13 @@ class SaleController {
   /** POST /pos/check-stock { productId, quantity } */
   async checkStock(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const productId = req.body?.productId || req.body?.product_id || req.body?.productUuid;
       const quantity = Number(req.body?.quantity ?? 1);
       if (!productId) {
         return res.status(400).json({ success: false, message: 'productId প্রয়োজন' });
       }
-      const result = await SaleModel.checkStock(tenantUuid, productId, quantity);
+      const result = await SaleModel.checkStock(scope, productId, quantity);
       return res.json({ success: true, ...result });
     } catch (error) {
       return TenantContext.sendError(res, error, 'স্টক যাচাই করতে ব্যর্থ');
@@ -292,9 +317,9 @@ class SaleController {
   /** GET /pos/reports/sales?startDate&endDate */
   async salesReport(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const report = await SaleModel.getSalesReport({
-        tenantUuid,
+        ...scope,
         startDate: req.query.startDate || req.query.start_date || null,
         endDate: req.query.endDate || req.query.end_date || null,
       });
@@ -312,9 +337,9 @@ class SaleController {
   /** GET /pos/reports/inventory-movement?startDate&endDate */
   async inventoryMovementReport(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const report = await SaleModel.getInventoryMovementReport({
-        tenantUuid,
+        ...scope,
         startDate: req.query.startDate || req.query.start_date || null,
         endDate: req.query.endDate || req.query.end_date || null,
       });
@@ -334,7 +359,7 @@ class SaleController {
   /** POST /pos/sync/inventory { changes: [ { productId, absolute? number, delta? number } ] } */
   async syncInventory(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req);
+      const scope = await TenantContext.resolveScope(req);
       const changes = req.body?.changes;
       if (changes === undefined || changes === null) {
         // Empty sync is valid (POSDashboardInventorySync sends [])
@@ -354,7 +379,7 @@ class SaleController {
         try {
           if (!productId) throw new Error('productId প্রয়োজন');
           await SaleModel.applyInventoryChange({
-            tenantUuid,
+            ...scope,
             productUuid: productId,
             change: {
               absolute: change.absolute,

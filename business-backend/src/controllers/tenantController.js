@@ -113,7 +113,7 @@ class TenantController {
    */
   async createTenant(req, res) {
     try {
-      const user = req.user || req.body.user || null;
+      const user = req.user || null;
       const payload = { ...(req.body || {}) };
 
       const adminRoles = ['admin', 'super_admin', 'grameen_bazaar_admin'];
@@ -298,7 +298,7 @@ class TenantController {
       const { tenantUuid } = req.params;
       const payload = { ...(req.body || {}) };
 
-      const user = req.user || req.body.user;
+      const user = req.user;
       const adminRoles = ['admin', 'super_admin', 'grameen_bazaar_admin'];
 
       const hasAdminRole =

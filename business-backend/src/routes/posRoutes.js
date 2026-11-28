@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const saleController = require('../controllers/saleController');
+const posSessionController = require('../controllers/posSessionController');
+const posSyncController = require('../controllers/posSyncController');
 const AuthMiddleware = require('../middleware/authMiddleware');
 const InputValidation = require('../middleware/inputValidation');
 
@@ -46,6 +48,7 @@ router.post(
   (req, res, next) => {
     // posService calls update-inventory as a separate explicit step
     req.autoDeductInventory = false;
+    req.forceChannel = 'pos';
     next();
   },
   (req, res) => saleController.createPosSale(req, res),
@@ -72,7 +75,19 @@ router.get('/reports/sales', (req, res) => saleController.salesReport(req, res))
 router.get('/reports/inventory-movement', (req, res) => saleController.inventoryMovementReport(req, res));
 
 // Sync
-router.post('/sync/offline-sales', (req, res) => saleController.batchCreateSales(req, res));
+router.get('/sync/delta', (req, res) => posSyncController.delta(req, res));
+router.get('/sync/status', (req, res) => posSyncController.status(req, res));
+router.post('/sync/offline-sales', (req, res, next) => {
+  req.forceChannel = 'pos';
+  next();
+}, (req, res) => saleController.batchCreateSales(req, res));
 router.post('/sync/inventory', (req, res) => saleController.syncInventory(req, res));
+
+// POS Shifts & Z-Report (Phase 6)
+router.get('/sessions', (req, res) => posSessionController.list(req, res));
+router.get('/sessions/current', (req, res) => posSessionController.current(req, res));
+router.post('/sessions/open', (req, res) => posSessionController.open(req, res));
+router.get('/sessions/:sessionUuid/z-report', (req, res) => posSessionController.zReport(req, res));
+router.post('/sessions/:sessionUuid/close', (req, res) => posSessionController.close(req, res));
 
 module.exports = router;

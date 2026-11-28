@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Alert,
   Box,
   Typography,
   Grid,
@@ -29,13 +30,13 @@ import {
   Pagination,
   Select,
   FormControl,
-  InputLabel
+  InputLabel,
+  Tabs,
+  Tab
 } from '@mui/material';
 import {
   Search as SearchIcon,
-  Add as AddIcon,
-  Edit as EditIcon,
-  Visibility as VisibilityIcon,
+  Add as AddIcon,  Visibility as VisibilityIcon,
   CheckCircle as CheckCircleIcon,
   ShoppingBag as PurchaseIcon,
   MoreVert as MoreVertIcon,
@@ -44,153 +45,93 @@ import {
   Refresh as RefreshIcon,
   AttachMoney as MoneyIcon
 } from '@mui/icons-material';
+import { purchasingApi } from '../../services/ErpApiService';
+import {
+  apiMessage, canApprove, canCancel, canEdit, canPay, canReceive, canReturn, normalizePayment, normalizePurchase as normalizeDetail,
+  statusColor, statusLabel,
+} from '../../purchasing/purchaseData';
+import PurchaseReturnDialog from '../../purchasing/PurchaseReturnDialog';
+import PurchaseReturnsTab from '../../purchasing/PurchaseReturnsTab';
+import SupplierPayablesTab from '../../purchasing/SupplierPayablesTab';
+import RequisitionsTab from '../../purchasing/RequisitionsTab';
+import GoodsReceiptsTab from '../../purchasing/GoodsReceiptsTab';
+import PayPurchaseDialog from '../../purchasing/PayPurchaseDialog';
+import ApplyAdvancePanel from '../../purchasing/ApplyAdvancePanel';
+import ReceiveGoodsDialog from '../../purchasing/ReceiveGoodsDialog';
+import NewPurchaseDialog from '../../purchasing/NewPurchaseDialog';
+import DebitNotesTab from '../../purchasing/DebitNotesTab';
+import SupplierBillsTab from '../../purchasing/SupplierBillsTab';
+import PriceHistoryTab from '../../purchasing/PriceHistoryTab';
+import LandedCostPanel from '../../purchasing/LandedCostPanel';
+import { approvalNotice } from '../../approvals/approvalData';
+import { purchasePrintOptions } from '../../purchasing/purchasePrint';
+import { printReportAsPdf } from '../../utils/printReport';
+import { downloadCsv } from '../../utils/csvExport';
 
 const PurchasePage = () => {
   const [purchases, setPurchases] = useState([]);
   const [filteredPurchases, setFilteredPurchases] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending', 'completed', 'cancelled'
+  const [statusFilter, setStatusFilter] = useState('all');
   const [supplierFilter, setSupplierFilter] = useState('all');
   const [selectedPurchase, setSelectedPurchase] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [newOpen, setNewOpen] = useState(false);
+  const [editPo, setEditPo] = useState(null);
+  const [receivePo, setReceivePo] = useState(null);
+  const [returnPo, setReturnPo] = useState(null);
+  const [payPo, setPayPo] = useState(null);
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [activeTab, setActiveTab] = useState(0);
+  const [returnsVersion, setReturnsVersion] = useState(0);
   const rowsPerPage = 10;
 
-  // Mock purchase data
+  // List rows come from GET /purchasing/purchase-orders (no items); the detail dialog loads them.
+  const normalizePurchase = (p) => ({
+    id: p.po_uuid,
+    po_uuid: p.po_uuid,
+    purchaseNumber: p.po_number || '',
+    supplierName: p.supplier_name || '',
+    supplierPhone: p.supplier_phone || '',
+    warehouseName: p.warehouse_name || '',
+    date: p.purchase_date ? String(p.purchase_date).slice(0, 10) : '',
+    time: '',
+    items: [],
+    subtotal: Number(p.total_amount ?? 0),
+    discount: 0,
+    tax: 0,
+    total: Number(p.total_amount ?? 0),
+    paid: Number(p.paid_amount ?? 0),
+    due: Number(p.due_amount ?? 0),
+    payable: Number(p.payable ?? p.due_amount ?? 0),
+    status: p.status || 'pending',
+    deliveryDate: p.expected_delivery_date || null,
+    dueDate: p.due_date || null,
+    notes: p.notes || '',
+  });
+
+  const fetchPurchases = async () => {
+    setLoading(true);
+    try {
+      const data = await purchasingApi.listPurchaseOrders();
+      const normalized = (Array.isArray(data) ? data : []).map(normalizePurchase);
+      setPurchases(normalized);
+      setFilteredPurchases(normalized);
+    } catch (err) {
+      console.error('Purchase load error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const mockPurchases = [
-      {
-        id: 1,
-        purchaseNumber: 'PUR-2024-001',
-        supplierName: 'হাবিব ট্রেডার্স',
-        supplierPhone: '+880 1711-111111',
-        date: '2024-01-15',
-        time: '09:30 AM',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 100, unit: 'কেজি', price: 115, total: 11500 },
-          { name: 'মসুর ডাল', quantity: 50, unit: 'কেজি', price: 170, total: 8500 }
-        ],
-        subtotal: 20000,
-        discount: 500,
-        tax: 2925,
-        total: 22425,
-        paymentMethod: 'bank_transfer',
-        status: 'completed',
-        purchaseBy: 'আব্দুল করিম',
-        deliveryDate: '2024-01-16',
-        notes: 'স্টকে যোগ করা হয়েছে'
-      },
-      {
-        id: 2,
-        purchaseNumber: 'PUR-2024-002',
-        supplierName: 'করিম স্টোর',
-        supplierPhone: '+880 1712-222222',
-        date: '2024-01-14',
-        time: '11:00 AM',
-        items: [
-          { name: 'হলুদ গুঁড়ো', quantity: 30, unit: 'কেজি', price: 210, total: 6300 },
-          { name: 'ধনিয়া গুঁড়ো', quantity: 30, unit: 'কেজি', price: 190, total: 5700 }
-        ],
-        subtotal: 12000,
-        discount: 0,
-        tax: 1800,
-        total: 13800,
-        paymentMethod: 'cash',
-        status: 'pending',
-        purchaseBy: 'আব্দুল করিম',
-        deliveryDate: '2024-01-17',
-        notes: ''
-      },
-      {
-        id: 3,
-        purchaseNumber: 'PUR-2024-003',
-        supplierName: 'আলম ট্রেডার্স',
-        supplierPhone: '+880 1713-333333',
-        date: '2024-01-13',
-        time: '02:15 PM',
-        items: [
-          { name: 'চিনি', quantity: 80, unit: 'কেজি', price: 90, total: 7200 },
-          { name: 'তেল', quantity: 40, unit: 'লিটার', price: 175, total: 7000 }
-        ],
-        subtotal: 14200,
-        discount: 200,
-        tax: 2100,
-        total: 16100,
-        paymentMethod: 'check',
-        status: 'completed',
-        purchaseBy: 'আব্দুল করিম',
-        deliveryDate: '2024-01-14',
-        notes: 'চেক দিয়ে পেমেন্ট'
-      },
-      {
-        id: 4,
-        purchaseNumber: 'PUR-2024-004',
-        supplierName: 'রহিম স্টোর',
-        supplierPhone: '+880 1714-444444',
-        date: '2024-01-12',
-        time: '10:45 AM',
-        items: [
-          { name: 'আটা', quantity: 100, unit: 'কেজি', price: 50, total: 5000 },
-          { name: 'লবণ', quantity: 50, unit: 'কেজি', price: 32, total: 1600 }
-        ],
-        subtotal: 6600,
-        discount: 100,
-        tax: 975,
-        total: 7475,
-        paymentMethod: 'cash',
-        status: 'completed',
-        purchaseBy: 'আব্দুল করিম',
-        deliveryDate: '2024-01-13',
-        notes: ''
-      },
-      {
-        id: 5,
-        purchaseNumber: 'PUR-2024-005',
-        supplierName: 'হাবিব ট্রেডার্স',
-        supplierPhone: '+880 1711-111111',
-        date: '2024-01-11',
-        time: '03:30 PM',
-        items: [
-          { name: 'বাসমতি চাল', quantity: 150, unit: 'কেজি', price: 115, total: 17250 },
-          { name: 'মসুর ডাল', quantity: 40, unit: 'কেজি', price: 170, total: 6800 }
-        ],
-        subtotal: 24050,
-        discount: 300,
-        tax: 3562.5,
-        total: 27312.5,
-        paymentMethod: 'bank_transfer',
-        status: 'pending',
-        purchaseBy: 'আব্দুল করিম',
-        deliveryDate: '2024-01-15',
-        notes: 'দীর্ঘমেয়াদি অর্ডার'
-      },
-      {
-        id: 6,
-        purchaseNumber: 'PUR-2024-006',
-        supplierName: 'করিম স্টোর',
-        supplierPhone: '+880 1712-222222',
-        date: '2024-01-10',
-        time: '09:00 AM',
-        items: [
-          { name: 'মরিচ গুঁড়ো', quantity: 25, unit: 'কেজি', price: 240, total: 6000 }
-        ],
-        subtotal: 6000,
-        discount: 0,
-        tax: 900,
-        total: 6900,
-        paymentMethod: 'cash',
-        status: 'cancelled',
-        purchaseBy: 'আব্দুল করিম',
-        deliveryDate: null,
-        notes: 'সরবরাহকারী বাতিল করেছেন'
-      }
-    ];
-    
-    setPurchases(mockPurchases);
-    setFilteredPurchases(mockPurchases);
-  }, []);
+    fetchPurchases();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filter purchases based on search and filters
   useEffect(() => {
@@ -226,17 +167,69 @@ const PurchasePage = () => {
   const totalPurchases = filteredPurchases.length;
   const totalAmount = filteredPurchases.reduce((sum, purchase) => sum + purchase.total, 0);
   const pendingPurchases = filteredPurchases.filter(p => p.status === 'pending').length;
-  const completedPurchases = filteredPurchases.filter(p => p.status === 'completed').length;
+  const completedPurchases = filteredPurchases.filter(p => p.status === 'received').length;
   // Pagination
   const paginatedPurchases = filteredPurchases.slice(
     (page - 1) * rowsPerPage,
     page * rowsPerPage
   );
 
-  const handleView = (purchase) => {
-    setSelectedPurchase(purchase);
+  const handleView = async (purchase) => {
+    setSelectedPurchase({ ...purchase, detail: null });
+    setActionError('');
     setOpenDialog(true);
     setAnchorEl(null);
+    try {
+      const [full, paid] = await Promise.all([
+        purchasingApi.getPurchaseOrder(purchase.id),
+        purchasingApi.listPurchasePayments(purchase.id).catch(() => []),
+      ]);
+      const detail = normalizeDetail(full);
+      setSelectedPurchase({ ...purchase, paid: detail.paid, payable: detail.payable, detail, payments: (Array.isArray(paid) ? paid : []).map(normalizePayment) });
+    } catch (err) {
+      console.error('Purchase detail load error:', err);
+    }
+  };
+
+  const handlePaid = (result) => {
+    setPayPo(null);
+    setOpenDialog(false);
+    setNotice(approvalNotice(result) || 'পেমেন্ট সংরক্ষিত হয়েছে');
+    fetchPurchases();
+  };
+
+  const handleAdvanceApplied = () => {
+    setOpenDialog(false);
+    setNotice('অগ্রিম থেকে সমন্বয় হয়েছে');
+    fetchPurchases();
+  };
+
+  const handleReturned = () => {
+    setReturnPo(null);
+    setOpenDialog(false);
+    setNotice('ফেরত হয়েছে, স্টক কমেছে');
+    setReturnsVersion((v) => v + 1);
+    fetchPurchases();
+  };
+
+  // Approve or cancel; the server decides whether the change is allowed and says why not.
+  const changeStatus = async (purchase, status, doneNotice) => {
+    setActionError('');
+    try {
+      await purchasingApi.updatePurchaseOrderStatus(purchase.id, { status });
+      setOpenDialog(false);
+      setNotice(doneNotice);
+      fetchPurchases();
+    } catch (err) {
+      setActionError(apiMessage(err, 'স্ট্যাটাস বদলানো যায়নি'));
+    }
+  };
+
+  const handleReceived = (result) => {
+    setReceivePo(null);
+    setOpenDialog(false);
+    setNotice(`পণ্য গ্রহণ লেখা হয়েছে${result?.grn_number ? `; গ্রহণ রশিদ ${result.grn_number}` : ''}`);
+    fetchPurchases();
   };
 
   const handleMenuOpen = (event, purchase) => {
@@ -249,65 +242,22 @@ const PurchasePage = () => {
     setSelectedRow(null);
   };
 
-  const handleEdit = (purchase) => {
-    // In real app, open edit dialog
-    console.log('Edit purchase:', purchase.purchaseNumber);
+  /** Print one order as the server has it (the browser's print dialog also saves it as a PDF). */
+  const handlePrint = async (purchase) => {
     handleMenuClose();
-  };
-
-  const handlePrint = (purchase) => {
-    window.print();
-    handleMenuClose();
-  };
-
-  const handleDownload = (purchase) => {
-    // In real app, trigger download
-    if (purchase) {
-      console.log('Download purchase:', purchase.purchaseNumber);
-    }
-    handleMenuClose();
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'completed':
-        return 'success';
-      case 'pending':
-        return 'warning';
-      case 'cancelled':
-        return 'error';
-      default:
-        return 'default';
+    if (!purchase) return;
+    try {
+      const detail = purchase.detail || normalizeDetail(await purchasingApi.getPurchaseOrder(purchase.id));
+      if (!printReportAsPdf(purchasePrintOptions(detail))) {
+        setActionError('প্রিন্ট উইন্ডো খোলা যায়নি। ব্রাউজারে পপ-আপ চালু করুন।');
+      }
+    } catch (err) {
+      setActionError(apiMessage(err, 'ক্রয় আদেশ প্রিন্ট করা যায়নি'));
     }
   };
 
-  const getStatusText = (status) => {
-    switch (status) {
-      case 'completed':
-        return 'সম্পন্ন';
-      case 'pending':
-        return 'অপেক্ষমাণ';
-      case 'cancelled':
-        return 'বাতিল';
-      default:
-        return status;
-    }
-  };
-
-  const getPaymentMethodText = (method) => {
-    switch (method) {
-      case 'cash':
-        return 'নগদ';
-      case 'bank_transfer':
-        return 'ব্যাংক ট্রান্সফার';
-      case 'check':
-        return 'চেক';
-      case 'credit':
-        return 'ক্রেডিট';
-      default:
-        return method;
-    }
-  };
+  const getStatusColor = statusColor;
+  const getStatusText = statusLabel;
 
   return (
     <Box>
@@ -320,18 +270,36 @@ const PurchasePage = () => {
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
+            onClick={fetchPurchases}
           >
             রিফ্রেশ করুন
           </Button>
           <Button
             variant="outlined"
             startIcon={<DownloadIcon />}
+            disabled={activeTab !== 0 || filteredPurchases.length === 0}
+            onClick={() => downloadCsv({
+              filename: 'purchase-orders',
+              columns: [
+                { label: 'ক্রয় নম্বর', key: 'purchaseNumber' },
+                { label: 'তারিখ', key: 'date' },
+                { label: 'সরবরাহকারী', key: 'supplierName' },
+                { label: 'ফোন', key: 'supplierPhone' },
+                { label: 'গুদাম', key: 'warehouseName' },
+                { label: 'মোট', value: (r) => r.total.toFixed(2) },
+                { label: 'পরিশোধিত', value: (r) => r.paid.toFixed(2) },
+                { label: 'বাকি', value: (r) => r.payable.toFixed(2) },
+                { label: 'অবস্থা', value: (r) => statusLabel(r.status) },
+              ],
+              rows: filteredPurchases,
+            })}
           >
             এক্সপোর্ট
           </Button>
           <Button
             variant="contained"
             startIcon={<AddIcon />}
+            onClick={() => setNewOpen(true)}
             sx={{
               background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               '&:hover': {
@@ -344,6 +312,41 @@ const PurchasePage = () => {
         </Box>
       </Box>
 
+      {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
+
+      <Tabs
+        value={activeTab}
+        onChange={(_, v) => setActiveTab(v)}
+        variant="scrollable"
+        scrollButtons="auto"
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab label="ক্রয় আদেশ" />
+        <Tab label="ক্রয় ফেরত" />
+        <Tab label="সরবরাহকারী দেনা ও বকেয়া" />
+        <Tab label="চাহিদাপত্র" />
+        <Tab label="গ্রহণ রশিদ" />
+        <Tab label="ডেবিট নোট" />
+        <Tab label="সরবরাহকারীর বিল" />
+        <Tab label="দামের ইতিহাস" />
+      </Tabs>
+
+      {activeTab === 7 ? (
+        <PriceHistoryTab />
+      ) : activeTab === 6 ? (
+        <SupplierBillsTab />
+      ) : activeTab === 5 ? (
+        <DebitNotesTab onChanged={() => { setReturnsVersion((v) => v + 1); fetchPurchases(); }} />
+      ) : activeTab === 4 ? (
+        <GoodsReceiptsTab />
+      ) : activeTab === 3 ? (
+        <RequisitionsTab onOrdered={fetchPurchases} />
+      ) : activeTab === 2 ? (
+        <SupplierPayablesTab refreshKey={returnsVersion} />
+      ) : activeTab === 1 ? (
+        <PurchaseReturnsTab refreshKey={returnsVersion} />
+      ) : (
+      <>
       {/* Statistics Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
@@ -451,8 +454,10 @@ const PurchasePage = () => {
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
                 <MenuItem value="all">সকল</MenuItem>
-                <MenuItem value="completed">সম্পন্ন</MenuItem>
                 <MenuItem value="pending">অপেক্ষমাণ</MenuItem>
+                <MenuItem value="approved">অনুমোদিত</MenuItem>
+                <MenuItem value="partial">আংশিক গৃহীত</MenuItem>
+                <MenuItem value="received">গৃহীত</MenuItem>
                 <MenuItem value="cancelled">বাতিল</MenuItem>
               </Select>
             </FormControl>
@@ -474,15 +479,6 @@ const PurchasePage = () => {
             </FormControl>
           </Grid>
           
-          <Grid item xs={12} md={3} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              onClick={() => handleDownload(null)}
-            >
-              এক্সপোর্ট
-            </Button>
-          </Grid>
         </Grid>
       </Paper>
 
@@ -494,9 +490,9 @@ const PurchasePage = () => {
               <TableCell>ক্রয় নম্বর</TableCell>
               <TableCell>সরবরাহকারী</TableCell>
               <TableCell>তারিখ</TableCell>
-              <TableCell>আইটেম</TableCell>
+              <TableCell>গুদাম</TableCell>
               <TableCell>মোট পরিমাণ</TableCell>
-              <TableCell>পেমেন্ট</TableCell>
+              <TableCell>বাকি</TableCell>
               <TableCell>স্ট্যাটাস</TableCell>
               <TableCell align="right">কার্যক্রম</TableCell>
             </TableRow>
@@ -506,7 +502,7 @@ const PurchasePage = () => {
               <TableRow>
                 <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
                   <Typography variant="body1" color="text.secondary">
-                    কোন ক্রয় পাওয়া যায়নি
+                    {loading ? 'লোড হচ্ছে...' : 'কোন ক্রয় পাওয়া যায়নি'}
                   </Typography>
                 </TableCell>
               </TableRow>
@@ -540,7 +536,7 @@ const PurchasePage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      {purchase.items.length} টি আইটেম
+                      {purchase.warehouseName || '—'}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -549,11 +545,9 @@ const PurchasePage = () => {
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    <Chip
-                      label={getPaymentMethodText(purchase.paymentMethod)}
-                      size="small"
-                      variant="outlined"
-                    />
+                    <Typography variant="body2">
+                      ৳{purchase.payable.toLocaleString('bn-BD')}
+                    </Typography>
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -597,6 +591,8 @@ const PurchasePage = () => {
           />
         </Box>
       )}
+      </>
+      )}
 
       {/* Action Menu */}
       <Menu
@@ -613,16 +609,7 @@ const PurchasePage = () => {
           </ListItemIcon>
           দেখুন
         </MenuItem>
-        <MenuItem onClick={() => {
-          const purchase = purchases.find(p => p.id === selectedRow);
-          if (purchase) handleEdit(purchase);
-        }}>
-          <ListItemIcon>
-            <EditIcon fontSize="small" />
-          </ListItemIcon>
-          সম্পাদনা করুন
-        </MenuItem>
-        <MenuItem onClick={handleMenuClose}>
+        <MenuItem onClick={() => handlePrint(purchases.find(p => p.id === selectedRow))}>
           <ListItemIcon>
             <PrintIcon fontSize="small" />
           </ListItemIcon>
@@ -651,13 +638,6 @@ const PurchasePage = () => {
               >
                 প্রিন্ট
               </Button>
-              <Button
-                size="small"
-                startIcon={<DownloadIcon />}
-                onClick={() => handleDownload(selectedPurchase)}
-              >
-                ডাউনলোড
-              </Button>
             </Box>
           </Box>
         </DialogTitle>
@@ -684,12 +664,14 @@ const PurchasePage = () => {
                   <Typography variant="body2">
                     তারিখ: {new Date(selectedPurchase.date).toLocaleDateString('bn-BD')} {selectedPurchase.time}
                   </Typography>
-                  <Typography variant="body2">
-                    ক্রয়কারী: {selectedPurchase.purchaseBy}
-                  </Typography>
                   {selectedPurchase.deliveryDate && (
                     <Typography variant="body2">
                       ডেলিভারি তারিখ: {new Date(selectedPurchase.deliveryDate).toLocaleDateString('bn-BD')}
+                    </Typography>
+                  )}
+                  {selectedPurchase.dueDate && (
+                    <Typography variant="body2">
+                      পরিশোধের তারিখ: {new Date(selectedPurchase.dueDate).toLocaleDateString('bn-BD')}
                     </Typography>
                   )}
                 </Grid>
@@ -701,52 +683,29 @@ const PurchasePage = () => {
                   <TableHead>
                     <TableRow>
                       <TableCell>পণ্যের নাম</TableCell>
-                      <TableCell align="right">পরিমাণ</TableCell>
+                      <TableCell align="right">অর্ডার</TableCell>
+                      <TableCell align="right">গৃহীত</TableCell>
                       <TableCell align="right">দর</TableCell>
                       <TableCell align="right">মোট</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {selectedPurchase.items.map((item, index) => (
+                    {!selectedPurchase.detail && (
+                      <TableRow><TableCell colSpan={5}>লোড হচ্ছে...</TableCell></TableRow>
+                    )}
+                    {(selectedPurchase.detail?.items || []).map((item, index) => (
                       <TableRow key={index}>
                         <TableCell>{item.name}</TableCell>
-                        <TableCell align="right">
-                          {item.quantity} {item.unit}
-                        </TableCell>
-                        <TableCell align="right">৳{item.price.toLocaleString('bn-BD')}</TableCell>
+                        <TableCell align="right">{item.ordered}</TableCell>
+                        <TableCell align="right">{item.received}</TableCell>
+                        <TableCell align="right">৳{item.unitCost.toLocaleString('bn-BD')}</TableCell>
                         <TableCell align="right">৳{item.total.toLocaleString('bn-BD')}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                   <TableBody>
                     <TableRow>
-                      <TableCell colSpan={3} align="right" sx={{ fontWeight: 600 }}>
-                        উপমোট:
-                      </TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>
-                        ৳{selectedPurchase.subtotal.toLocaleString('bn-BD')}
-                      </TableCell>
-                    </TableRow>
-                    {selectedPurchase.discount > 0 && (
-                      <TableRow>
-                        <TableCell colSpan={3} align="right">
-                          ছাড়:
-                        </TableCell>
-                        <TableCell align="right">
-                          ৳{selectedPurchase.discount.toLocaleString('bn-BD')}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    <TableRow>
-                      <TableCell colSpan={3} align="right">
-                        কর:
-                      </TableCell>
-                      <TableCell align="right">
-                        ৳{selectedPurchase.tax.toLocaleString('bn-BD')}
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell colSpan={3} align="right" sx={{ fontWeight: 600, fontSize: '1.1rem' }}>
+                      <TableCell colSpan={4} align="right" sx={{ fontWeight: 600, fontSize: '1.1rem' }}>
                         মোট:
                       </TableCell>
                       <TableCell align="right" sx={{ fontWeight: 600, fontSize: '1.1rem' }}>
@@ -757,15 +716,42 @@ const PurchasePage = () => {
                 </Table>
               </TableContainer>
 
+              {/* Goods received notes of this order */}
+              <Box sx={{ mt: 3 }}>
+                <Typography variant="subtitle2" gutterBottom>পণ্য গ্রহণ রশিদ</Typography>
+                <GoodsReceiptsTab poId={selectedPurchase.id} />
+              </Box>
+
+              {/* Landed cost: money paid to bring the goods in */}
+              {selectedPurchase.detail && (
+                <Box sx={{ mt: 3 }}>
+                  <LandedCostPanel order={selectedPurchase.detail} onSaved={fetchPurchases} />
+                </Box>
+              )}
+
               {/* Payment Information */}
               <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
                 <Typography variant="subtitle2" gutterBottom>
                   পেমেন্ট তথ্য
                 </Typography>
                 <Typography variant="body2">
-                  পেমেন্ট পদ্ধতি: {getPaymentMethodText(selectedPurchase.paymentMethod)}
+                  মোট: ৳{selectedPurchase.total.toLocaleString('bn-BD')} · পরিশোধ: ৳{selectedPurchase.paid.toLocaleString('bn-BD')} · বাকি: ৳{selectedPurchase.payable.toLocaleString('bn-BD')}
                 </Typography>
-                <Typography variant="body2">
+                {(selectedPurchase.payments || []).length > 0 && (
+                  <Table size="small" sx={{ mt: 1 }}>
+                    <TableBody>
+                      {selectedPurchase.payments.map((pay) => (
+                        <TableRow key={pay.id}>
+                          <TableCell>{pay.number}</TableCell>
+                          <TableCell>{pay.date ? new Date(pay.date).toLocaleDateString('bn-BD') : ''}</TableCell>
+                          <TableCell>{pay.methodName}{pay.reference ? ` · ${pay.reference}` : ''}</TableCell>
+                          <TableCell align="right">৳{pay.amount.toLocaleString('bn-BD')}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+                <Typography variant="body2" component="div">
                   স্ট্যাটাস: <Chip label={getStatusText(selectedPurchase.status)} color={getStatusColor(selectedPurchase.status)} size="small" sx={{ ml: 1 }} />
                 </Typography>
                 {selectedPurchase.notes && (
@@ -773,14 +759,80 @@ const PurchasePage = () => {
                     নোট: {selectedPurchase.notes}
                   </Typography>
                 )}
+                {selectedPurchase.detail && selectedPurchase.status !== 'cancelled' && (
+                  <ApplyAdvancePanel order={selectedPurchase.detail} onApplied={handleAdvanceApplied} />
+                )}
               </Box>
             </Box>
           )}
         </DialogContent>
         <DialogActions>
+          {actionError && <Alert severity="error" sx={{ mr: 'auto' }}>{actionError}</Alert>}
+          {selectedPurchase?.detail && canPay(selectedPurchase.detail) && (
+            <Button onClick={() => setPayPo(selectedPurchase.detail)}>
+              সরবরাহকারীকে পেমেন্ট
+            </Button>
+          )}
+          {selectedPurchase?.detail && canEdit(selectedPurchase.detail) && (
+            <Button onClick={() => { setEditPo(selectedPurchase.detail); setOpenDialog(false); }}>
+              সম্পাদনা করুন
+            </Button>
+          )}
+          {selectedPurchase?.detail && canApprove(selectedPurchase.status) && (
+            <Button onClick={() => changeStatus(selectedPurchase, 'approved', 'ক্রয় আদেশ অনুমোদিত হয়েছে')}>
+              অনুমোদন করুন
+            </Button>
+          )}
+          {selectedPurchase?.detail && canCancel(selectedPurchase.detail) && (
+            <Button color="error" onClick={() => changeStatus(selectedPurchase, 'cancelled', 'ক্রয় আদেশ বাতিল হয়েছে')}>
+              ক্রয় আদেশ বাতিল করুন
+            </Button>
+          )}
+          {selectedPurchase?.detail && canReturn(selectedPurchase.detail) && (
+            <Button onClick={() => setReturnPo(selectedPurchase.detail)}>
+              সরবরাহকারীকে ফেরত
+            </Button>
+          )}
+          {selectedPurchase?.detail && canReceive(selectedPurchase.status) && (
+            <Button variant="contained" onClick={() => setReceivePo(selectedPurchase.detail)}>
+              পণ্য গ্রহণ করুন
+            </Button>
+          )}
           <Button onClick={() => setOpenDialog(false)}>বন্ধ করুন</Button>
         </DialogActions>
       </Dialog>
+
+      <NewPurchaseDialog
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        onCreated={(order) => { setNewOpen(false); setNotice(approvalNotice(order) || 'ক্রয় তৈরি হয়েছে'); fetchPurchases(); }}
+      />
+      {editPo && (
+        <NewPurchaseDialog
+          open
+          order={editPo}
+          onClose={() => setEditPo(null)}
+          onCreated={(order) => { setEditPo(null); setNotice(approvalNotice(order) || 'ক্রয় আদেশ বদলানো হয়েছে'); fetchPurchases(); }}
+        />
+      )}
+      <PayPurchaseDialog
+        open={Boolean(payPo)}
+        po={payPo}
+        onClose={() => setPayPo(null)}
+        onPaid={handlePaid}
+      />
+      <PurchaseReturnDialog
+        open={Boolean(returnPo)}
+        po={returnPo}
+        onClose={() => setReturnPo(null)}
+        onReturned={handleReturned}
+      />
+      <ReceiveGoodsDialog
+        open={Boolean(receivePo)}
+        po={receivePo}
+        onClose={() => setReceivePo(null)}
+        onReceived={handleReceived}
+      />
     </Box>
   );
 };

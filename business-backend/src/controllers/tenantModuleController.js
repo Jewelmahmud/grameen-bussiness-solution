@@ -93,7 +93,7 @@ class TenantModuleController {
       const payload = { ...(req.body || {}) };
 
       // Strip admin-only billing fields for non-admin users
-      const user = req.user || req.body.user;
+      const user = req.user;
       const adminRoles = ['admin', 'super_admin', 'grameen_bazaar_admin'];
 
       const hasAdminRole =
@@ -148,7 +148,7 @@ class TenantModuleController {
       const { tenantUuid, tenantModuleUuid } = req.params;
       const payload = { ...(req.body || {}) };
 
-      const user = req.user || req.body.user;
+      const user = req.user;
       const adminRoles = ['admin', 'super_admin', 'grameen_bazaar_admin'];
 
       const hasAdminRole =

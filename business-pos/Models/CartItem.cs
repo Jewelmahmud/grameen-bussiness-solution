@@ -8,6 +8,7 @@ public class CartItem : INotifyPropertyChanged
 {
     private Product _product;
     private int _quantity;
+    private List<string> _serialNumbers = new();
 
     // Default constructor for serialization
     public CartItem()
@@ -54,9 +55,29 @@ public class CartItem : INotifyPropertyChanged
                 _quantity = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(TotalPrice));
+                OnPropertyChanged(nameof(NeedsSerialInput));
+                OnPropertyChanged(nameof(SerialSummary));
             }
         }
     }
+
+    public List<string> SerialNumbers
+    {
+        get => _serialNumbers;
+        set
+        {
+            _serialNumbers = value ?? new List<string>();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NeedsSerialInput));
+            OnPropertyChanged(nameof(SerialSummary));
+        }
+    }
+
+    public bool NeedsSerialInput => Product?.RequiresSerial == true && SerialNumbers.Count < Quantity;
+
+    public string SerialSummary => SerialNumbers.Count > 0
+        ? $"Serial/IMEI: {string.Join(", ", SerialNumbers)}"
+        : (Product?.RequiresSerial == true ? $"সিরিয়াল/IMEI প্রয়োজন ({Quantity}টি)" : string.Empty);
 
     public decimal TotalPrice
     {

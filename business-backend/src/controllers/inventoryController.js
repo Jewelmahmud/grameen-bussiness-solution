@@ -1,5 +1,7 @@
 const InventoryModel = require('../models/InventoryModel');
+const BatchExpiryModel = require('../models/BatchExpiryModel');
 const TenantContext = require('../utils/tenantContext');
+const { staffOptions } = require('../approvals/queueRules');
 
 class InventoryController {
   // ─── Warehouses ─────────────────────────────────────────────────────────────
@@ -51,8 +53,8 @@ class InventoryController {
 
   async listStock(req, res) {
     try {
-      const { tenantUuid } = await TenantContext.resolve(req, { requireWrite: false });
-      const stock = await InventoryModel.getStockList(tenantUuid, {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const stock = await InventoryModel.getStockList(scope, {
         warehouseUuid: req.query.warehouse_uuid,
         productUuid: req.query.product_uuid,
         showLowStock: req.query.low_stock === 'true',
@@ -123,9 +125,108 @@ class InventoryController {
   async applyAdjustment(req, res) {
     try {
       const { tenantUuid } = await TenantContext.resolve(req);
-      const result = await InventoryModel.applyAdjustment(tenantUuid, req.params.adjustmentUuid, req.user?.id);
+      const result = await InventoryModel.applyAdjustment(
+        tenantUuid, req.params.adjustmentUuid, req.user?.id, ...staffOptions(req),
+      );
+      if (result?.queued) {
+        return res.status(202).json({ success: true, data: result, message: 'সমন্বয়টি অনুমোদনের জন্য পাঠানো হয়েছে' });
+      }
       return res.json({ success: true, data: result, message: 'স্টক সমন্বয় প্রয়োগ হয়েছে' });
     } catch (e) { return TenantContext.sendError(res, e, 'স্টক সমন্বয় প্রয়োগ করতে ব্যর্থ'); }
+  }
+
+  // ─── Stock Transfers (inventory_warehouse pack) ────────────────────────────
+
+  async listTransfers(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const data = await InventoryModel.listTransfers(scope, {
+        warehouseUuid: req.query.warehouse_uuid,
+        limit: req.query.limit,
+        offset: req.query.offset,
+      });
+      return res.json({ success: true, data });
+    } catch (e) { return TenantContext.sendError(res, e, 'স্টক ট্রান্সফার তালিকা লোড করতে ব্যর্থ'); }
+  }
+
+  async createTransfer(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req);
+      const data = await InventoryModel.createTransfer(scope, req.body, req.user?.id);
+      return res.status(201).json({ success: true, data, message: 'স্টক ট্রান্সফার সম্পন্ন হয়েছে' });
+    } catch (e) { return TenantContext.sendError(res, e, 'স্টক ট্রান্সফার করতে ব্যর্থ'); }
+  }
+
+  // ─── Alerts, Dead Stock & Valuation ────────────────────────────────────────
+
+  async listLowStockAlerts(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const data = await InventoryModel.listLowStockAlerts(scope, {
+        warehouseUuid: req.query.warehouse_uuid,
+      });
+      return res.json({ success: true, data });
+    } catch (e) { return TenantContext.sendError(res, e, 'কম স্টক সতর্কতা লোড করতে ব্যর্থ'); }
+  }
+
+  async getDeadStockReport(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const data = await InventoryModel.getDeadStockReport(scope, {
+        days: req.query.days,
+        warehouseUuid: req.query.warehouse_uuid,
+      });
+      return res.json({ success: true, data });
+    } catch (e) { return TenantContext.sendError(res, e, 'অচল স্টক রিপোর্ট লোড করতে ব্যর্থ'); }
+  }
+
+  async getWeightedValuation(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const data = await InventoryModel.getWeightedValuation(scope, {
+        warehouseUuid: req.query.warehouse_uuid,
+      });
+      return res.json({ success: true, data });
+    } catch (e) { return TenantContext.sendError(res, e, 'স্টক মূল্যায়ন লোড করতে ব্যর্থ'); }
+  }
+
+  // ─── Batch & Expiry (batch_serial_expiry pack) ─────────────────────────────
+
+  async listBatches(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req, { requireWrite: false });
+      const data = await BatchExpiryModel.listBatches(scope, {
+        status: req.query.status,
+        days: req.query.days,
+        search: req.query.search,
+        warehouseUuid: req.query.warehouse_uuid,
+      });
+      return res.json({ success: true, data });
+    } catch (e) { return TenantContext.sendError(res, e, 'ব্যাচ তালিকা লোড করতে ব্যর্থ'); }
+  }
+
+  async addBatch(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req);
+      const data = await BatchExpiryModel.addBatch(scope, req.body, req.user?.id);
+      return res.status(201).json({ success: true, data, message: 'নতুন ব্যাচ যোগ হয়েছে' });
+    } catch (e) { return TenantContext.sendError(res, e, 'ব্যাচ যোগ করতে ব্যর্থ'); }
+  }
+
+  async updateBatch(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req);
+      const data = await BatchExpiryModel.updateBatch(scope, req.params.productUuid, req.params.batchId, req.body);
+      return res.json({ success: true, data, message: 'ব্যাচ আপডেট হয়েছে' });
+    } catch (e) { return TenantContext.sendError(res, e, 'ব্যাচ আপডেট করতে ব্যর্থ'); }
+  }
+
+  async writeOffBatch(req, res) {
+    try {
+      const scope = await TenantContext.resolveScope(req);
+      const data = await BatchExpiryModel.writeOffBatch(scope, req.params.productUuid, req.params.batchId, req.body, req.user?.id);
+      return res.json({ success: true, data, message: 'মেয়াদোত্তীর্ণ ব্যাচ বাতিল করা হয়েছে' });
+    } catch (e) { return TenantContext.sendError(res, e, 'ব্যাচ বাতিল করতে ব্যর্থ'); }
   }
 }
 

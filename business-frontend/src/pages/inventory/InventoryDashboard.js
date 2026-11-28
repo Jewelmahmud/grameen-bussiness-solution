@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { reportApi } from '../../services/ErpApiService';
 import { 
   Box, 
   AppBar, 
@@ -8,7 +9,6 @@ import {
   Grid, 
   Paper, 
   Avatar,
-  Badge,
   Menu,
   MenuItem,
   Card,
@@ -37,9 +37,9 @@ import {
 import { 
   Dashboard as DashboardIcon,
   Store as StoreIcon,
+  Storefront as StorefrontIcon,
   Inventory as InventoryIcon,
   Settings as SettingsIcon,
-  Notifications as NotificationsIcon,
   Person as PersonIcon,
   Logout as LogoutIcon,
   Add as AddIcon,
@@ -70,13 +70,13 @@ import {
   AccountBalance as AccountingIcon,
   Mail as MailIcon,
   KeyboardArrowDown as ArrowDownIcon,
-  CardMembership as SubscriptionIcon
+  CardMembership as SubscriptionIcon,
+  EventAvailable as BatchExpiryIcon,
+  LocalOffer as PromotionsIcon
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
-import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
-  LineChart,
-  Line,
   AreaChart,
   Area,
   BarChart,
@@ -100,20 +100,14 @@ import BrandsPage from './BrandsPage';
 import UnitsPage from './UnitsPage';
 import VariationsPage from './VariationsPage';
 import ContactsPage from './ContactsPage';
-import SalesPage from './SalesPage';
 import SalesListPage from './SalesListPage';
 import ReturnsPage from './ReturnsPage';
-import WarrantyPage from './WarrantyPage';
 import AccountingPage from './AccountingPage';
-import HRPage from './HRPage';
-import PayrollPage from './PayrollPage';
+import ExpensesPage from '../../finance/ExpensesPage';
 import ReportPage from './ReportPage';
 import StockPage from './StockPage';
 import PurchasePage from './PurchasePage';
-import TransactionHistory from './TransactionHistory';
-import AnalyticsPage from './AnalyticsPage';
 import AnalysisPage from './AnalysisPage';
-import POSConfiguration from './POSConfiguration';
 import HalkhataPage from '../HalkhataPage';
 import HalkhataInvitationPage from '../HalkhataInvitationPage';
 import HalkhataSettingsPage from '../HalkhataSettingsPage';
@@ -121,6 +115,44 @@ import ProfileSettingsPage from './ProfileSettingsPage';
 import GeneralSettingsPage from './GeneralSettingsPage';
 import BusinessSettingsPage from './BusinessSettingsPage';
 import SubscriptionSettingsPage from './SubscriptionSettingsPage';
+import {
+  SalesPage,
+  WarrantyPage,
+  HRPage,
+  PayrollPage,
+  TransactionHistory,
+  AnalyticsPage,
+  POSConfiguration,
+  BatchExpiryPage,
+  PromotionsPage,
+  RestaurantPage,
+  DistributionPage,
+  JewelleryPage,
+  AppointmentsRecurringPage,
+  OnlineChannelPage,
+  PackSuspense,
+} from '../../packs/lazyPackScreens';
+import { usePlan } from '../../contexts/PlanContext';
+import { filterMenuByIndustry, markMenuByPlan } from '../../config/planFeatures';
+import { industryAllows } from '../../config/packs';
+import { getWebsiteLanguage } from '../../industry/industryData';
+import StaffPage from '../../staff/StaffPage';
+import ApprovalsPage from '../../approvals/ApprovalsPage';
+import { filterMenuByMember } from '../../staff/staffData';
+import LockIcon from '@mui/icons-material/Lock';
+import PlanGate from '../../plan/PlanGate';
+import UpgradePage from '../../plan/UpgradePage';
+import UnlockMoreCard from '../../plan/UnlockMoreCard';
+import UpcomingPacksCard from '../../plan/UpcomingPacksCard';
+import BillingStatusBanner from '../../plan/BillingStatusBanner';
+import PaymentResultPage from '../../payment/PaymentResultPage';
+import BusinessSwitcher from '../../business/BusinessSwitcher';
+import OwnerSummaryPage from '../../business/OwnerSummaryPage';
+import { useOptionalBusiness } from '../../business/BusinessContext';
+
+/** Lock badge after a menu label whose module the plan does not include. */
+const LockMark = ({ locked }) => (locked ? <LockIcon aria-label="লক করা" sx={{ fontSize: 14, ml: 0.5, opacity: 0.8 }} /> : null);
+const lockedSx = (locked) => (locked ? { opacity: 0.65 } : {});
 
 const AppBarStyled = styled(AppBar)(({ theme }) => ({
   background: 'linear-gradient(45deg, #4e279d 30%, #1275cb 90%)',
@@ -132,16 +164,31 @@ const InventoryDashboard = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { isModuleEnabled } = useModules();
+  const { entitlements } = usePlan();
+  const businessCtx = useOptionalBusiness();
+  const activeBusinessId = businessCtx?.activeBusinessId || null;
   const [anchorEl, setAnchorEl] = useState(null);
   const [languageMenuAnchor, setLanguageMenuAnchor] = useState(null);
   const [transactionsMenuAnchor, setTransactionsMenuAnchor] = useState(null);
   const [transactionsMenuTimeout, setTransactionsMenuTimeout] = useState(null);
   const [currentTab, setCurrentTab] = useState(0);
-  const [language, setLanguage] = useState('bn'); // 'bn' for Bangla, 'en' for English
+  const [language, setLanguage] = useState(() => getWebsiteLanguage());
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncLang = () => setLanguage(getWebsiteLanguage());
+    const onStorage = (e) => { if (!e.key || e.key === 'preferredLanguage') syncLang(); };
+    window.addEventListener('preferredLanguageChanged', syncLang);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('preferredLanguageChanged', syncLang);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
 
 
   const handleProfileMenuOpen = (event) => {
@@ -162,6 +209,14 @@ const InventoryDashboard = () => {
 
   const handleLanguageChange = (newLanguage) => {
     setLanguage(newLanguage);
+    try {
+      localStorage.setItem('preferredLanguage', newLanguage);
+    } catch {
+      /* storage unavailable */
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('preferredLanguageChanged'));
+    }
     handleLanguageMenuClose();
   };
 
@@ -204,7 +259,7 @@ const InventoryDashboard = () => {
 
   const handleTabChange = (event, newValue) => {
     setCurrentTab(newValue);
-    if (menuItems[newValue].path) {
+    if (menuItems[newValue]?.path) {
       navigate(menuItems[newValue].path);
     }
   };
@@ -247,10 +302,12 @@ const InventoryDashboard = () => {
       bangla: 'বাংলা',
       english: 'English',
       stock: 'স্টক',
+      batchExpiry: 'ব্যাচ ও মেয়াদ',
       sales: 'বিক্রয়',
       purchase: 'ক্রয়',
       returns: 'ফেরত',
       warranty: 'ওয়ারেন্টি',
+      promotions: 'প্রোমোশন ও লয়ালটি',
       customers: 'পরিচিতি',
       contacts: 'পরিচিতি',
       analysis: 'বিশ্লেষণ',
@@ -258,6 +315,7 @@ const InventoryDashboard = () => {
       posSystem: 'POS সিস্টেম',
       halkhata: 'হালখাতা',
       accounting: 'হিসাবনিকাশ',
+      expenses: 'খরচ ও ক্যাশ বুক',
       hr: 'মানব সম্পদ',
       payroll: 'বেতন'
     },
@@ -277,10 +335,12 @@ const InventoryDashboard = () => {
       bangla: 'বাংলা',
       english: 'English',
       stock: 'Stock',
+      batchExpiry: 'Batch & Expiry',
       sales: 'Sales',
       purchase: 'Purchase',
       returns: 'Returns',
       warranty: 'Warranty',
+      promotions: 'Promotions & Loyalty',
       customers: 'Contacts',
       contacts: 'Contacts',
       analysis: 'Analysis',
@@ -288,6 +348,7 @@ const InventoryDashboard = () => {
       posSystem: 'POS System',
       halkhata: 'Ledger',
       accounting: 'Accounting',
+      expenses: 'Expenses & Cash Book',
       hr: 'Human Resources',
       payroll: 'Payroll'
     }
@@ -304,15 +365,16 @@ const InventoryDashboard = () => {
     // Inventory (always enabled - core module)
     if (isModuleEnabled('inventory')) {
       items.push(
-        { text: t.products, icon: <InventoryIcon />, path: '/business/dashboard/products', moduleId: 'inventory' },
-        { text: t.stock, icon: <WarehouseIcon />, path: '/business/dashboard/stock', moduleId: 'inventory' }
+        { text: t.products, icon: <InventoryIcon />, path: '/business/dashboard/products', moduleId: 'inventory', feature: ['inventory', 'marketplace'] },
+        { text: t.stock, icon: <WarehouseIcon />, path: '/business/dashboard/stock', moduleId: 'inventory', feature: 'inventory' },
+        { text: t.batchExpiry, icon: <BatchExpiryIcon />, path: '/business/dashboard/batch-expiry', moduleId: 'inventory', feature: 'batch_expiry' }
       );
     }
 
     // Sales module
     if (isModuleEnabled('sales')) {
       items.push(
-        { text: t.posSystem, icon: <POSIcon />, path: '/business/pos-system/sales', moduleId: 'sales' }
+        { text: t.posSystem, icon: <POSIcon />, path: '/business/pos-system/sales', moduleId: 'sales', feature: 'pos' }
       );
     }
 
@@ -322,21 +384,21 @@ const InventoryDashboard = () => {
     // Always show Sales if sales module is enabled
     if (isModuleEnabled('sales')) {
       transactionsSubItems.push(
-        { text: t.sales, icon: <SalesIcon />, path: '/business/dashboard/sales', moduleId: 'sales' }
+        { text: t.sales, icon: <SalesIcon />, path: '/business/dashboard/sales', moduleId: 'sales', feature: 'sales' }
       );
     }
     
     // Always show Purchase if purchase module is enabled
     if (isModuleEnabled('purchase')) {
       transactionsSubItems.push(
-        { text: t.purchase, icon: <PurchaseIcon />, path: '/business/dashboard/purchase', moduleId: 'purchase' }
+        { text: t.purchase, icon: <PurchaseIcon />, path: '/business/dashboard/purchase', moduleId: 'purchase', feature: 'purchasing' }
       );
     }
     
     // Always show Returns if sales module is enabled (returns is part of sales)
     if (isModuleEnabled('sales')) {
       transactionsSubItems.push(
-        { text: t.returns, icon: <ReturnsIcon />, path: '/business/dashboard/returns', moduleId: 'sales' }
+        { text: t.returns, icon: <ReturnsIcon />, path: '/business/dashboard/returns', moduleId: 'sales', feature: 'sales' }
       );
     }
 
@@ -352,51 +414,58 @@ const InventoryDashboard = () => {
       });
     }
 
-    // Warranty (can be part of sales or standalone)
+    // Warranty & Promotions (sales module packs)
     if (isModuleEnabled('sales')) {
       items.push(
-        { text: t.warranty, icon: <WarrantyIcon />, path: '/business/dashboard/warranty', moduleId: 'sales' }
+        { text: t.warranty, icon: <WarrantyIcon />, path: '/business/dashboard/warranty', moduleId: 'sales', feature: 'serial_warranty' },
+        { text: t.promotions, icon: <PromotionsIcon />, path: '/business/dashboard/promotions', moduleId: 'sales', feature: 'promotions' },
+        { text: 'রেস্তোরাঁ ও কিচেন', icon: <StorefrontIcon />, path: '/business/dashboard/restaurant', moduleId: 'sales', feature: 'restaurant' },
+        { text: 'ডিস্ট্রিবিউশন ও ডিলার', icon: <StorefrontIcon />, path: '/business/dashboard/distribution', moduleId: 'sales', feature: 'distribution' },
+        { text: 'স্বর্ণ ও অলংকার', icon: <StorefrontIcon />, path: '/business/dashboard/jewellery', moduleId: 'sales', feature: 'precious_metals' },
+        { text: 'অ্যাপয়েন্টমেন্ট ও বিলিং', icon: <StorefrontIcon />, path: '/business/dashboard/appointments', moduleId: 'sales', feature: ['appointments', 'recurring_billing'] },
+        { text: 'অনলাইন ও এফ-কমার্স', icon: <StorefrontIcon />, path: '/business/dashboard/online-channel', moduleId: 'sales', feature: 'courier' }
       );
     }
 
     // CRM module
     if (isModuleEnabled('crm')) {
       items.push(
-        { text: t.contacts || t.customers, icon: <CustomersIcon />, path: '/business/dashboard/contacts', moduleId: 'crm' }
+        { text: t.contacts || t.customers, icon: <CustomersIcon />, path: '/business/dashboard/contacts', moduleId: 'crm', feature: 'customers' }
       );
     } else if (isModuleEnabled('inventory')) {
       // Show contacts as part of inventory if CRM not enabled
       items.push(
-        { text: t.contacts || t.customers, icon: <CustomersIcon />, path: '/business/dashboard/contacts', moduleId: 'inventory' }
+        { text: t.contacts || t.customers, icon: <CustomersIcon />, path: '/business/dashboard/contacts', moduleId: 'inventory', feature: 'customers' }
       );
     }
 
     // Reports module
     if (isModuleEnabled('reports')) {
       items.push(
-        { text: t.analysis, icon: <AnalysisIcon />, path: '/business/dashboard/analysis', moduleId: 'reports' },
-        { text: t.report, icon: <ReportIcon />, path: '/business/dashboard/report', moduleId: 'reports' }
+        { text: t.analysis, icon: <AnalysisIcon />, path: '/business/dashboard/analysis', moduleId: 'reports', feature: 'reports' },
+        { text: t.report, icon: <ReportIcon />, path: '/business/dashboard/report', moduleId: 'reports', feature: 'reports' }
       );
     }
 
     // Accounting module
     if (isModuleEnabled('accounting')) {
       items.push(
-        { text: t.accounting, icon: <AccountingIcon />, path: '/business/dashboard/accounting', moduleId: 'accounting' }
+        { text: t.accounting, icon: <AccountingIcon />, path: '/business/dashboard/accounting', moduleId: 'accounting', feature: 'accounting' },
+        { text: t.expenses, icon: <AccountingIcon />, path: '/business/dashboard/expenses', moduleId: 'accounting', feature: 'accounting' }
       );
     }
 
     // HR module
     if (isModuleEnabled('hr')) {
       items.push(
-        { text: t.hr, icon: <HRIcon />, path: '/business/dashboard/hr', moduleId: 'hr' }
+        { text: t.hr, icon: <HRIcon />, path: '/business/dashboard/hr', moduleId: 'hr', feature: 'hr' }
       );
     }
 
     // Halkhata module
     if (isModuleEnabled('halkhata')) {
       items.push(
-        { text: t.halkhata, icon: <HalkhataIcon />, path: '/business/dashboard/halkhata', moduleId: 'halkhata' }
+        { text: t.halkhata, icon: <HalkhataIcon />, path: '/business/dashboard/halkhata', moduleId: 'halkhata', feature: 'khata' }
       );
     }
 
@@ -408,7 +477,12 @@ const InventoryDashboard = () => {
     return items;
   };
 
-  const menuItems = getMenuItems();
+  // Hide items outside the business's industry packs, mark tier-locked items, then apply staff permissions.
+  const menuItems = filterMenuByMember(
+    markMenuByPlan(filterMenuByIndustry(getMenuItems(), entitlements), entitlements),
+    entitlements,
+  );
+  const safeTab = currentTab >= 0 && currentTab < menuItems.length ? currentTab : false;
 
   // Set current tab based on current path
   React.useEffect(() => {
@@ -567,28 +641,39 @@ const InventoryDashboard = () => {
             {t.title}
           </Typography>
           
+          {/* Active Business Switcher (desktop/tablet) */}
+          <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', mr: 1.5 }}>
+            <BusinessSwitcher
+              language={language}
+              variant="toolbar"
+              onOpenSummary={() => navigate('/business/dashboard/all-businesses')}
+            />
+          </Box>
+          
           {/* Quick Actions */}
           <Box sx={{ 
             display: { xs: 'none', sm: 'flex' }, 
             gap: 1, 
             mr: 2 
           }}>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<POSIcon />}
-              component={Link}
-              to="/business/pos-system/sales"
-              sx={{
-                bgcolor: 'rgba(255,255,255,0.2)',
-                color: 'white',
-                '&:hover': {
-                  bgcolor: 'rgba(255,255,255,0.3)'
-                }
-              }}
-            >
-              POS সিস্টেম
-            </Button>
+            {industryAllows(entitlements, 'pos') && (
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<POSIcon />}
+                component={Link}
+                to="/business/pos-system/sales"
+                sx={{
+                  bgcolor: 'rgba(255,255,255,0.2)',
+                  color: 'white',
+                  '&:hover': {
+                    bgcolor: 'rgba(255,255,255,0.3)'
+                  }
+                }}
+              >
+                POS সিস্টেম
+              </Button>
+            )}
             <Button
               variant="outlined"
               size="small"
@@ -628,16 +713,13 @@ const InventoryDashboard = () => {
             <PublicIcon />
           </IconButton>
           
-          <IconButton color="inherit">
-            <Badge badgeContent={3} color="secondary">
-              <NotificationsIcon />
-            </Badge>
-          </IconButton>
           <IconButton
             color="inherit"
             onClick={handleProfileMenuOpen}
           >
-            <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main' }}>I</Avatar>
+            <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main' }}>
+              {String(user?.firstName || user?.first_name || user?.name || user?.email || '').trim().charAt(0).toUpperCase() || undefined}
+            </Avatar>
           </IconButton>
           
           {/* Profile Menu */}
@@ -661,6 +743,26 @@ const InventoryDashboard = () => {
                 <PersonIcon fontSize="small" />
               </ListItemIcon>
               {t.profile}
+            </MenuItem>
+            <MenuItem component={Link} to="/business/dashboard/all-businesses" onClick={handleMenuClose}>
+              <ListItemIcon>
+                <StoreIcon fontSize="small" />
+              </ListItemIcon>
+              সব ব্যবসা (সারসংক্ষেপ)
+            </MenuItem>
+            {!(entitlements && entitlements.member) && (
+              <MenuItem component={Link} to="/business/dashboard/settings/staff" onClick={handleMenuClose}>
+                <ListItemIcon>
+                  <PersonIcon fontSize="small" />
+                </ListItemIcon>
+                স্টাফ ও অনুমতি
+              </MenuItem>
+            )}
+            <MenuItem component={Link} to="/business/dashboard/approvals" onClick={handleMenuClose}>
+              <ListItemIcon>
+                <SettingsIcon fontSize="small" />
+              </ListItemIcon>
+              অনুমোদন
             </MenuItem>
             <MenuItem component={Link} to="/business/dashboard/settings" onClick={handleMenuClose}>
               <ListItemIcon>
@@ -716,7 +818,7 @@ const InventoryDashboard = () => {
             background: 'linear-gradient(45deg, #3d1789 30%, #0a6abd 90%)'
           }}>
             <Tabs 
-              value={currentTab} 
+              value={safeTab} 
               onChange={handleTabChange}
               textColor="inherit"
               TabIndicatorProps={{
@@ -737,8 +839,9 @@ const InventoryDashboard = () => {
                 <Tab 
                   key={item.text}
                   label={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ...lockedSx(item.locked) }}>
                       {item.text}
+                      <LockMark locked={item.locked} />
                       {item.hasSubMenu && (
                         <ArrowDownIcon sx={{ fontSize: 16 }} />
                       )}
@@ -814,10 +917,11 @@ const InventoryDashboard = () => {
                       },
                     }}
                   >
-                    <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+                    <ListItemIcon sx={{ minWidth: 40, color: 'inherit', ...lockedSx(subItem.locked) }}>
                       {subItem.icon}
                     </ListItemIcon>
-                    <ListItemText primary={subItem.text} />
+                    <ListItemText primary={subItem.text} sx={lockedSx(subItem.locked)} />
+                    <LockMark locked={subItem.locked} />
                   </MenuItem>
                 ));
               })()}
@@ -851,6 +955,17 @@ const InventoryDashboard = () => {
               <CloseIcon />
             </IconButton>
           </Box>
+          <Box sx={{ mt: 1.5 }}>
+            <BusinessSwitcher
+              language={language}
+              variant="drawer"
+              onSwitched={handleMobileDrawerClose}
+              onOpenSummary={() => {
+                handleMobileDrawerClose();
+                navigate('/business/dashboard/all-businesses');
+              }}
+            />
+          </Box>
         </Box>
         
         <List component="nav" sx={{ p: 1 }}>
@@ -877,7 +992,8 @@ const InventoryDashboard = () => {
                       <ListItemIcon sx={{ color: 'inherit' }}>
                         {item.icon}
                       </ListItemIcon>
-                      <ListItemText primary={item.text} />
+                      <ListItemText primary={item.text} sx={lockedSx(item.locked)} />
+                      <LockMark locked={item.locked} />
                       <ArrowDownIcon />
                     </ListItemButton>
                   </ListItem>
@@ -900,7 +1016,8 @@ const InventoryDashboard = () => {
                         <ListItemIcon sx={{ color: 'inherit' }}>
                           {subItem.icon}
                         </ListItemIcon>
-                        <ListItemText primary={subItem.text} />
+                        <ListItemText primary={subItem.text} sx={lockedSx(subItem.locked)} />
+                        <LockMark locked={subItem.locked} />
                       </ListItemButton>
                     </ListItem>
                   ))}
@@ -925,7 +1042,8 @@ const InventoryDashboard = () => {
                   <ListItemIcon sx={{ color: 'inherit' }}>
                     {item.icon}
                   </ListItemIcon>
-                  <ListItemText primary={item.text} />
+                  <ListItemText primary={item.text} sx={lockedSx(item.locked)} />
+                  <LockMark locked={item.locked} />
                 </ListItemButton>
               </ListItem>
             );
@@ -940,18 +1058,20 @@ const InventoryDashboard = () => {
             দ্রুত কার্যক্রম
           </Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<POSIcon />}
-              fullWidth
-              component={Link}
-              to="/business/pos-system/sales"
-              onClick={handleMobileDrawerClose}
-              sx={{ justifyContent: 'flex-start' }}
-            >
-              POS সিস্টেম
-            </Button>
+            {industryAllows(entitlements, 'pos') && (
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<POSIcon />}
+                fullWidth
+                component={Link}
+                to="/business/pos-system/sales"
+                onClick={handleMobileDrawerClose}
+                sx={{ justifyContent: 'flex-start' }}
+              >
+                POS সিস্টেম
+              </Button>
+            )}
             
             <Button
               variant="outlined"
@@ -1271,7 +1391,7 @@ const InventoryDashboard = () => {
                   মানব সম্পদ
                 </Button>
                 
-                {isModuleEnabled('payroll') && (
+                {isModuleEnabled('payroll') && industryAllows(entitlements, 'payroll') && (
                   <Button
                     variant="contained"
                     startIcon={<AttachMoneyIcon />}
@@ -1407,6 +1527,7 @@ const InventoryDashboard = () => {
         
         {/* Main Content */}
         <Box
+          key={activeBusinessId || 'default'}
           component="main"
           sx={{
             backgroundColor: (theme) =>
@@ -1419,16 +1540,17 @@ const InventoryDashboard = () => {
             width: '100%',
           }}
         >
-          <Routes>
+          <PackSuspense>
+            <Routes>
             {isPOSPage ? (
               // POS Routes - relative to /business/pos-system/*
               <>
-                <Route path="/sales" element={<SalesPage />} />
-                <Route path="/transaction-history" element={<TransactionHistory />} />
-                <Route path="/analytics" element={<AnalyticsPage />} />
-                <Route path="/configuration" element={<POSConfiguration />} />
-                <Route path="/settings" element={<div>POS Settings Page</div>} />
-                <Route path="/" element={<SalesPage />} />
+                <Route path="/sales" element={<PlanGate feature="pos"><SalesPage /></PlanGate>} />
+                <Route path="/transaction-history" element={<PlanGate feature="pos"><TransactionHistory /></PlanGate>} />
+                <Route path="/analytics" element={<PlanGate feature="pos"><AnalyticsPage /></PlanGate>} />
+                <Route path="/configuration" element={<PlanGate feature="pos"><POSConfiguration /></PlanGate>} />
+                <Route path="/settings" element={<Navigate to="/business/pos-system/configuration" replace />} />
+                <Route path="/" element={<PlanGate feature="pos"><SalesPage /></PlanGate>} />
               </>
             ) : (
               // Inventory Dashboard Routes - relative to /business/dashboard/*
@@ -1438,7 +1560,9 @@ const InventoryDashboard = () => {
                   path="/products" 
                   element={
                     <ModuleProtectedRoute moduleId="inventory">
-                      <ProductsPage />
+                      <PlanGate feature={['inventory', 'marketplace']}>
+                        <ProductsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1446,7 +1570,9 @@ const InventoryDashboard = () => {
                   path="/products/categories" 
                   element={
                     <ModuleProtectedRoute moduleId="inventory">
-                      <CategoriesPage />
+                      <PlanGate feature={['inventory', 'marketplace']}>
+                        <CategoriesPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1454,7 +1580,9 @@ const InventoryDashboard = () => {
                   path="/products/brands" 
                   element={
                     <ModuleProtectedRoute moduleId="inventory">
-                      <BrandsPage />
+                      <PlanGate feature={['inventory', 'marketplace']}>
+                        <BrandsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1462,7 +1590,9 @@ const InventoryDashboard = () => {
                   path="/products/units" 
                   element={
                     <ModuleProtectedRoute moduleId="inventory">
-                      <UnitsPage />
+                      <PlanGate feature={['inventory', 'marketplace']}>
+                        <UnitsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1470,7 +1600,9 @@ const InventoryDashboard = () => {
                   path="/products/variations" 
                   element={
                     <ModuleProtectedRoute moduleId="inventory">
-                      <VariationsPage />
+                      <PlanGate feature={['inventory', 'marketplace']}>
+                        <VariationsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1478,7 +1610,19 @@ const InventoryDashboard = () => {
                   path="/stock" 
                   element={
                     <ModuleProtectedRoute moduleId="inventory">
-                      <StockPage />
+                      <PlanGate feature="inventory">
+                        <StockPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/batch-expiry" 
+                  element={
+                    <ModuleProtectedRoute moduleId="inventory">
+                      <PlanGate feature="batch_expiry">
+                        <BatchExpiryPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1486,15 +1630,79 @@ const InventoryDashboard = () => {
                   path="/sales" 
                   element={
                     <ModuleProtectedRoute moduleId="sales">
-                      <SalesListPage />
+                      <PlanGate feature="sales">
+                        <SalesListPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
+                />
+                <Route 
+                  path="/promotions" 
+                  element={
+                    <ModuleProtectedRoute moduleId="sales">
+                      <PlanGate feature="promotions">
+                        <PromotionsPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  } 
+                />
+                <Route
+                  path="/restaurant"
+                  element={
+                    <ModuleProtectedRoute moduleId="sales">
+                      <PlanGate feature="restaurant">
+                        <RestaurantPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/distribution"
+                  element={
+                    <ModuleProtectedRoute moduleId="sales">
+                      <PlanGate feature="distribution">
+                        <DistributionPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/jewellery"
+                  element={
+                    <ModuleProtectedRoute moduleId="sales">
+                      <PlanGate feature="precious_metals">
+                        <JewelleryPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/appointments"
+                  element={
+                    <ModuleProtectedRoute moduleId="sales">
+                      <PlanGate feature={['appointments', 'recurring_billing']}>
+                        <AppointmentsRecurringPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/online-channel"
+                  element={
+                    <ModuleProtectedRoute moduleId="sales">
+                      <PlanGate feature="courier">
+                        <OnlineChannelPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  }
                 />
                 <Route 
                   path="/purchase" 
                   element={
                     <ModuleProtectedRoute moduleId="purchase">
-                      <PurchasePage />
+                      <PlanGate feature="purchasing">
+                        <PurchasePage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1502,7 +1710,9 @@ const InventoryDashboard = () => {
                   path="/returns" 
                   element={
                     <ModuleProtectedRoute moduleId="sales">
-                      <ReturnsPage />
+                      <PlanGate feature="sales">
+                        <ReturnsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1510,7 +1720,9 @@ const InventoryDashboard = () => {
                   path="/warranty" 
                   element={
                     <ModuleProtectedRoute moduleId="sales">
-                      <WarrantyPage />
+                      <PlanGate feature="serial_warranty">
+                        <WarrantyPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1518,7 +1730,9 @@ const InventoryDashboard = () => {
                   path="/contacts" 
                   element={
                     <ModuleProtectedRoute moduleId="crm">
-                      <ContactsPage />
+                      <PlanGate feature="customers">
+                        <ContactsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1526,7 +1740,9 @@ const InventoryDashboard = () => {
                   path="/customers" 
                   element={
                     <ModuleProtectedRoute moduleId="crm">
-                      <ContactsPage />
+                      <PlanGate feature="customers">
+                        <ContactsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1534,7 +1750,9 @@ const InventoryDashboard = () => {
                   path="/analysis" 
                   element={
                     <ModuleProtectedRoute moduleId="reports">
-                      <AnalysisPage />
+                      <PlanGate feature="reports">
+                        <AnalysisPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1542,7 +1760,9 @@ const InventoryDashboard = () => {
                   path="/report" 
                   element={
                     <ModuleProtectedRoute moduleId="reports">
-                      <ReportPage />
+                      <PlanGate feature="reports">
+                        <ReportPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1550,7 +1770,19 @@ const InventoryDashboard = () => {
                   path="/accounting" 
                   element={
                     <ModuleProtectedRoute moduleId="accounting">
-                      <AccountingPage />
+                      <PlanGate feature="accounting">
+                        <AccountingPage />
+                      </PlanGate>
+                    </ModuleProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/expenses" 
+                  element={
+                    <ModuleProtectedRoute moduleId="accounting">
+                      <PlanGate feature="accounting">
+                        <ExpensesPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1558,7 +1790,9 @@ const InventoryDashboard = () => {
                   path="/hr" 
                   element={
                     <ModuleProtectedRoute moduleId="hr">
-                      <HRPage />
+                      <PlanGate feature="hr">
+                        <HRPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1566,7 +1800,9 @@ const InventoryDashboard = () => {
                   path="/employees" 
                   element={
                     <ModuleProtectedRoute moduleId="hr">
-                      <HRPage />
+                      <PlanGate feature="hr">
+                        <HRPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1574,7 +1810,9 @@ const InventoryDashboard = () => {
                   path="/payroll" 
                   element={
                     <ModuleProtectedRoute moduleId="payroll">
-                      <PayrollPage />
+                      <PlanGate feature="payroll">
+                        <PayrollPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1582,7 +1820,9 @@ const InventoryDashboard = () => {
                   path="/halkhata" 
                   element={
                     <ModuleProtectedRoute moduleId="halkhata">
-                      <HalkhataPage />
+                      <PlanGate feature="khata">
+                        <HalkhataPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1590,7 +1830,9 @@ const InventoryDashboard = () => {
                   path="/halkhata/invitation" 
                   element={
                     <ModuleProtectedRoute moduleId="halkhata">
-                      <HalkhataInvitationPage />
+                      <PlanGate feature="khata">
+                        <HalkhataInvitationPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
@@ -1598,17 +1840,28 @@ const InventoryDashboard = () => {
                   path="/halkhata/settings" 
                   element={
                     <ModuleProtectedRoute moduleId="halkhata">
-                      <HalkhataSettingsPage />
+                      <PlanGate feature="khata">
+                        <HalkhataSettingsPage />
+                      </PlanGate>
                     </ModuleProtectedRoute>
                   } 
                 />
+                <Route path="/all-businesses" element={<OwnerSummaryPage />} />
                 <Route path="/settings/profile" element={<ProfileSettingsPage />} />
                 <Route path="/settings/business" element={<BusinessSettingsPage />} />
+                <Route path="/settings/staff" element={<StaffPage />} />
+                <Route
+                  path="/approvals"
+                  element={<ApprovalsPage member={entitlements?.member ? { ...entitlements.member, userUuid: user?.id } : null} />}
+                />
                 <Route path="/settings/subscription" element={<SubscriptionSettingsPage />} />
                 <Route path="/settings" element={<GeneralSettingsPage />} />
+                <Route path="/upgrade" element={<UpgradePage />} />
+                <Route path="/payment/result" element={<PaymentResultPage />} />
               </>
             )}
-          </Routes>
+            </Routes>
+          </PackSuspense>
         </Box>
       </Box>
     </Box>
@@ -1617,65 +1870,69 @@ const InventoryDashboard = () => {
 
 // Default dashboard home component
 const Dashboard = () => {
-  const [inventoryData] = useState({
-    totalProducts: 1250,
-    lowStockItems: 45,
-    outOfStockItems: 12,
-    totalValue: 2500000,
-    stockUtilization: 78,
-    categories: [
-      { name: 'খাদ্যশস্য', count: 320, color: '#4CAF50' },
-      { name: 'ডাল', count: 180, color: '#FF9800' },
-      { name: 'মসলা', count: 95, color: '#F44336' },
-      { name: 'তেল', count: 75, color: '#9C27B0' }
-    ],
-    recentProducts: [
-      {
-        id: 1,
-        name: 'বাসমতি চাল',
-        sku: 'RICE-001',
-        stockLevel: 150,
-        reorderPoint: 50,
-        status: 'in_stock',
-        category: 'খাদ্যশস্য',
-        price: 120,
-        unit: 'কেজি'
-      },
-      {
-        id: 2,
-        name: 'মসুর ডাল',
-        sku: 'DAL-002',
-        stockLevel: 25,
-        reorderPoint: 30,
-        status: 'low_stock',
-        category: 'ডাল',
-        price: 180,
-        unit: 'কেজি'
-      },
-      {
-        id: 3,
-        name: 'চিনি',
-        sku: 'SUGAR-003',
-        stockLevel: 0,
-        reorderPoint: 20,
-        status: 'out_of_stock',
-        category: 'খাদ্যশস্য',
-        price: 95,
-        unit: 'কেজি'
-      },
-      {
-        id: 4,
-        name: 'হলুদ গুঁড়ো',
-        sku: 'SPICE-004',
-        stockLevel: 45,
-        reorderPoint: 25,
-        status: 'in_stock',
-        category: 'মসলা',
-        price: 220,
-        unit: 'কেজি'
-      }
-    ]
+  const { entitlements } = usePlan();
+  const [inventoryData, setInventoryData] = useState({
+    totalProducts: 0,
+    lowStockItems: 0,
+    outOfStockItems: 0,
+    totalValue: 0,
+    stockUtilization: 0,
+    todaySales: 0,
+    todayTransactions: 0,
+    halkhatadue: 0,
+    categories: [],
+    recentProducts: [],
+    salesTrend: [],
+    topProductsChart: [],
+    stockSummary: [],
+    lowStockProducts: [],
   });
+
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      try {
+        const [dashRes, chartsRes] = await Promise.allSettled([
+          reportApi.getDashboard(),
+          reportApi.getDashboardCharts(7),
+        ]);
+        const data = dashRes.status === 'fulfilled' && dashRes.value ? dashRes.value : {};
+        const charts = chartsRes.status === 'fulfilled' && chartsRes.value ? chartsRes.value : {};
+        const ss = charts.stock_summary || {};
+        setInventoryData((prev) => ({
+          ...prev,
+          totalProducts: ss.total_products ?? data.stock_items ?? 0,
+          lowStockItems: ss.low_stock ?? data.low_stock_items ?? 0,
+          outOfStockItems: ss.out_of_stock || 0,
+          stockUtilization: ss.utilization_pct || 0,
+          todaySales: Number(data.today_sales || 0),
+          todayTransactions: data.today_transactions || 0,
+          halkhatadue: Number(data.halkhata_due || 0),
+          categories: Array.isArray(charts.categories) ? charts.categories : [],
+          salesTrend: Array.isArray(charts.sales_vs_purchases) ? charts.sales_vs_purchases : [],
+          topProductsChart: Array.isArray(charts.top_products) ? charts.top_products : [],
+          lowStockProducts: Array.isArray(charts.low_stock_products) ? charts.low_stock_products : [],
+          stockSummary: [
+            { name: 'স্টকে আছে', count: Number(ss.in_stock || 0) },
+            { name: 'কম স্টক', count: Number(ss.low_stock || 0) },
+            { name: 'স্টক নেই', count: Number(ss.out_of_stock || 0) },
+          ],
+          recentProducts: (data.recent_sales || []).map((s) => ({
+            id: s.order_uuid,
+            name: s.order_number || '',
+            sku: s.sale_type || 'pos',
+            stockLevel: s.item_count || 0,
+            reorderPoint: 0,
+            status: s.status || 'completed',
+            price: Number(s.total_amount || 0),
+            unit: '',
+          })),
+        }));
+      } catch (err) {
+        console.error('Dashboard load error:', err);
+      }
+    };
+    fetchDashboard();
+  }, []);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -1697,6 +1954,9 @@ const Dashboard = () => {
 
   return (
     <Box>
+      <BillingStatusBanner />
+      <UnlockMoreCard />
+      <UpcomingPacksCard />
       {/* First Div - Statistics Cards */}
       <Box sx={{ mb: 4 }}>
         <Grid container spacing={3}>
@@ -1727,10 +1987,12 @@ const Dashboard = () => {
                 </Avatar>
                 <Box>
                   <Typography color="inherit" variant="body2" gutterBottom>
-                    মোট মূল্য
+                    আজকের বিক্রয়
                   </Typography>
                   <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-                    ৳{(inventoryData.totalValue / 100000).toFixed(1)}L
+                    ৳{inventoryData.todaySales >= 100000
+                      ? (inventoryData.todaySales / 100000).toFixed(1) + 'L'
+                      : inventoryData.todaySales.toLocaleString()}
                   </Typography>
                 </Box>
               </CardContent>
@@ -1781,10 +2043,10 @@ const Dashboard = () => {
                 </Avatar>
                 <Box>
                   <Typography color="inherit" variant="body2" gutterBottom>
-                    পণ্য বিভাগ
+                    আজকের লেনদেন
                   </Typography>
                   <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-                    {inventoryData.categories.length}
+                    {inventoryData.todayTransactions}
                   </Typography>
                 </Box>
               </CardContent>
@@ -1819,40 +2081,36 @@ const Dashboard = () => {
             <Card>
               <CardContent>
                 <Typography variant="h6" sx={{ fontWeight: 600, mb: 3 }}>
-                  বিক্রয় প্রবণতা (গত ৭ দিন)
+                  বিক্রয় ও ক্রয় প্রবণতা (গত ৭ দিন)
                 </Typography>
-                <ResponsiveContainer width="100%" height={300}>
-                  <AreaChart
-                    data={[
-                      { name: 'সোম', sales: 45000, purchases: 35000 },
-                      { name: 'মঙ্গল', sales: 52000, purchases: 40000 },
-                      { name: 'বুধ', sales: 48000, purchases: 38000 },
-                      { name: 'বৃহস্পতি', sales: 61000, purchases: 45000 },
-                      { name: 'শুক্র', sales: 55000, purchases: 42000 },
-                      { name: 'শনি', sales: 68000, purchases: 50000 },
-                      { name: 'রবি', sales: 72000, purchases: 55000 },
-                    ]}
-                    margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-                  >
-                    <defs>
-                      <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0a6abd" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#0a6abd" stopOpacity={0}/>
-                      </linearGradient>
-                      <linearGradient id="colorPurchases" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3d1789" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#3d1789" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <RechartsTooltip />
-                    <Legend />
-                    <Area type="monotone" dataKey="sales" stroke="#0a6abd" fillOpacity={1} fill="url(#colorSales)" name="বিক্রয়" />
-                    <Area type="monotone" dataKey="purchases" stroke="#3d1789" fillOpacity={1} fill="url(#colorPurchases)" name="ক্রয়" />
-                  </AreaChart>
-                </ResponsiveContainer>
+                {inventoryData.salesTrend.length === 0 ? (
+                  <Typography color="text.secondary" align="center" sx={{ py: 12 }}>কোনো বিক্রয় বা ক্রয়ের তথ্য নেই</Typography>
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <AreaChart
+                      data={inventoryData.salesTrend}
+                      margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                    >
+                      <defs>
+                        <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0a6abd" stopOpacity={0.8}/>
+                          <stop offset="95%" stopColor="#0a6abd" stopOpacity={0}/>
+                        </linearGradient>
+                        <linearGradient id="colorPurchases" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3d1789" stopOpacity={0.8}/>
+                          <stop offset="95%" stopColor="#3d1789" stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis />
+                      <RechartsTooltip />
+                      <Legend />
+                      <Area type="monotone" dataKey="sales" stroke="#0a6abd" fillOpacity={1} fill="url(#colorSales)" name="বিক্রয়" />
+                      <Area type="monotone" dataKey="purchases" stroke="#3d1789" fillOpacity={1} fill="url(#colorPurchases)" name="ক্রয়" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </Grid>
@@ -1864,25 +2122,29 @@ const Dashboard = () => {
                 <Typography variant="h6" sx={{ fontWeight: 600, mb: 3 }}>
                   পণ্য বিভাগ বিতরণ
                 </Typography>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={inventoryData.categories}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="count"
-                    >
-                      {inventoryData.categories.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+                {inventoryData.categories.length === 0 ? (
+                  <Typography color="text.secondary" align="center" sx={{ py: 12 }}>কোনো বিভাগ তথ্য নেই</Typography>
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <PieChart>
+                      <Pie
+                        data={inventoryData.categories}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        outerRadius={100}
+                        fill="#8884d8"
+                        dataKey="count"
+                      >
+                        {inventoryData.categories.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </Grid>
@@ -1894,74 +2156,63 @@ const Dashboard = () => {
                 <Typography variant="h6" sx={{ fontWeight: 600, mb: 3 }}>
                   শীর্ষ পণ্য (স্টক মূল্য)
                 </Typography>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart
-                    data={[
-                      { name: 'বাসমতি চাল', value: 18000 },
-                      { name: 'মসুর ডাল', value: 4500 },
-                      { name: 'হলুদ গুঁড়ো', value: 9900 },
-                      { name: 'চিনি', value: 0 },
-                      { name: 'আটা', value: 12000 },
-                    ]}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                  >
-                    <defs>
-                      <linearGradient id="colorBar" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0a6abd" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#3d1789" stopOpacity={0.8}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
-                    <YAxis />
-                    <RechartsTooltip />
-                    <Bar dataKey="value" fill="url(#colorBar)" radius={[8, 8, 0, 0]}>
-                      {[
-                        { name: 'বাসমতি চাল', value: 18000 },
-                        { name: 'মসুর ডাল', value: 4500 },
-                        { name: 'হলুদ গুঁড়ো', value: 9900 },
-                        { name: 'চিনি', value: 0 },
-                        { name: 'আটা', value: 12000 },
-                      ].map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={index % 2 === 0 ? '#0a6abd' : '#3d1789'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                {inventoryData.topProductsChart.length === 0 ? (
+                  <Typography color="text.secondary" align="center" sx={{ py: 12 }}>কোনো মজুত পণ্যের মূল্য তথ্য নেই</Typography>
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart
+                      data={inventoryData.topProductsChart}
+                      margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                    >
+                      <defs>
+                        <linearGradient id="colorBar" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0a6abd" stopOpacity={0.8}/>
+                          <stop offset="95%" stopColor="#3d1789" stopOpacity={0.8}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
+                      <YAxis />
+                      <RechartsTooltip />
+                      <Bar dataKey="value" fill="url(#colorBar)" radius={[8, 8, 0, 0]}>
+                        {inventoryData.topProductsChart.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={index % 2 === 0 ? '#0a6abd' : '#3d1789'} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </Grid>
 
-          {/* Stock Status Line Chart */}
+          {/* Stock Health Summary Chart */}
           <Grid item xs={12} md={6}>
             <Card>
               <CardContent>
                 <Typography variant="h6" sx={{ fontWeight: 600, mb: 3 }}>
-                  স্টক অবস্থা (গত ৭ দিন)
+                  স্টক অবস্থা সারসংক্ষেপ
                 </Typography>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart
-                    data={[
-                      { name: 'সোম', inStock: 1200, lowStock: 40, outOfStock: 10 },
-                      { name: 'মঙ্গল', inStock: 1180, lowStock: 45, outOfStock: 12 },
-                      { name: 'বুধ', inStock: 1165, lowStock: 50, outOfStock: 15 },
-                      { name: 'বৃহস্পতি', inStock: 1150, lowStock: 48, outOfStock: 12 },
-                      { name: 'শুক্র', inStock: 1135, lowStock: 52, outOfStock: 13 },
-                      { name: 'শনি', inStock: 1120, lowStock: 55, outOfStock: 15 },
-                      { name: 'রবি', inStock: 1105, lowStock: 58, outOfStock: 17 },
-                    ]}
-                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <RechartsTooltip />
-                    <Legend />
-                    <Line type="monotone" dataKey="inStock" stroke="#4CAF50" strokeWidth={2} name="স্টকে আছে" />
-                    <Line type="monotone" dataKey="lowStock" stroke="#FF9800" strokeWidth={2} name="কম স্টক" />
-                    <Line type="monotone" dataKey="outOfStock" stroke="#F44336" strokeWidth={2} name="স্টক নেই" />
-                  </LineChart>
-                </ResponsiveContainer>
+                {inventoryData.totalProducts === 0 ? (
+                  <Typography color="text.secondary" align="center" sx={{ py: 12 }}>কোনো পণ্য যোগ করা হয়নি</Typography>
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart
+                      data={inventoryData.stockSummary}
+                      margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis allowDecimals={false} />
+                      <RechartsTooltip />
+                      <Bar dataKey="count" name="পণ্য সংখ্যা" radius={[6, 6, 0, 0]}>
+                        <Cell fill="#4CAF50" />
+                        <Cell fill="#FF9800" />
+                        <Cell fill="#F44336" />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </Grid>
@@ -2086,64 +2337,56 @@ const Dashboard = () => {
                 <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
                   কম স্টক সতর্কতা
                 </Typography>
-                <Button 
-                  variant="outlined" 
-                  size="small"
-                  startIcon={<POSIcon />}
-                  component={Link}
-                  to="/business/pos-system/sales"
-                >
-                  POS সিস্টেম
-                </Button>
+                {industryAllows(entitlements, 'pos') && (
+                  <Button 
+                    variant="outlined" 
+                    size="small"
+                    startIcon={<POSIcon />}
+                    component={Link}
+                    to="/business/pos-system/sales"
+                  >
+                    POS সিস্টেম
+                  </Button>
+                )}
               </Box>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <Paper sx={{ p: 2, bgcolor: '#fff3e0', border: '1px solid #ffcc02' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                        মসুর ডাল
-                      </Typography>
-                      <Typography variant="body2" color="warning.main">
-                        মাত্র ২৫ কেজি বাকি
-                      </Typography>
-                    </Box>
-                    <Button variant="contained" size="small" color="warning">
-                      স্টক করুন
-                    </Button>
-                  </Box>
-                </Paper>
-                
-                <Paper sx={{ p: 2, bgcolor: '#ffebee', border: '1px solid #f44336' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                        চিনি
-                      </Typography>
-                      <Typography variant="body2" color="error.main">
-                        স্টক নেই
-                      </Typography>
-                    </Box>
-                    <Button variant="contained" size="small" color="error">
-                      স্টক করুন
-                    </Button>
-                  </Box>
-                </Paper>
-                
-                <Paper sx={{ p: 2, bgcolor: '#e8f5e8', border: '1px solid #4caf50' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                        হলুদ গুঁড়ো
-                      </Typography>
-                      <Typography variant="body2" color="success.main">
-                        মাত্র ৪৫ কেজি বাকি
-                      </Typography>
-                    </Box>
-                    <Button variant="contained" size="small" color="success">
-                      স্টক করুন
-                    </Button>
-                  </Box>
-                </Paper>
+                {inventoryData.lowStockProducts.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
+                    কম স্টকের কোনো পণ্য নেই
+                  </Typography>
+                ) : inventoryData.lowStockProducts.map((item) => {
+                  const out = Number(item.available_quantity || 0) <= 0;
+                  return (
+                    <Paper
+                      key={item.product_uuid || item.name}
+                      sx={{
+                        p: 2,
+                        bgcolor: out ? '#ffebee' : '#fff3e0',
+                        border: `1px solid ${out ? '#f44336' : '#ffcc02'}`,
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Box>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                            {item.name}
+                          </Typography>
+                          <Typography variant="body2" color={out ? 'error.main' : 'warning.main'}>
+                            {out ? 'স্টক নেই' : `মাত্র ${item.available_quantity} টি বাকি (সীমা ${item.alert_quantity})`}
+                          </Typography>
+                        </Box>
+                        <Button
+                          variant="contained"
+                          size="small"
+                          color={out ? 'error' : 'warning'}
+                          component={Link}
+                          to="/business/dashboard/purchase"
+                        >
+                          স্টক করুন
+                        </Button>
+                      </Box>
+                    </Paper>
+                  );
+                })}
               </Box>
             </Paper>
           </Grid>

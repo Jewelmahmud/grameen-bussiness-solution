@@ -25,21 +25,67 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 
-                <TextBlock FontSize="24" 
-                          FontWeight="Bold"
-                          FontFamily="{DynamicResource BanglaFontFamily}"
-                          Foreground="White"
-                          VerticalAlignment="Center">
-                    <TextBlock.Text>
-                        <MultiBinding Converter="{StaticResource LocalizationConverter}" ConverterParameter="AppName">
-                            <Binding Path="Language" />
-                        </MultiBinding>
-                    </TextBlock.Text>
-                </TextBlock>
-                
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock FontSize="24" 
+                              FontWeight="Bold"
+                              FontFamily="{DynamicResource BanglaFontFamily}"
+                              Foreground="White"
+                              VerticalAlignment="Center">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource LocalizationConverter}" ConverterParameter="AppName">
+                                <Binding Path="Language" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock Text="{Binding SyncStatusText}"
+                               FontSize="12"
+                               Foreground="#E0FFFFFF"
+                               VerticalAlignment="Center"
+                               Margin="16,2,0,0"/>
+                </StackPanel>
+
                 <Button Grid.Column="1"
+                        Content="{Binding ActiveShiftLabel}"
+                        Command="{Binding ToggleShiftCommand}"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Foreground="White"
+                        BorderBrush="#99FFFFFF"
+                        Height="36"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"/>
+
+                <Button Grid.Column="2"
+                        Content="{Binding SyncButtonLabel}"
+                        Command="{Binding SyncNowCommand}"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Foreground="White"
+                        BorderBrush="#99FFFFFF"
+                        Height="36"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"/>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Button Content="হোল্ড"
+                            Command="{Binding HoldBillCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Foreground="White"
+                            BorderBrush="#99FFFFFF"
+                            Height="36"
+                            Margin="0,0,4,0"/>
+                    <Button Content="{Binding HoldRecallLabel}"
+                            Command="{Binding RecallHeldBillCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Foreground="White"
+                            BorderBrush="#99FFFFFF"
+                            Height="36"/>
+                </StackPanel>
+                
+                <Button Grid.Column="4"
                        Command="{Binding SwitchLanguageCommand}"
                        Style="{StaticResource MaterialDesignIconButton}"
                        Foreground="White"
@@ -56,7 +102,7 @@
                     <materialDesign:PackIcon Kind="Translate" />
                 </Button>
                 
-                <Button Grid.Column="2"
+                <Button Grid.Column="5"
                        Command="{Binding NavigateToSettingsCommand}"
                        Style="{StaticResource MaterialDesignIconButton}"
                        Foreground="White"
@@ -73,7 +119,7 @@
                     <materialDesign:PackIcon Kind="Settings" />
                 </Button>
                 
-                <Button Grid.Column="3"
+                <Button Grid.Column="6"
                        Command="{Binding LogoutCommand}"
                        Style="{StaticResource MaterialDesignIconButton}"
                        Foreground="White"

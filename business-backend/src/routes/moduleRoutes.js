@@ -5,6 +5,7 @@ const InputValidation = require('../middleware/inputValidation');
 const AuthMiddleware = require('../middleware/authMiddleware');
 const SecurityUtils = require('../utils/security');
 const TenantSettingsModel = require('../models/TenantSettingsModel');
+const { checkEnable, checkDisable } = require('../modules/moduleRules');
 
 /**
  * Module Routes - core.modules resource
@@ -33,26 +34,14 @@ router.get(
 // NOTE: registered before GET /:moduleUuid so fixed paths are not shadowed.
 // ---------------------------------------------------------------------------
 
-// Seed module code -> frontend module id mapping (src/config/modules.js ids)
-const MODULE_CODE_TO_ID = {
-  INV: 'inventory',
-  SAP: 'sales',
-  CRM: 'crm',
-  ACP: 'accounts_payable',
-  ACD: 'accounts_receivable',
-  ACC: 'accounting',
-  HLK: 'halkhata',
-  SAL: 'purchase',
-  STM: 'warehouse',
-  BRM: 'branch_management',
-  HRM: 'hr',
-  PRL: 'payroll',
-  ANT: 'reports',
-};
+// Seed module code <-> frontend module id mapping (src/config/modules.js ids)
+const { MODULE_CODE_TO_ID, MODULE_ID_TO_CODE } = require('../modules/moduleCodes');
 
-const MODULE_ID_TO_CODE = Object.fromEntries(
-  Object.entries(MODULE_CODE_TO_ID).map(([code, id]) => [id, code]),
-);
+/** Frontend ids of the modules currently switched on for a tenant. */
+async function enabledModuleIds(tenantUuid, TenantModuleModel) {
+  const rows = await TenantModuleModel.listForTenant(tenantUuid, { is_enabled: true });
+  return rows.map((r) => MODULE_CODE_TO_ID[String(r.module_code).toUpperCase()] || String(r.module_code).toLowerCase());
+}
 
 /** GET /api/v1/modules/list — all available modules with frontend ids */
 router.get(
@@ -164,6 +153,16 @@ router.post(
         return res.status(404).json({ success: false, message: `মডিউল পাওয়া যায়নি: ${req.body.moduleId}` });
       }
 
+      const enabledIds = await enabledModuleIds(tenantContext.tenantUuid, TenantModuleModel);
+      const check = checkEnable(moduleId.toLowerCase(), enabledIds);
+      if (!check.ok) {
+        return res.status(409).json({
+          success: false,
+          message: 'আগে প্রয়োজনীয় মডিউল চালু করুন',
+          missing: check.missing,
+        });
+      }
+
       const row = await TenantModuleModel.upsertForTenant(tenantContext.tenantUuid, {
         module_uuid: module.module_uuid,
         is_enabled: true,
@@ -218,6 +217,18 @@ router.post(
         return res.status(400).json({
           success: false,
           message: 'কোর মডিউল নিষ্ক্রিয় করা যায় না',
+        });
+      }
+
+      const enabledIds = await enabledModuleIds(tenantContext.tenantUuid, TenantModuleModel);
+      const check = checkDisable(moduleId.toLowerCase(), enabledIds);
+      if (!check.ok) {
+        return res.status(check.reason === 'required' ? 400 : 409).json({
+          success: false,
+          message: check.reason === 'required'
+            ? 'কোর মডিউল নিষ্ক্রিয় করা যায় না'
+            : 'অন্য মডিউল এটি ব্যবহার করছে, আগে সেগুলো বন্ধ করুন',
+          dependents: check.dependents,
         });
       }
 

@@ -24,12 +24,14 @@ import {
   DialogContent,
   DialogActions,
   Alert,
+  CircularProgress,
   Snackbar,
   FormControl,
   FormLabel,
   RadioGroup,
   FormControlLabel,
   Radio,
+  Stack,
   InputLabel,
   Select,
   MenuItem,
@@ -49,9 +51,25 @@ import {
   Clear as ClearIcon,
   Discount as DiscountIcon,
   LocalOffer as OfferIcon,
-  Close as CloseIcon
+  Close as CloseIcon,
+  Print as PrintIcon,
+  QrCode2 as BarcodeIcon
 } from '@mui/icons-material';
 import multiBankPOSService from '../../services/multiBankPOSService';
+import ProductThumb from '../../pos/ProductThumb';
+import { promotionsApi } from '../../services/ErpApiService';
+import { usePosCheckout, usePosProducts } from '../../pos/usePos';
+import { linesNeedingSerials, cartHasWarranty } from '../../pos/serials';
+import SerialEntryDialog from '../../pos/SerialEntryDialog';
+import CreditCustomerPicker from '../../halkhata/CreditCustomerPicker';
+import ShiftBar from '../../pos/ShiftBar';
+import { SPLIT_METHODS, splitPaymentProblem, formatSplitNote } from '../../pos/splitPayment';
+import { buildReceiptData } from '../../pos/thermalReceipt';
+import ThermalReceiptDialog from '../../pos/ThermalReceiptDialog';
+import BarcodeLabelDialog from '../../pos/BarcodeLabelDialog';
+import PosLoyaltyPanel from '../../pos/PosLoyaltyPanel';
+import SalespersonSelect from '../../sales/SalespersonSelect';
+import { useOptionalBusiness } from '../../business/BusinessContext';
 
 // Styled Components
 const StyledProductCard = styled(Card)(({ theme }) => ({
@@ -117,235 +135,50 @@ const StyledTableRow = styled(TableRow)(({ theme }) => ({
 
 const SalesPage = () => {
   const theme = useTheme();
+  const businessCtx = useOptionalBusiness();
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState([]);
   const [isScanning, setIsScanning] = useState(false);
   const barcodeTimeoutRef = useRef(null);
   const searchInputRef = useRef(null);
   const discountInputRef = useRef(null);
-  const [products] = useState([
-    {
-      id: 1,
-      name: 'মসুর ডাল',
-      price: 120,
-      stock: 50,
-      category: 'ডাল',
-      barcode: '123456789',
-      image: '/images/groceries/am.jpeg'
-    },
-    {
-      id: 2,
-      name: 'চাল',
-      price: 65,
-      stock: 100,
-      category: 'চাল',
-      barcode: '987654321',
-      image: '/images/groceries/basmati.jpg'
-    },
-    {
-      id: 3,
-      name: 'চিনি',
-      price: 95,
-      stock: 30,
-      category: 'মিষ্টি',
-      barcode: '456789123',
-      image: '/images/groceries/tomato.webp'
-    },
-    {
-      id: 4,
-      name: 'আটা',
-      price: 55,
-      stock: 75,
-      category: 'আটা',
-      barcode: '789123456',
-      image: '/images/groceries/basmati.jpg'
-    },
-    {
-      id: 5,
-      name: 'তেল',
-      price: 180,
-      stock: 25,
-      category: 'তেল',
-      barcode: '321654987',
-      image: '/images/mustardoil.jpg'
-    },
-    {
-      id: 6,
-      name: 'বাসমতি চাল',
-      price: 140,
-      stock: 45,
-      category: 'চাল',
-      barcode: '111222333',
-      image: '/images/groceries/basmati.jpg'
-    },
-    {
-      id: 7,
-      name: 'হলুদ গুঁড়ো',
-      price: 220,
-      stock: 40,
-      category: 'মসলা',
-      barcode: '444555666',
-      image: '/images/holudgura.jpg'
-    },
-    {
-      id: 8,
-      name: 'ধনিয়া গুঁড়ো',
-      price: 180,
-      stock: 35,
-      category: 'মসলা',
-      barcode: '777888999',
-      image: '/images/holudgura.jpg'
-    },
-    {
-      id: 9,
-      name: 'জিরা',
-      price: 320,
-      stock: 20,
-      category: 'মসলা',
-      barcode: '101112131',
-      image: '/images/holudgura.jpg'
-    },
-    {
-      id: 10,
-      name: 'লবণ',
-      price: 25,
-      stock: 150,
-      category: 'মসলা',
-      barcode: '141516171',
-      image: '/images/salt.jpg'
-    },
-    {
-      id: 11,
-      name: 'মরিচ গুঁড়ো',
-      price: 280,
-      stock: 30,
-      category: 'মসলা',
-      barcode: '181920212',
-      image: '/images/holudgura.jpg'
-    },
-    {
-      id: 12,
-      name: 'বাদাম',
-      price: 450,
-      stock: 15,
-      category: 'ড্রাই ফ্রুটস',
-      barcode: '222324252',
-      image: '/images/biscuit.jpg'
-    },
-    {
-      id: 13,
-      name: 'কিসমিস',
-      price: 350,
-      stock: 25,
-      category: 'ড্রাই ফ্রুটস',
-      barcode: '262728293',
-      image: '/images/biscuit.jpg'
-    },
-    {
-      id: 14,
-      name: 'খেজুর',
-      price: 280,
-      stock: 30,
-      category: 'ড্রাই ফ্রুটস',
-      barcode: '303132333',
-      image: '/images/biscuit.jpg'
-    },
-    {
-      id: 15,
-      name: 'সয়া তেল',
-      price: 165,
-      stock: 40,
-      category: 'তেল',
-      barcode: '343536373',
-      image: '/images/mustardoil.jpg'
-    },
-    {
-      id: 16,
-      name: 'সরিষার তেল',
-      price: 195,
-      stock: 35,
-      category: 'তেল',
-      barcode: '383940414',
-      image: '/images/mustardoil.jpg'
-    },
-    {
-      id: 17,
-      name: 'মুগ ডাল',
-      price: 110,
-      stock: 55,
-      category: 'ডাল',
-      barcode: '424344454',
-      image: '/images/groceries/am.jpeg'
-    },
-    {
-      id: 18,
-      name: 'ছোলা ডাল',
-      price: 130,
-      stock: 45,
-      category: 'ডাল',
-      barcode: '464748495',
-      image: '/images/groceries/am.jpeg'
-    },
-    {
-      id: 19,
-      name: 'মাখন',
-      price: 320,
-      stock: 20,
-      category: 'ডেইরি',
-      barcode: '505152535',
-      image: '/images/milk.jpg'
-    },
-    {
-      id: 20,
-      name: 'পনির',
-      price: 380,
-      stock: 18,
-      category: 'ডেইরি',
-      barcode: '545556575',
-      image: '/images/milk.jpg'
-    }
-  ]);
+  // Products with live stock from GET /pos/products
+  const { products, loading: productsLoading, error: productsError, reload: reloadProducts } = usePosProducts();
+  const checkout = usePosCheckout();
   const [filteredProducts, setFilteredProducts] = useState(products);
   const [discount, setDiscount] = useState(0);
   const [discountType, setDiscountType] = useState('percentage'); // 'percentage' or 'fixed'
   const [discountDisplayValue, setDiscountDisplayValue] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
-  const [selectedBank, setSelectedBank] = useState('dbbl');
-  const [deliveryOption, setDeliveryOption] = useState('onShopSell');
-  const [availableDeliveryOptions, setAvailableDeliveryOptions] = useState({
-    onShopSell: true,
-    grameenDelivery: true,
-    steadfast: false,
-    redex: false
+  const [promoCode, setPromoCode] = useState('');
+  const [promoApplied, setPromoApplied] = useState(null);
+  const [promoError, setPromoError] = useState('');
+  const [loyaltyState, setLoyaltyState] = useState({
+    customerId: null, customer: null, redeemPoints: 0, redeemDiscount: 0, earnedPoints: 0, error: '',
   });
+  const [splitTenders, setSplitTenders] = useState([
+    { method: 'cash', amount: '' },
+    { method: 'mobile_banking', amount: '' },
+  ]);
+  // Credit (halkhata) sale: who owes it. The server checks the customer and their credit limit.
+  const [creditCustomer, setCreditCustomer] = useState(null);
+  const [salespersonUuid, setSalespersonUuid] = useState('');
+  const [selectedBank, setSelectedBank] = useState('dbbl');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [showWarrantyDialog, setShowWarrantyDialog] = useState(false);
+  const [lastReceipt, setLastReceipt] = useState(null);
+  const [showReceiptDialog, setShowReceiptDialog] = useState(false);
+  const [showBarcodeDialog, setShowBarcodeDialog] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   useEffect(() => {
     const filtered = products.filter(product =>
       product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.barcode.includes(searchTerm)
+      (searchTerm && product.barcode.includes(searchTerm)) ||
+      (product.sku && searchTerm && product.sku.toLowerCase().includes(searchTerm.toLowerCase()))
     );
     setFilteredProducts(filtered);
   }, [searchTerm, products]);
-
-  // Load delivery options from localStorage on mount
-  useEffect(() => {
-    const savedDeliveryOptions = localStorage.getItem('deliveryOptions');
-    if (savedDeliveryOptions) {
-      try {
-        const parsed = JSON.parse(savedDeliveryOptions);
-        setAvailableDeliveryOptions(parsed);
-        // Set default delivery option to first enabled one
-        const enabledOptions = Object.entries(parsed).filter(([_, enabled]) => enabled);
-        if (enabledOptions.length > 0) {
-          setDeliveryOption(enabledOptions[0][0]);
-        }
-      } catch (e) {
-        console.error('Error parsing delivery options:', e);
-      }
-    }
-  }, []);
 
   const addToCart = useCallback((product) => {
     const existingItem = cart.find(item => item.id === product.id);
@@ -369,9 +202,11 @@ const SalesPage = () => {
     setSearchTerm('');
     
     // Find product by barcode (exact match first, then partial)
-    const product = products.find(p => p.barcode === trimmedBarcode) || 
-                   products.find(p => p.barcode.includes(trimmedBarcode)) ||
-                   products.find(p => trimmedBarcode.includes(p.barcode));
+    // Products without a barcode never match (every string "includes" the empty string).
+    const withBarcode = products.filter(p => p.barcode);
+    const product = withBarcode.find(p => p.barcode === trimmedBarcode) ||
+                   withBarcode.find(p => p.barcode.includes(trimmedBarcode)) ||
+                   withBarcode.find(p => trimmedBarcode.includes(p.barcode));
     
     if (product) {
       // Check stock availability
@@ -509,8 +344,12 @@ const SalesPage = () => {
     }
   };
 
+  const getEffectiveDiscount = () => {
+    return Math.min(getTotalAmount(), getDiscountAmount() + Number(loyaltyState.redeemDiscount || 0));
+  };
+
   const getFinalAmount = () => {
-    return getTotalAmount() - getDiscountAmount();
+    return Math.max(0, getTotalAmount() - getEffectiveDiscount());
   };
 
   const handleCheckout = () => {
@@ -521,91 +360,85 @@ const SalesPage = () => {
     setShowPaymentDialog(true);
   };
 
-  const processPayment = async () => {
+  // Warranty sales first collect serial / IMEI per unit and the customer's contact.
+  const processPayment = () => {
+    if (linesNeedingSerials(cart).length > 0 || cartHasWarranty(cart)) {
+      setShowWarrantyDialog(true);
+      return;
+    }
+    saveSale({});
+  };
+
+  const saveSale = async ({ serials, customer }) => {
+    setShowWarrantyDialog(false);
     try {
-      // Prepare sale data
-      const saleData = {
-        items: cart,
-        total: getTotalAmount(),
-        discount: getDiscountAmount(),
-        finalAmount: getFinalAmount(),
+      const effectiveDiscount = getEffectiveDiscount();
+      const effectiveCustomerId = (paymentMethod === 'halkhata' && creditCustomer)
+        ? creditCustomer.id
+        : (loyaltyState.customerId || null);
+      // Card and mobile banking are taken on the bank terminal / phone; the cashier confirms here.
+      const order = await checkout.submit({
+        cart,
+        discountAmount: effectiveDiscount,
         paymentMethod,
-        selectedBank,
-        deliveryOption,
-        timestamp: new Date().toISOString()
-      };
-      
-      console.log('Processing sale:', saleData);
+        serials,
+        customer,
+        customerId: effectiveCustomerId,
+        creditCustomerId: paymentMethod === 'halkhata' && creditCustomer ? creditCustomer.id : null,
+        creditDueDate: paymentMethod === 'halkhata' && creditCustomer ? creditCustomer.dueDate || null : null,
+        loyaltyRedeemPoints: loyaltyState.redeemPoints || 0,
+        notes: paymentMethod === 'split' ? formatSplitNote(splitTenders) : undefined,
+        salespersonUuid: salespersonUuid || null,
+      });
+      const receiptCustomer = customer
+        || (paymentMethod === 'halkhata' && creditCustomer
+          ? { name: creditCustomer.name, phone: creditCustomer.phone }
+          : loyaltyState.customer || null);
+      const receiptData = buildReceiptData({
+        order,
+        cart,
+        discountAmount: effectiveDiscount,
+        paymentMethod,
+        splitTenders,
+        serials,
+        customer: receiptCustomer,
+        business: businessCtx?.activeBusiness || null,
+      });
+      setLastReceipt(receiptData);
+      setShowReceiptDialog(true);
 
-      // Process payment based on method
-      let paymentResult;
-      
-      if (paymentMethod === 'card') {
-        // Use Multi-Bank POS for card payments
-        paymentResult = await multiBankPOSService.processCardPayment(selectedBank, {
-          amount: getFinalAmount(),
-          cardType: 'mastercard', // This would be selected by user
-          cardNumber: '4111111111111111', // This would come from card reader
-          expiryDate: '12/25', // This would come from card reader
-          cvv: '123', // This would come from card reader
-          merchantId: 'YOUR_MERCHANT_ID', // Configure this
-          terminalId: 'YOUR_TERMINAL_ID' // Configure this
-        });
-      } else if (paymentMethod === 'mobile') {
-        // Mobile banking integration (separate service)
-        paymentResult = { success: true, message: 'Mobile banking payment processed' };
-      } else {
-        // Cash payment
-        paymentResult = { success: true, message: 'Cash payment received' };
-      }
+      setCreditCustomer(null);
+      setSalespersonUuid('');
+      setPromoCode('');
+      setPromoApplied(null);
+      setPromoError('');
+      setLoyaltyState({ customerId: null, customer: null, redeemPoints: 0, redeemDiscount: 0, earnedPoints: 0, error: '' });
+      setSplitTenders([{ method: 'cash', amount: '' }, { method: 'mobile_banking', amount: '' }]);
 
-      if (paymentResult.success) {
-        // Clear cart and close dialog
-        setCart([]);
-        setDiscount(0);
-        setDiscountType('percentage');
-        // Reset delivery option to first enabled option
-        const enabledOptions = Object.entries(availableDeliveryOptions).filter(([_, enabled]) => enabled);
-        if (enabledOptions.length > 0) {
-          setDeliveryOption(enabledOptions[0][0]);
-        } else {
-          setDeliveryOption('onShopSell'); // Fallback
-        }
-        setShowPaymentDialog(false);
-        
-        // Show success message with transaction details
-        const successMessage = paymentMethod === 'card' 
-          ? `${paymentResult.bankName} - বিক্রয় সফল! ট্রানজেকশন আইডি: ${paymentResult.transactionId}`
-          : 'বিক্রয় সফলভাবে সম্পন্ন হয়েছে!';
-          
-        setSnackbar({ 
-          open: true, 
-          message: successMessage, 
-          severity: 'success' 
-        });
-
-        // Here you would typically send the complete sale data to your backend
-        // await saveSaleToDatabase(saleData, paymentResult);
-        
-      } else {
-        // Show payment error
-        const errorMessage = paymentMethod === 'card'
-          ? `${paymentResult.bankName} - পেমেন্ট ব্যর্থ: ${paymentResult.error}`
-          : `পেমেন্ট ব্যর্থ: ${paymentResult.error}`;
-          
-        setSnackbar({ 
-          open: true, 
-          message: errorMessage, 
-          severity: 'error' 
-        });
-      }
-      
+      setCart([]);
+      setDiscount(0);
+      setDiscountType('percentage');
+      setDiscountDisplayValue('');
+      setShowPaymentDialog(false);
+      const loyaltyNote = order?.loyalty?.earned_points
+        ? ` · +${order.loyalty.earned_points} পয়েন্ট অর্জিত`
+        : '';
+      setSnackbar({
+        open: true,
+        message: `বিক্রয় সংরক্ষিত হয়েছে${order && order.order_number ? ` (রসিদ নং ${order.order_number})` : ''}${loyaltyNote}`,
+        severity: 'success',
+      });
+      reloadProducts(); // stock changed
     } catch (error) {
-      console.error('Payment processing error:', error);
-      setSnackbar({ 
-        open: true, 
-        message: 'পেমেন্ট প্রক্রিয়াকরণে ত্রুটি হয়েছে', 
-        severity: 'error' 
+      // A rejected serial / IMEI (400/409) has its own message; anything else is likely the network.
+      const status = error?.response?.status;
+      const serverMessage = error?.response?.data?.message;
+      setSnackbar({
+        open: true,
+        message: (status === 400 || status === 409) && serverMessage
+          ? serverMessage
+          : 'বিক্রয় সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন — একই বিক্রয় দুবার হবে না।',
+        severity: 'error',
       });
     }
   };
@@ -615,13 +448,6 @@ const SalesPage = () => {
     setDiscount(0);
     setDiscountType('percentage');
     setDiscountDisplayValue('');
-    // Reset delivery option to first enabled option
-    const enabledOptions = Object.entries(availableDeliveryOptions).filter(([_, enabled]) => enabled);
-    if (enabledOptions.length > 0) {
-      setDeliveryOption(enabledOptions[0][0]);
-    } else {
-      setDeliveryOption('onShopSell'); // Fallback
-    }
   };
 
   // Sync display value when discount changes externally (but not when user is typing)
@@ -658,7 +484,39 @@ const SalesPage = () => {
               পণ্য স্ক্যান করুন বা অনুসন্ধান করুন
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+            <Button
+              variant="outlined"
+              startIcon={<BarcodeIcon />}
+              onClick={() => setShowBarcodeDialog(true)}
+              sx={{
+                borderColor: 'rgba(255,255,255,0.5)',
+                color: 'white',
+                '&:hover': {
+                  borderColor: 'white',
+                  backgroundColor: 'rgba(255,255,255,0.1)'
+                }
+              }}
+            >
+              বারকোড লেবেল
+            </Button>
+            {lastReceipt && (
+              <Button
+                variant="outlined"
+                startIcon={<PrintIcon />}
+                onClick={() => setShowReceiptDialog(true)}
+                sx={{
+                  borderColor: 'rgba(255,255,255,0.5)',
+                  color: 'white',
+                  '&:hover': {
+                    borderColor: 'white',
+                    backgroundColor: 'rgba(255,255,255,0.1)'
+                  }
+                }}
+              >
+                শেষ রসিদ
+              </Button>
+            )}
             <Button
               variant="outlined"
               startIcon={<ClearIcon />}
@@ -690,6 +548,20 @@ const SalesPage = () => {
           </Box>
         </Box>
       </Paper>
+
+      <ShiftBar
+        businessId={businessCtx?.activeBusinessId}
+        cart={cart}
+        discountAmount={getDiscountAmount()}
+        onHoldClear={clearCart}
+        onRecallCart={(bill) => {
+          setCart(bill.cart || []);
+          const disc = Number(bill.discountAmount || 0);
+          setDiscount(disc);
+          setDiscountType('fixed');
+          setDiscountDisplayValue(disc ? String(disc) : '');
+        }}
+      />
 
       <Grid container spacing={3}>
         {/* Product Search and List */}
@@ -750,6 +622,18 @@ const SalesPage = () => {
               </Alert>
             )}
 
+            {productsLoading && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>
+            )}
+            {productsError && (
+              <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={reloadProducts}>আবার চেষ্টা করুন</Button>}>
+                পণ্য লোড করা যায়নি
+              </Alert>
+            )}
+            {!productsLoading && !productsError && products.length === 0 && (
+              <Alert severity="info" sx={{ mb: 2 }}>এখনো কোনো পণ্য নেই। পণ্য পাতায় পণ্য যোগ করুন।</Alert>
+            )}
+
             <Box sx={{ flex: 1, overflow: 'auto', pr: 1, '&::-webkit-scrollbar': { width: '8px' }, '&::-webkit-scrollbar-track': { background: '#f1f1f1', borderRadius: '10px' }, '&::-webkit-scrollbar-thumb': { background: '#888', borderRadius: '10px', '&:hover': { background: '#555' } } }}>
               <Grid container spacing={2}>
                 {filteredProducts.map((product) => (
@@ -758,30 +642,13 @@ const SalesPage = () => {
                       <CardActionArea>
                         <CardContent sx={{ p: 2.5 }}>
                           <Box sx={{ display: 'flex', alignItems: 'flex-start', mb: 1.5, gap: 2 }}>
-                            {/* Product Image */}
-                            <Box
-                              component="img"
-                              src={product.image || '/images/groceries/basmati.jpg'}
-                              alt={product.name}
-                              onError={(e) => {
-                                e.target.src = '/images/groceries/basmati.jpg';
-                              }}
-                              sx={{
-                                width: 80,
-                                height: 80,
-                                objectFit: 'cover',
-                                borderRadius: 2,
-                                border: `2px solid ${alpha(theme.palette.primary.main, 0.1)}`,
-                                flexShrink: 0,
-                                boxShadow: theme.shadows[2]
-                              }}
-                            />
+                            <ProductThumb src={product.image} name={product.name} />
                             <Box sx={{ flex: 1, minWidth: 0 }}>
                               <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5, lineHeight: 1.2 }}>
                                 {product.name}
                               </Typography>
-                              <Chip 
-                                label={product.category} 
+                              {product.sku && <Chip 
+                                label={product.sku} 
                                 size="small" 
                                 sx={{ 
                                   height: 20,
@@ -790,7 +657,7 @@ const SalesPage = () => {
                                   color: theme.palette.primary.main,
                                   fontWeight: 500
                                 }} 
-                              />
+                              />}
                             </Box>
                           </Box>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
@@ -1193,6 +1060,56 @@ const SalesPage = () => {
               </Box>
             </Paper>
 
+            {/* Optional Promo Code */}
+            <Box sx={{ mb: 2 }}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <TextField
+                  size="small"
+                  label="প্রোমো / কুপন কোড"
+                  value={promoCode}
+                  onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setPromoError(''); }}
+                  fullWidth
+                />
+                <Button
+                  variant="outlined"
+                  onClick={async () => {
+                    if (!promoCode.trim()) return;
+                    setPromoError('');
+                    try {
+                      const res = await promotionsApi.validate({ code: promoCode.trim(), order_total: getTotalAmount() });
+                      if (res && typeof res.discount_amount === 'number') {
+                        setDiscountType('fixed');
+                        setDiscount(res.discount_amount);
+                        setDiscountDisplayValue(String(res.discount_amount));
+                        setPromoApplied(res);
+                      }
+                    } catch (e) {
+                      setPromoError(e?.response?.data?.message || 'প্রোমো কোড কার্যকর করা যায়নি');
+                    }
+                  }}
+                >
+                  প্রয়োগ
+                </Button>
+              </Stack>
+              {promoApplied && (
+                <Alert severity="success" sx={{ mt: 1 }}>
+                  {`কুপন ${promoApplied.code} প্রয়োগ হয়েছে (ছাড়: ৳${promoApplied.discount_amount})`}
+                </Alert>
+              )}
+              {promoError && <Alert severity="warning" sx={{ mt: 1 }}>{promoError}</Alert>}
+            </Box>
+
+            {/* Loyalty Points: Auto-Earn & Redeem */}
+            <PosLoyaltyPanel
+              orderSubtotal={getTotalAmount()}
+              baseDiscount={getDiscountAmount()}
+              externalCustomer={paymentMethod === 'halkhata' ? creditCustomer : null}
+              onChange={setLoyaltyState}
+            />
+
+            {/* Who sold it (optional) */}
+            <SalespersonSelect value={salespersonUuid} onChange={setSalespersonUuid} size="small" sx={{ mb: 2 }} />
+
             {/* Payment Method Selection */}
             <FormControl component="fieldset" fullWidth sx={{ mb: 2 }}>
               <FormLabel component="legend">পেমেন্ট পদ্ধতি</FormLabel>
@@ -1200,8 +1117,59 @@ const SalesPage = () => {
                 <FormControlLabel value="cash" control={<Radio />} label="ক্যাশ" />
                 <FormControlLabel value="card" control={<Radio />} label="কার্ড" />
                 <FormControlLabel value="mobile" control={<Radio />} label="মোবাইল ব্যাংকিং" />
+                <FormControlLabel value="halkhata" control={<Radio />} label="বাকি (হালখাতা)" />
+                <FormControlLabel value="split" control={<Radio />} label="একাধিক পেমেন্ট (Split)" />
               </RadioGroup>
             </FormControl>
+
+            {/* Credit sale: the customer who owes it */}
+            {paymentMethod === 'halkhata' && (
+              <CreditCustomerPicker value={creditCustomer} onChange={setCreditCustomer} />
+            )}
+
+            {/* Split payment tenders */}
+            {paymentMethod === 'split' && (
+              <Box sx={{ mb: 2, p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>পেমেন্ট বিভাজন (মোট: ৳{getFinalAmount().toFixed(2)})</Typography>
+                <Stack spacing={1}>
+                  {splitTenders.map((row, idx) => (
+                    <Stack direction="row" spacing={1} key={idx}>
+                      <Select
+                        size="small"
+                        value={row.method}
+                        onChange={(e) => setSplitTenders((prev) => prev.map((r, i) => (i === idx ? { ...r, method: e.target.value } : r)))}
+                        sx={{ minWidth: 160 }}
+                      >
+                        {SPLIT_METHODS.map((m) => (
+                          <MenuItem key={m.value} value={m.value}>{m.label}</MenuItem>
+                        ))}
+                      </Select>
+                      <TextField
+                        size="small"
+                        type="number"
+                        label="পরিমাণ (৳)"
+                        value={row.amount}
+                        onChange={(e) => setSplitTenders((prev) => prev.map((r, i) => (i === idx ? { ...r, amount: e.target.value } : r)))}
+                        inputProps={{ min: 0, step: 'any' }}
+                        fullWidth
+                      />
+                    </Stack>
+                  ))}
+                  <Button
+                    size="small"
+                    onClick={() => setSplitTenders((prev) => [...prev, { method: 'cash', amount: '' }])}
+                    sx={{ alignSelf: 'flex-start' }}
+                  >
+                    + মাধ্যম যোগ করুন
+                  </Button>
+                </Stack>
+                {splitPaymentProblem(splitTenders, getFinalAmount()) && (
+                  <Alert severity="warning" sx={{ mt: 1 }}>
+                    {splitPaymentProblem(splitTenders, getFinalAmount())}
+                  </Alert>
+                )}
+              </Box>
+            )}
 
             {/* Bank Selection for Card Payments */}
             {paymentMethod === 'card' && (
@@ -1258,40 +1226,6 @@ const SalesPage = () => {
               </Alert>
             )}
 
-            {/* Delivery Option Selection */}
-            <FormControl component="fieldset" fullWidth sx={{ mb: 2 }}>
-              <FormLabel component="legend">ডেলিভারি অপশন</FormLabel>
-              <RadioGroup value={deliveryOption} onChange={(e) => setDeliveryOption(e.target.value)}>
-                {availableDeliveryOptions.onShopSell && (
-                  <FormControlLabel 
-                    value="onShopSell" 
-                    control={<Radio />} 
-                    label="অন শপ সেল (On Shop Sell)" 
-                  />
-                )}
-                {availableDeliveryOptions.grameenDelivery && (
-                  <FormControlLabel 
-                    value="grameenDelivery" 
-                    control={<Radio />} 
-                    label="গ্রামীণ ডেলিভারি (Grameen Delivery)" 
-                  />
-                )}
-                {availableDeliveryOptions.steadfast && (
-                  <FormControlLabel 
-                    value="steadfast" 
-                    control={<Radio />} 
-                    label="স্টেডফাস্ট (Steadfast)" 
-                  />
-                )}
-                {availableDeliveryOptions.redex && (
-                  <FormControlLabel 
-                    value="redex" 
-                    control={<Radio />} 
-                    label="রেডেক্স (Redex)" 
-                  />
-                )}
-              </RadioGroup>
-            </FormControl>
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 3, pt: 0, gap: 2 }}>
@@ -1310,7 +1244,13 @@ const SalesPage = () => {
           </Button>
           <GradientButton
             onClick={processPayment}
-            startIcon={<PaymentIcon />}
+            disabled={
+              checkout.submitting
+              || Boolean(loyaltyState.error)
+              || (paymentMethod === 'halkhata' && !creditCustomer)
+              || (paymentMethod === 'split' && Boolean(splitPaymentProblem(splitTenders, getFinalAmount())))
+            }
+            startIcon={checkout.submitting ? <CircularProgress size={18} color="inherit" /> : <PaymentIcon />}
             size="large"
             sx={{ 
               px: 4,
@@ -1322,6 +1262,36 @@ const SalesPage = () => {
           </GradientButton>
         </DialogActions>
       </Dialog>
+
+      {/* Serial / IMEI per unit and customer contact for warranty sales */}
+      <SerialEntryDialog
+        open={showWarrantyDialog}
+        lines={linesNeedingSerials(cart)}
+        askCustomer={cartHasWarranty(cart)}
+        onConfirm={saveSale}
+        onCancel={() => setShowWarrantyDialog(false)}
+      />
+
+      {/* Thermal receipt preview & 58mm / 80mm print */}
+      <ThermalReceiptDialog
+        open={showReceiptDialog}
+        receipt={lastReceipt}
+        businessId={businessCtx?.activeBusinessId}
+        onClose={() => setShowReceiptDialog(false)}
+      />
+
+      {/* Barcode label batch printer */}
+      <BarcodeLabelDialog
+        open={showBarcodeDialog}
+        products={products}
+        cart={cart}
+        businessName={
+          businessCtx?.activeBusiness?.business_name_bn
+          || businessCtx?.activeBusiness?.business_name_en
+          || ''
+        }
+        onClose={() => setShowBarcodeDialog(false)}
+      />
 
       {/* Snackbar for notifications */}
       <Snackbar

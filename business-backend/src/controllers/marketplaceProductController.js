@@ -46,8 +46,10 @@ class MarketplaceProductController {
       if (!SecurityUtils.isValidUUID(businessUuid)) {
         return res.status(400).json({ success: false, message: 'Invalid business UUID' });
       }
+      // Public storefront route: only live listings, whatever status is requested.
+      // Sellers see their drafts and rejected products through the ERP catalog.
       const options = {
-        marketplace_status: req.query.marketplace_status || null,
+        liveOnly: true,
         page:  parseInt(req.query.page  ?? 1,  10),
         limit: parseInt(req.query.limit ?? 20, 10),
       };

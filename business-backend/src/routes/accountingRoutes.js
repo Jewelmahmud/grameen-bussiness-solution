@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const accountingController = require('../controllers/accountingController');
+const accountingControlController = require('../controllers/accountingControlController');
 const InputValidation = require('../middleware/inputValidation');
 
 /**
@@ -44,13 +45,7 @@ const InputValidation = require('../middleware/inputValidation');
  *   POST   /payment-methods                         Create payment method
  *   PUT    /payment-methods/:methodUuid             Update payment method
  *
- * Halkhata Events:
- *   GET    /halkhata/events                                     List events
- *   POST   /halkhata/events                                     Create event
- *   GET    /halkhata/events/:eventUuid                          Get event (with invitations)
- *   PUT    /halkhata/events/:eventUuid                          Update event
- *   POST   /halkhata/events/:eventUuid/invitations              Send invitations
- *   POST   /halkhata/invitations/:invitationUuid/attend         Record attendance/payment
+ * Halkhata events, invitations and settings: see financeRoutes.js
  */
 
 // ── Chart of Accounts ─────────────────────────────────────────────────────────
@@ -70,7 +65,15 @@ router.post(
   (req, res) => accountingController.createAccount(req, res),
 );
 
+router.post('/accounts/defaults', (req, res) => accountingController.seedDefaultAccounts(req, res));
+
 router.get('/accounts/:accountUuid', (req, res) => accountingController.getAccount(req, res));
+
+router.put(
+  '/accounts/:accountUuid/opening-balance',
+  InputValidation.validate({ body: { amount: { type: 'decimal', required: true } } }),
+  (req, res) => accountingController.setOpeningBalance(req, res),
+);
 
 router.put(
   '/accounts/:accountUuid',
@@ -116,6 +119,59 @@ router.post(
 router.get('/journal-entries/:entryUuid', (req, res) => accountingController.getJournalEntry(req, res));
 router.post('/journal-entries/:entryUuid/post', (req, res) => accountingController.postJournalEntry(req, res));
 router.post('/journal-entries/:entryUuid/cancel', (req, res) => accountingController.cancelJournalEntry(req, res));
+router.post(
+  '/journal-entries/:entryUuid/reverse',
+  InputValidation.validate({
+    body: {
+      entry_date: { type: 'string', required: false },
+      date: { type: 'string', required: false },
+      reason: { type: 'string', required: false, maxLength: 500 },
+    },
+  }),
+  (req, res) => accountingController.reverseJournalEntry(req, res),
+);
+
+// ── Cash book ─────────────────────────────────────────────────────────────────
+
+router.get('/cash-book', (req, res) => accountingController.cashBook(req, res));
+
+// ── Ledger reports (read from posted ledger rows) ─────────────────────────────
+
+router.get('/reports/trial-balance', (req, res) => accountingController.trialBalance(req, res));
+router.get('/reports/profit-loss', (req, res) => accountingController.profitAndLoss(req, res));
+router.get('/reports/balance-sheet', (req, res) => accountingController.balanceSheet(req, res));
+router.get('/reports/cash-flow', (req, res) => accountingController.cashFlow(req, res));
+router.get('/accounts/:accountUuid/statement', (req, res) => accountingController.accountStatement(req, res));
+
+// ── Inter-Account Transfers ───────────────────────────────────────────────────
+
+router.get(
+  '/transfers',
+  InputValidation.validate({
+    query: {
+      start_date: { type: 'string', required: false },
+      end_date: { type: 'string', required: false },
+      limit: { type: 'integer', required: false },
+      offset: { type: 'integer', required: false },
+    },
+  }),
+  (req, res) => accountingController.listTransfers(req, res),
+);
+
+router.post(
+  '/transfers',
+  InputValidation.validate({
+    body: {
+      from_account_uuid: { type: 'string', required: true, maxLength: 36 },
+      to_account_uuid: { type: 'string', required: true, maxLength: 36 },
+      amount: { type: 'decimal', required: true, custom: (v) => (Number(v) > 0 ? true : 'amount ইতিবাচক হতে হবে') },
+      transfer_date: { type: 'string', required: false },
+      description: { type: 'string', required: false, maxLength: 500 },
+      reference: { type: 'string', required: false, maxLength: 100 },
+    },
+  }),
+  (req, res) => accountingController.createTransfer(req, res),
+);
 
 // ── Expenses ──────────────────────────────────────────────────────────────────
 
@@ -211,42 +267,28 @@ router.post(
 
 router.put('/payment-methods/:methodUuid', (req, res) => accountingController.updatePaymentMethod(req, res));
 
-// ── Halkhata Events ───────────────────────────────────────────────────────────
+// ── Fiscal Periods & Year Close ───────────────────────────────────────────────
 
-router.get('/halkhata/events', (req, res) => accountingController.listHalkhataEvents(req, res));
+router.get('/fiscal-periods', (req, res) => accountingControlController.listFiscalPeriods(req, res));
+router.post('/fiscal-periods', (req, res) => accountingControlController.createFiscalPeriod(req, res));
+router.post('/fiscal-periods/:periodUuid/close', (req, res) => accountingControlController.closeFiscalPeriod(req, res));
 
-router.post(
-  '/halkhata/events',
-  InputValidation.validate({
-    body: {
-      event_name: { type: 'string', required: true, maxLength: 255 },
-      event_date: { type: 'string', required: true },
-      venue: { type: 'string', required: false, maxLength: 255 },
-    },
-  }),
-  (req, res) => accountingController.createHalkhataEvent(req, res),
-);
+// ── Bank Accounts, Bank Book & Reconciliation ─────────────────────────────────
 
-router.get('/halkhata/events/:eventUuid', (req, res) => accountingController.getHalkhataEvent(req, res));
-router.put('/halkhata/events/:eventUuid', (req, res) => accountingController.updateHalkhataEvent(req, res));
+router.get('/bank-accounts', (req, res) => accountingControlController.listBankAccounts(req, res));
+router.post('/bank-accounts', (req, res) => accountingControlController.createBankAccount(req, res));
+router.get('/bank-accounts/:bankAccountUuid/book', (req, res) => accountingControlController.getBankBook(req, res));
+router.post('/bank-accounts/:bankAccountUuid/reconcile', (req, res) => accountingControlController.reconcileBankAccount(req, res));
 
-router.post(
-  '/halkhata/events/:eventUuid/invitations',
-  InputValidation.validate({
-    body: { customer_uuids: { type: 'string', required: true } },
-  }),
-  (req, res) => accountingController.sendHalkhataInvitations(req, res),
-);
+// ── Cheques & Post-Dated Cheques (PDC) ────────────────────────────────────────
 
-router.post(
-  '/halkhata/invitations/:invitationUuid/attend',
-  InputValidation.validate({
-    body: {
-      amount_paid: { type: 'decimal', required: false },
-      treat_received: { type: 'string', required: false, maxLength: 255 },
-    },
-  }),
-  (req, res) => accountingController.recordHalkhataAttendance(req, res),
-);
+router.get('/cheques', (req, res) => accountingControlController.listCheques(req, res));
+router.post('/cheques', (req, res) => accountingControlController.createCheque(req, res));
+router.patch('/cheques/:chequeUuid/status', (req, res) => accountingControlController.updateChequeStatus(req, res));
+
+// ── Petty Cash ────────────────────────────────────────────────────────────────
+
+router.get('/petty-cash', (req, res) => accountingControlController.listPettyCash(req, res));
+router.post('/petty-cash', (req, res) => accountingControlController.createPettyCashVoucher(req, res));
 
 module.exports = router;

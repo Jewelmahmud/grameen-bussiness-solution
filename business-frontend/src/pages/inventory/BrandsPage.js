@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -22,6 +22,7 @@ import {
   Tooltip,
   Chip,
   Avatar,
+  CircularProgress,
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -30,21 +31,47 @@ import {
   Delete as DeleteIcon,
   Label as BrandIcon,
 } from '@mui/icons-material';
+import { catalogApi } from '../../services/ErpApiService';
 
 const BrandsPage = () => {
-  const [brands, setBrands] = useState([
-    { id: 1, name: 'আরশী', logo: null, description: 'আরশী ব্র্যান্ড', productCount: 45 },
-    { id: 2, name: 'প্রাণ', logo: null, description: 'প্রাণ ফুড', productCount: 32 },
-    { id: 3, name: 'রুপচান্ডা', logo: null, description: 'রুপচান্ডা তেল', productCount: 28 },
-    { id: 4, name: 'বিশ্বাস', logo: null, description: 'বিশ্বাস গ্রুপ', productCount: 20 },
-  ]);
-  const [filteredBrands, setFilteredBrands] = useState(brands);
+  const [brands, setBrands] = useState([]);
+  const [filteredBrands, setFilteredBrands] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [openDialog, setOpenDialog] = useState(false);
   const [dialogMode, setDialogMode] = useState('add');
   const [selectedBrand, setSelectedBrand] = useState(null);
-  const [formData, setFormData] = useState({ name: '', description: '', logo: null });
+  const [formData, setFormData] = useState({ name: '', description: '', logo_url: '' });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+
+  const showSnackbar = (message, severity = 'success') =>
+    setSnackbar({ open: true, message, severity });
+
+  const normalizeBrand = (b) => ({
+    brand_uuid: b.brand_uuid,
+    name: b.name || '',
+    description: b.description || '',
+    logo_url: b.logo_url || null,
+    productCount: b.product_count || 0,
+    is_active: b.is_active !== false,
+  });
+
+  const fetchBrands = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await catalogApi.listBrands();
+      const normalized = (Array.isArray(data) ? data : []).map(normalizeBrand);
+      setBrands(normalized);
+      setFilteredBrands(normalized);
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'ব্র্যান্ড লোড করতে সমস্যা হয়েছে', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { fetchBrands(); }, [fetchBrands]);
 
   useEffect(() => {
     const filtered = brands.filter(brand =>
@@ -56,46 +83,58 @@ const BrandsPage = () => {
 
   const handleAdd = () => {
     setSelectedBrand(null);
-    setFormData({ name: '', description: '', logo: null });
+    setFormData({ name: '', description: '', logo_url: '' });
     setDialogMode('add');
     setOpenDialog(true);
   };
 
   const handleEdit = (brand) => {
     setSelectedBrand(brand);
-    setFormData({ name: brand.name, description: brand.description, logo: brand.logo });
+    setFormData({ name: brand.name, description: brand.description, logo_url: brand.logo_url || '' });
     setDialogMode('edit');
     setOpenDialog(true);
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('আপনি কি এই ব্র্যান্ডটি মুছে ফেলতে চান?')) {
-      setBrands(brands.filter(brand => brand.id !== id));
-      setSnackbar({ open: true, message: 'ব্র্যান্ড সফলভাবে মুছে ফেলা হয়েছে', severity: 'success' });
+  const handleDelete = async (brandUuid) => {
+    if (!window.confirm('আপনি কি এই ব্র্যান্ডটি মুছে ফেলতে চান?')) return;
+    try {
+      await catalogApi.deleteBrand(brandUuid);
+      setBrands(prev => prev.filter(b => b.brand_uuid !== brandUuid));
+      showSnackbar('ব্র্যান্ড সফলভাবে মুছে ফেলা হয়েছে');
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'ব্র্যান্ড মুছতে সমস্যা হয়েছে', 'error');
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name.trim()) {
-      setSnackbar({ open: true, message: 'ব্র্যান্ডের নাম প্রয়োজন', severity: 'error' });
+      showSnackbar('ব্র্যান্ডের নাম প্রয়োজন', 'error');
       return;
     }
-
-    if (dialogMode === 'add') {
-      const newBrand = {
-        id: brands.length + 1,
-        ...formData,
-        productCount: 0,
+    setSaving(true);
+    try {
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        logo_url: formData.logo_url || undefined,
       };
-      setBrands([...brands, newBrand]);
-      setSnackbar({ open: true, message: 'নতুন ব্র্যান্ড যোগ করা হয়েছে', severity: 'success' });
-    } else {
-      setBrands(brands.map(brand =>
-        brand.id === selectedBrand.id ? { ...brand, ...formData } : brand
-      ));
-      setSnackbar({ open: true, message: 'ব্র্যান্ড আপডেট করা হয়েছে', severity: 'success' });
+      if (dialogMode === 'add') {
+        const created = await catalogApi.createBrand(payload);
+        setBrands(prev => [normalizeBrand(created), ...prev]);
+        showSnackbar('নতুন ব্র্যান্ড যোগ করা হয়েছে');
+      } else {
+        const updated = await catalogApi.updateBrand(selectedBrand.brand_uuid, payload);
+        setBrands(prev =>
+          prev.map(b => b.brand_uuid === selectedBrand.brand_uuid ? normalizeBrand(updated) : b)
+        );
+        showSnackbar('ব্র্যান্ড আপডেট করা হয়েছে');
+      }
+      setOpenDialog(false);
+    } catch (err) {
+      showSnackbar(err.response?.data?.message || 'ব্র্যান্ড সংরক্ষণ করতে সমস্যা হয়েছে', 'error');
+    } finally {
+      setSaving(false);
     }
-    setOpenDialog(false);
   };
 
   return (
@@ -110,9 +149,7 @@ const BrandsPage = () => {
           onClick={handleAdd}
           sx={{
             background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-            '&:hover': {
-              background: 'linear-gradient(135deg, #3e9bee 0%, #00d2ee 100%)',
-            },
+            '&:hover': { background: 'linear-gradient(135deg, #3e9bee 0%, #00d2ee 100%)' },
           }}
         >
           নতুন ব্র্যান্ড যোগ করুন
@@ -148,7 +185,13 @@ const BrandsPage = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredBrands.length === 0 ? (
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                    <CircularProgress size={28} />
+                  </TableCell>
+                </TableRow>
+              ) : filteredBrands.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
                     <Typography color="text.secondary">কোন ব্র্যান্ড পাওয়া যায়নি</Typography>
@@ -156,11 +199,11 @@ const BrandsPage = () => {
                 </TableRow>
               ) : (
                 filteredBrands.map((brand) => (
-                  <TableRow key={brand.id} hover>
+                  <TableRow key={brand.brand_uuid} hover>
                     <TableCell>
                       <Avatar sx={{ bgcolor: 'primary.main' }}>
-                        {brand.logo ? (
-                          <img src={brand.logo} alt={brand.name} style={{ width: '100%', height: '100%' }} />
+                        {brand.logo_url ? (
+                          <img src={brand.logo_url} alt={brand.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <BrandIcon />
                         )}
@@ -178,20 +221,12 @@ const BrandsPage = () => {
                     <TableCell align="center">
                       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center' }}>
                         <Tooltip title="সম্পাদনা">
-                          <IconButton
-                            size="small"
-                            color="primary"
-                            onClick={() => handleEdit(brand)}
-                          >
+                          <IconButton size="small" color="primary" onClick={() => handleEdit(brand)}>
                             <EditIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="মুছুন">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => handleDelete(brand.id)}
-                          >
+                          <IconButton size="small" color="error" onClick={() => handleDelete(brand.brand_uuid)}>
                             <DeleteIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -205,7 +240,6 @@ const BrandsPage = () => {
         </TableContainer>
       </Paper>
 
-      {/* Add/Edit Dialog */}
       <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
         <DialogTitle>
           {dialogMode === 'add' ? 'নতুন ব্র্যান্ড যোগ করুন' : 'ব্র্যান্ড সম্পাদনা করুন'}
@@ -232,8 +266,8 @@ const BrandsPage = () => {
             <TextField
               fullWidth
               label="লোগো URL"
-              value={formData.logo || ''}
-              onChange={(e) => setFormData({ ...formData, logo: e.target.value })}
+              value={formData.logo_url}
+              onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
               margin="normal"
               placeholder="https://example.com/logo.png"
             />
@@ -241,8 +275,8 @@ const BrandsPage = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOpenDialog(false)}>বাতিল</Button>
-          <Button onClick={handleSave} variant="contained" color="primary">
-            সংরক্ষণ করুন
+          <Button onClick={handleSave} variant="contained" color="primary" disabled={saving}>
+            {saving ? <CircularProgress size={20} /> : 'সংরক্ষণ করুন'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -262,4 +296,3 @@ const BrandsPage = () => {
 };
 
 export default BrandsPage;
-

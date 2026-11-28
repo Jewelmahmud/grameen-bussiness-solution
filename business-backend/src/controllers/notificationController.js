@@ -22,7 +22,7 @@ class NotificationController {
   async registerDevice(req, res) {
     try {
       const { tenantUuid } = await TenantContext.resolve(req);
-      const userUuid = req.user?.id || req.body.user_uuid;
+      const userUuid = req.user.id;
       const data = await NotificationModel.registerDeviceToken(tenantUuid, userUuid, {
         fcmToken:  req.body.fcm_token,
         platform:  req.body.platform,

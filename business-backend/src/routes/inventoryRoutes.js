@@ -3,6 +3,7 @@ const router = express.Router();
 const inventoryController = require('../controllers/inventoryController');
 const AuthMiddleware = require('../middleware/authMiddleware');
 const InputValidation = require('../middleware/inputValidation');
+const { requireFeature } = require('../middleware/entitlements');
 
 /**
  * Inventory Routes
@@ -113,5 +114,50 @@ router.post(
 router.get('/adjustments/:adjustmentUuid', (req, res) => inventoryController.getAdjustment(req, res));
 
 router.post('/adjustments/:adjustmentUuid/apply', (req, res) => inventoryController.applyAdjustment(req, res));
+
+// ── Stock Transfers (inventory_warehouse pack) ───────────────────────────────
+
+router.get('/transfers', requireFeature('stock_transfer'), (req, res) => inventoryController.listTransfers(req, res));
+
+router.post(
+  '/transfers',
+  requireFeature('stock_transfer'),
+  InputValidation.validate({
+    body: {
+      from_warehouse_uuid: { type: 'string', required: true, maxLength: 36 },
+      to_warehouse_uuid: { type: 'string', required: true, maxLength: 36 },
+      notes: { type: 'string', required: false, maxLength: 500 },
+    },
+  }),
+  (req, res) => inventoryController.createTransfer(req, res),
+);
+
+// ── Alerts, Dead Stock & Valuation ───────────────────────────────────────────
+
+router.get('/alerts/low-stock', (req, res) => inventoryController.listLowStockAlerts(req, res));
+router.get('/reports/dead-stock', (req, res) => inventoryController.getDeadStockReport(req, res));
+router.get('/reports/valuation', (req, res) => inventoryController.getWeightedValuation(req, res));
+
+// ── Batch & Expiry (batch_serial_expiry pack) ────────────────────────────────
+
+router.get('/batches', requireFeature('batch_expiry'), (req, res) => inventoryController.listBatches(req, res));
+
+router.post(
+  '/batches',
+  requireFeature('batch_expiry'),
+  InputValidation.validate({
+    body: {
+      product_uuid: { type: 'string', required: true, maxLength: 36 },
+      batch_number: { type: 'string', required: true, maxLength: 100 },
+      expiry_date: { type: 'string', required: true, maxLength: 20 },
+      manufacture_date: { type: 'string', required: false, maxLength: 20 },
+      notes: { type: 'string', required: false, maxLength: 500 },
+    },
+  }),
+  (req, res) => inventoryController.addBatch(req, res),
+);
+
+router.put('/batches/:productUuid/:batchId', requireFeature('batch_expiry'), (req, res) => inventoryController.updateBatch(req, res));
+router.post('/batches/:productUuid/:batchId/write-off', requireFeature('batch_expiry'), (req, res) => inventoryController.writeOffBatch(req, res));
 
 module.exports = router;

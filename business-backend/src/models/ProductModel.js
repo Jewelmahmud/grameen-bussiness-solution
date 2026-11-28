@@ -67,6 +67,10 @@ class ProductModel {
         p.wholesale_price,
         p.track_inventory,
         p.alert_quantity,
+        p.has_warranty,
+        p.warranty_period,
+        p.warranty_type,
+        p.requires_serial,
         p.is_active,
         p.is_featured,
         p.primary_image_url,
@@ -148,7 +152,8 @@ class ProductModel {
       attributes = {},
       tags = null,
       notes = null,
-      created_by_uuid = null
+      created_by_uuid = null,
+      requires_serial = false
     } = data;
 
     if (!SecurityUtils.isValidUUID(tenant_uuid)) {
@@ -213,7 +218,8 @@ class ProductModel {
         attributes,
         tags,
         notes,
-        created_by_uuid
+        created_by_uuid,
+        requires_serial
       ) VALUES (
         $1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
@@ -237,6 +243,13 @@ class ProductModel {
         unit_uuid,
         product_type,
         selling_price,
+        cost_price,
+        alert_quantity,
+        description,
+        has_warranty,
+        warranty_period,
+        warranty_type,
+        requires_serial,
         is_active,
         created_at,
         updated_at
@@ -282,7 +295,8 @@ class ProductModel {
       JSON.stringify(sanitizedAttributes || {}),
       tags || null,
       notes || null,
-      created_by_uuid || null
+      created_by_uuid || null,
+      requires_serial === true || requires_serial === 'true'
     ];
 
     const result = await SafeQuery.execute(query, params);
@@ -337,7 +351,8 @@ class ProductModel {
       country_of_origin,
       attributes,
       tags,
-      notes
+      notes,
+      requires_serial
     } = data;
 
     if (category_uuid && !SecurityUtils.isValidUUID(category_uuid)) {
@@ -351,6 +366,9 @@ class ProductModel {
     }
 
     const sanitizedAttributes = attributes ? SecurityUtils.sanitizeObject(attributes) : null;
+    const requiresSerial = requires_serial === undefined || requires_serial === null
+      ? null
+      : requires_serial === true || requires_serial === 'true';
 
     const query = `
       UPDATE catalog.products
@@ -392,9 +410,10 @@ class ProductModel {
         attributes = COALESCE($36, attributes),
         tags = COALESCE($37, tags),
         notes = COALESCE($38, notes),
+        requires_serial = COALESCE($39, requires_serial),
         updated_at = NOW()
       WHERE product_uuid = $1
-      RETURNING 
+      RETURNING
         product_uuid,
         tenant_uuid,
         business_uuid,
@@ -406,6 +425,13 @@ class ProductModel {
         unit_uuid,
         product_type,
         selling_price,
+        cost_price,
+        alert_quantity,
+        description,
+        has_warranty,
+        warranty_period,
+        warranty_type,
+        requires_serial,
         is_active,
         created_at,
         updated_at
@@ -449,7 +475,8 @@ class ProductModel {
       country_of_origin || null,
       sanitizedAttributes ? JSON.stringify(sanitizedAttributes) : null,
       tags || null,
-      notes || null
+      notes || null,
+      requiresSerial
     ];
 
     const result = await SafeQuery.execute(query, params);

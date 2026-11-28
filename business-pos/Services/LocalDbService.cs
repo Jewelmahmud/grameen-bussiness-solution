@@ -21,7 +21,7 @@ public class LocalDbService : ILocalDbService
     {
         try
         {
-            return await _context.Products.ToListAsync();
+            return await _context.Products.Where(p => p.IsActive).ToListAsync();
         }
         catch (Exception ex)
         {
@@ -35,7 +35,7 @@ public class LocalDbService : ILocalDbService
         try
         {
             return await _context.Products
-                .FirstOrDefaultAsync(p => p.Barcode == barcode);
+                .FirstOrDefaultAsync(p => p.IsActive && p.Barcode == barcode);
         }
         catch (Exception ex)
         {
@@ -95,12 +95,26 @@ public class LocalDbService : ILocalDbService
         {
             return await _context.Sales
                 .Where(s => !s.IsSynced)
+                .OrderBy(s => s.Timestamp)
                 .ToListAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching unsynced sales from local DB");
             return new List<Sale>();
+        }
+    }
+
+    public async Task<int> GetPendingSyncCountAsync()
+    {
+        try
+        {
+            return await _context.Sales.CountAsync(s => !s.IsSynced);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error counting unsynced sales");
+            return 0;
         }
     }
 
@@ -125,6 +139,8 @@ public class LocalDbService : ILocalDbService
             if (sale != null)
             {
                 sale.IsSynced = true;
+                sale.SyncStatus = "Synced";
+                sale.LastSyncError = null;
                 await _context.SaveChangesAsync();
             }
         }
@@ -133,5 +149,26 @@ public class LocalDbService : ILocalDbService
             _logger.LogError(ex, "Error marking sale as synced");
         }
     }
-}
 
+    public async Task UpdateSaleSyncStateAsync(Sale sale)
+    {
+        try
+        {
+            var existing = await _context.Sales.FindAsync(sale.Id);
+            if (existing != null)
+            {
+                existing.IsSynced = sale.IsSynced;
+                existing.SyncStatus = sale.SyncStatus;
+                existing.RetryCount = sale.RetryCount;
+                existing.LastSyncError = sale.LastSyncError;
+                existing.ServerOrderUuid = sale.ServerOrderUuid;
+                existing.ServerOrderNumber = sale.ServerOrderNumber;
+                await _context.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating sale sync state");
+        }
+    }
+}

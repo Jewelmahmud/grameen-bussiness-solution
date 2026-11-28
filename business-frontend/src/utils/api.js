@@ -3,6 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 import { getApiBaseUrl } from '../config/api';
+import { getStoredBusinessId } from '../business/businessData';
+
+/**
+ * Attach `X-Business-Id` only to ERP backend requests (never to external hosts
+ * such as the GiLab auth server, which has its own CORS allow-list).
+ */
+export const attachBusinessHeaderIfErp = (config, businessId, apiBase = getApiBaseUrl()) => {
+  if (!config || !businessId) return config;
+  const url = String(config.url || '');
+  const isErpRequest = !url || url.startsWith('/') || url.startsWith(apiBase);
+  if (!isErpRequest) return config;
+  config.headers = config.headers || {};
+  if (!config.headers['X-Business-Id']) {
+    config.headers['X-Business-Id'] = businessId;
+  }
+  return config;
+};
 
 // Axios interceptor to add auth token to requests
 export const setupAxiosInterceptors = () => {
@@ -15,6 +32,7 @@ export const setupAxiosInterceptors = () => {
       // Let the backend localise its response messages (bn / en)
       const lang = (localStorage.getItem('preferredLanguage') || 'bn').slice(0, 2);
       config.headers['Accept-Language'] = lang === 'en' ? 'en' : 'bn';
+      attachBusinessHeaderIfErp(config, getStoredBusinessId());
       return config;
     },
     (error) => {

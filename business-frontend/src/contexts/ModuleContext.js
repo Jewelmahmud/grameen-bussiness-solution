@@ -74,6 +74,21 @@ export const ModuleProvider = ({ children }) => {
     }
   };
 
+  // One place that records a changed module list: the list, the subscription's allowed list
+  // (isModuleEnabled reads it first) and the offline copy.
+  const applyModules = (list) => {
+    setEnabledModules(list);
+    setSubscription((s) => (s && Array.isArray(s.allowedModules) ? { ...s, allowedModules: list } : s));
+    localStorage.setItem('enabledModules', JSON.stringify(list));
+  };
+
+  // A refusal from the server (409 needs another module, 400 core, 403 no permission) must not be
+  // papered over by the offline fallback: show its message and leave the state alone.
+  const serverRefusal = (apiError) => {
+    if (!apiError || !apiError.response) return null;
+    return new Error(apiError.response.data?.message || 'মডিউল পরিবর্তন করা যায়নি');
+  };
+
   // Check if a module is enabled (all modules enabled by default, subscription systematically overrides later)
   const isModuleEnabled = (moduleId) => {
     if (!moduleId) return true;
@@ -133,18 +148,16 @@ export const ModuleProvider = ({ children }) => {
         );
         
         if (response.data.success) {
-          const updatedModules = [...enabledModules, moduleId];
-          setEnabledModules(updatedModules);
-          localStorage.setItem('enabledModules', JSON.stringify(updatedModules));
+          applyModules(enabledModules.includes(moduleId) ? enabledModules : [...enabledModules, moduleId]);
           return true;
         }
       } catch (apiError) {
+        const refusal = serverRefusal(apiError);
+        if (refusal) throw refusal;
         // Fallback to localStorage if API not available
         console.warn('Module API not available, using localStorage:', apiError);
         if (!enabledModules.includes(moduleId)) {
-          const updatedModules = [...enabledModules, moduleId];
-          setEnabledModules(updatedModules);
-          localStorage.setItem('enabledModules', JSON.stringify(updatedModules));
+          applyModules([...enabledModules, moduleId]);
           return true;
         }
       }
@@ -195,17 +208,15 @@ export const ModuleProvider = ({ children }) => {
         );
         
         if (response.data.success) {
-          const updatedModules = enabledModules.filter(id => id !== moduleId);
-          setEnabledModules(updatedModules);
-          localStorage.setItem('enabledModules', JSON.stringify(updatedModules));
+          applyModules(enabledModules.filter(id => id !== moduleId));
           return true;
         }
       } catch (apiError) {
+        const refusal = serverRefusal(apiError);
+        if (refusal) throw refusal;
         // Fallback to localStorage if API not available
         console.warn('Module API not available, using localStorage:', apiError);
-        const updatedModules = enabledModules.filter(id => id !== moduleId);
-        setEnabledModules(updatedModules);
-        localStorage.setItem('enabledModules', JSON.stringify(updatedModules));
+        applyModules(enabledModules.filter(id => id !== moduleId));
         return true;
       }
       
@@ -249,4 +260,7 @@ export const useModules = () => {
   }
   return context;
 };
+
+/** Safe read for components that may render in isolated tests without ModuleProvider. */
+export const useOptionalModules = () => useContext(ModuleContext);
 

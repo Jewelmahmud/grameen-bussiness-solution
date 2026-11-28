@@ -2,8 +2,14 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
 const AuthMiddleware = require('../middleware/authMiddleware');
+const Roles = require('../auth/roles');
 const TenantSettingsModel = require('../models/TenantSettingsModel');
 const InputValidation = require('../middleware/inputValidation');
+const {
+  authLoginLimiter,
+  authRegisterLimiter,
+  authVerifyLimiter,
+} = require('../middleware/rateLimit');
 
 /**
  * Auth Routes
@@ -44,12 +50,17 @@ router.get('/me', AuthMiddleware.requireAuth, async (req, res) => {
 });
 
 // GET /api/v1/auth/config — debug: which auth server URL is in use
-router.get('/config', (req, res) => authController.authConfig(req, res));
+router.get(
+  '/config',
+  AuthMiddleware.requireRoles(Roles.PLATFORM_ADMIN_ROLES),
+  (req, res) => authController.authConfig(req, res),
+);
 
 // GET /api/v1/auth/users — list users from auth server for GRAMEEN_BAZAAR_ID
 // Query params forwarded: status, emailVerified, includeCompanies, page, search, limit
 router.get(
   '/users',
+  AuthMiddleware.requireRoles(Roles.PLATFORM_ADMIN_ROLES),
   InputValidation.validate({
     query: {
       status: { type: 'string', required: false },
@@ -64,7 +75,8 @@ router.get(
 );
 
 // POST /api/v1/auth/login
-router.post('/login', 
+router.post('/login',
+  authLoginLimiter,
   InputValidation.validate({
     body: {
       email: { type: 'email', required: true },
@@ -76,6 +88,7 @@ router.post('/login',
 
 // POST /api/v1/auth/register
 router.post('/register',
+  authRegisterLimiter,
   InputValidation.validate({
     body: {
       firstName: { type: 'string', required: true, maxLength: 100 },
@@ -105,6 +118,7 @@ router.post('/logout', (req, res) => authController.logout(req, res));
 
 // POST /api/v1/auth/verify-email
 router.post('/verify-email',
+  authVerifyLimiter,
   InputValidation.validate({
     body: {
       token: { type: 'string', required: true }
@@ -115,6 +129,7 @@ router.post('/verify-email',
 
 // POST /api/v1/auth/verify-phone
 router.post('/verify-phone',
+  authVerifyLimiter,
   InputValidation.validate({
     body: {
       phone: { type: 'string', required: true, minLength: 10 },
@@ -126,6 +141,7 @@ router.post('/verify-phone',
 
 // POST /api/v1/auth/resend-verification
 router.post('/resend-verification',
+  authVerifyLimiter,
   InputValidation.validate({
     body: {
       type: {

@@ -13,6 +13,7 @@
     "lint": "eslint src/",
     "db:migrate": "node src/database/migrate.js",
     "db:seed": "node src/database/seed.js",
+    "db:seed:taxonomy": "node scripts/seedTaxonomy.js",
     "db:reset": "node src/database/reset.js"
   },
   "keywords": [

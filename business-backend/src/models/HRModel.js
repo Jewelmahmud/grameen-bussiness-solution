@@ -1,5 +1,8 @@
 const pool = require('../config/database');
 const SecurityUtils = require('../utils/security');
+const { assertScope } = require('../utils/businessScope');
+const { workingDaysOf, offDayReason, earnedSalary } = require('../hr/workingDays');
+const { todayInDhaka } = require('../warranty/warrantyRules');
 
 const SafeQuery = {
   async execute(text, params) {
@@ -14,7 +17,7 @@ const SafeQuery = {
       await client.query('COMMIT');
       return result;
     } catch (err) {
-      try { await client.query('ROLLBACK'); } catch (_) {}
+      try { await client.query('ROLLBACK'); } catch (_) { /* the first error is the one to report */ }
       throw err;
     } finally {
       client.release();
@@ -75,10 +78,12 @@ class HRModel {
 
   // ─── Employees ──────────────────────────────────────────────────────────────
 
-  static async listEmployees(tenantUuid, { search, departmentUuid, status, limit = 50, offset = 0 } = {}) {
+  // Employees belong to one business of the tenant (Phase 1); departments stay per tenant.
+  static async listEmployees(scope, { search, departmentUuid, status, limit = 50, offset = 0 } = {}) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
     if (!SecurityUtils.isValidUUID(tenantUuid)) throw badRequest('Invalid tenant UUID');
-    const conditions = ['e.tenant_uuid = $1'];
-    const params = [tenantUuid];
+    const conditions = ['e.tenant_uuid = $1', 'e.business_uuid = $2'];
+    const params = [tenantUuid, businessUuid];
 
     if (search) { params.push(`%${SecurityUtils.sanitizeString(search, 100)}%`); conditions.push(`(e.name ILIKE $${params.length} OR e.phone ILIKE $${params.length} OR e.employee_code ILIKE $${params.length})`); }
     if (departmentUuid && SecurityUtils.isValidUUID(departmentUuid)) { params.push(departmentUuid); conditions.push(`e.department_uuid = $${params.length}`); }
@@ -99,28 +104,33 @@ class HRModel {
     return res.rows;
   }
 
-  static async getEmployee(tenantUuid, employeeUuid) {
+  static async getEmployee(scope, employeeUuid) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
     if (!SecurityUtils.isValidUUID(tenantUuid) || !SecurityUtils.isValidUUID(employeeUuid)) throw badRequest('Invalid UUID');
     const res = await SafeQuery.execute(
       `SELECT e.*, d.name AS department_name
          FROM hr.employees e
          LEFT JOIN hr.departments d ON d.department_uuid = e.department_uuid
-        WHERE e.tenant_uuid = $1 AND e.employee_uuid = $2`,
-      [tenantUuid, employeeUuid],
+        WHERE e.tenant_uuid = $1 AND e.business_uuid = $3 AND e.employee_uuid = $2`,
+      [tenantUuid, employeeUuid, businessUuid],
     );
     if (!res.rows[0]) throw notFound('কর্মচারী পাওয়া যায়নি');
     return res.rows[0];
   }
 
-  static async _nextEmployeeCode(tenantUuid, client = pool) {
+  /** EMP-#### counted per business, under a per-business lock so two new employees never share a code. */
+  static async _nextEmployeeCode(scope, client = pool) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`hr.employees:${tenantUuid}:${businessUuid}`]);
     const res = await client.query(
-      `SELECT COUNT(*)::int AS cnt FROM hr.employees WHERE tenant_uuid = $1`,
-      [tenantUuid],
+      `SELECT COUNT(*)::int AS cnt FROM hr.employees WHERE tenant_uuid = $1 AND business_uuid = $2`,
+      [tenantUuid, businessUuid],
     );
     return `EMP-${String((res.rows[0]?.cnt || 0) + 1).padStart(4, '0')}`;
   }
 
-  static async createEmployee(tenantUuid, data, createdByUuid = null) {
+  static async createEmployee(scope, data, createdByUuid = null) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
     if (!SecurityUtils.isValidUUID(tenantUuid)) throw badRequest('Invalid tenant UUID');
     const name = SecurityUtils.sanitizeString(data.name, 255);
     const phone = data.phone ? SecurityUtils.sanitizePhone(data.phone) : null;
@@ -130,12 +140,12 @@ class HRModel {
     const baseSalary = Number(data.base_salary) || 0;
 
     return SafeQuery.transaction(async (client) => {
-      const employeeCode = await this._nextEmployeeCode(tenantUuid, client);
+      const employeeCode = await this._nextEmployeeCode(scope, client);
       const res = await client.query(
         `INSERT INTO hr.employees
            (tenant_uuid, employee_code, name, phone, email, designation,
-            department_uuid, join_date, base_salary, status, created_by_uuid)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            department_uuid, join_date, base_salary, status, created_by_uuid, business_uuid)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
          RETURNING *`,
         [
           tenantUuid, employeeCode, name, phone,
@@ -146,16 +156,18 @@ class HRModel {
           baseSalary,
           data.status || 'active',
           createdByUuid,
+          businessUuid,
         ],
       );
       return res.rows[0];
     });
   }
 
-  static async updateEmployee(tenantUuid, employeeUuid, data) {
+  static async updateEmployee(scope, employeeUuid, data) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
     if (!SecurityUtils.isValidUUID(tenantUuid) || !SecurityUtils.isValidUUID(employeeUuid)) throw badRequest('Invalid UUID');
     const fields = [];
-    const params = [tenantUuid, employeeUuid];
+    const params = [tenantUuid, employeeUuid, businessUuid];
     const add = (col, val) => { params.push(val); fields.push(`${col} = $${params.length}`); };
 
     if (data.name !== undefined) add('name', SecurityUtils.sanitizeString(data.name, 255));
@@ -172,19 +184,20 @@ class HRModel {
 
     const res = await SafeQuery.execute(
       `UPDATE hr.employees SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_uuid = $1 AND employee_uuid = $2 RETURNING *`,
+        WHERE tenant_uuid = $1 AND employee_uuid = $2 AND business_uuid = $3 RETURNING *`,
       params,
     );
     if (!res.rows[0]) throw notFound('কর্মচারী পাওয়া যায়নি');
     return res.rows[0];
   }
 
-  static async deleteEmployee(tenantUuid, employeeUuid) {
+  static async deleteEmployee(scope, employeeUuid) {
+    const { tenantUuid, businessUuid } = assertScope(scope);
     if (!SecurityUtils.isValidUUID(tenantUuid) || !SecurityUtils.isValidUUID(employeeUuid)) throw badRequest('Invalid UUID');
     const res = await SafeQuery.execute(
       `UPDATE hr.employees SET status = 'terminated', updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_uuid = $1 AND employee_uuid = $2 RETURNING employee_uuid`,
-      [tenantUuid, employeeUuid],
+        WHERE tenant_uuid = $1 AND employee_uuid = $2 AND business_uuid = $3 RETURNING employee_uuid`,
+      [tenantUuid, employeeUuid, businessUuid],
     );
     if (!res.rows[0]) throw notFound('কর্মচারী পাওয়া যায়নি');
   }
@@ -214,9 +227,38 @@ class HRModel {
     return res.rows;
   }
 
+  /** Weekly off days and holidays (between two dates) of the given businesses, by business. */
+  static async _calendars(executor, tenantUuid, businessUuids, from, to) {
+    const off = await executor.query(
+      `SELECT business_uuid, weekly_off_days FROM core.business_settings
+       WHERE tenant_uuid = $1 AND business_uuid = ANY($2::uuid[])`,
+      [tenantUuid, businessUuids],
+    );
+    const days = await executor.query(
+      `SELECT business_uuid, holiday_date::text AS holiday_date FROM hr.holidays
+       WHERE tenant_uuid = $1 AND business_uuid = ANY($2::uuid[]) AND holiday_date BETWEEN $3::date AND $4::date`,
+      [tenantUuid, businessUuids, from, to],
+    );
+    return (businessUuid) => ({
+      weeklyOff: off.rows.find((r) => !r.business_uuid || r.business_uuid === businessUuid)?.weekly_off_days || [],
+      holidays: days.rows.filter((r) => !r.business_uuid || r.business_uuid === businessUuid).map((r) => r.holiday_date),
+    });
+  }
+
   static async upsertAttendance(tenantUuid, employeeUuid, { attendanceDate, checkInTime, checkOutTime, status, notes } = {}) {
     if (!SecurityUtils.isValidUUID(tenantUuid) || !SecurityUtils.isValidUUID(employeeUuid)) throw badRequest('Invalid UUID');
-    const date = attendanceDate || new Date().toISOString().slice(0, 10);
+    const date = attendanceDate || todayInDhaka();
+    const employee = (await SafeQuery.execute(
+      'SELECT business_uuid FROM hr.employees WHERE tenant_uuid = $1 AND employee_uuid = $2',
+      [tenantUuid, employeeUuid],
+    )).rows[0];
+    if (!employee) throw notFound('কর্মচারী পাওয়া যায়নি');
+    // A day off is saved as one unless the status says otherwise (someone may have worked).
+    let saved = status || null;
+    if (!saved) {
+      const calendar = await this._calendars({ query: (text, params) => SafeQuery.execute(text, params) }, tenantUuid, [employee.business_uuid], date, date);
+      saved = offDayReason(date, calendar(employee.business_uuid)) ? 'holiday' : 'present';
+    }
 
     const res = await SafeQuery.execute(
       `INSERT INTO hr.attendance (tenant_uuid, employee_uuid, attendance_date, check_in_time, check_out_time, status, notes)
@@ -229,7 +271,7 @@ class HRModel {
          notes          = COALESCE($7, EXCLUDED.notes),
          updated_at     = CURRENT_TIMESTAMP
        RETURNING *`,
-      [tenantUuid, employeeUuid, date, checkInTime || null, checkOutTime || null, status || 'present', notes || null],
+      [tenantUuid, employeeUuid, date, checkInTime || null, checkOutTime || null, saved, notes || null],
     );
     return res.rows[0];
   }
@@ -352,15 +394,17 @@ class HRModel {
       if (existingRes.rows[0]) throw badRequest(`${m}/${y} মাসের পে-রোল ইতিমধ্যে প্রক্রিয়া করা হয়েছে`);
 
       const employeesRes = await client.query(
-        `SELECT employee_uuid, name, base_salary FROM hr.employees WHERE tenant_uuid = $1 AND status = 'active'`,
+        `SELECT employee_uuid, name, base_salary, business_uuid FROM hr.employees WHERE tenant_uuid = $1 AND status = 'active'`,
         [tenantUuid],
       );
       const employees = employeesRes.rows;
       if (!employees.length) throw badRequest('সক্রিয় কর্মচারী নেই');
 
-      // Count working days in month (attendance present/late)
-      const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
-      const endDate = new Date(y, m, 0).toISOString().slice(0, 10);
+      const month = workingDaysOf({ year: y, month: m }).dates;
+      const startDate = month[0];
+      const endDate = month[month.length - 1];
+      // Each employee's pay follows the working days of their own business.
+      const calendar = await this._calendars(client, tenantUuid, [...new Set(employees.map((e) => e.business_uuid))], startDate, endDate);
 
       const runRes = await client.query(
         `INSERT INTO hr.payroll_runs
@@ -376,33 +420,33 @@ class HRModel {
       for (const emp of employees) {
         const baseSalary = Number(emp.base_salary) || 0;
 
-        // Working days this employee was present
+        // Working days of the employee's business, and those they were present on
+        const open = workingDaysOf({ year: y, month: m, ...calendar(emp.business_uuid) });
+        // eslint-disable-next-line no-await-in-loop
         const attendRes = await client.query(
           `SELECT COUNT(*)::int AS working_days
              FROM hr.attendance
             WHERE tenant_uuid = $1 AND employee_uuid = $2
-              AND attendance_date BETWEEN $3 AND $4
+              AND attendance_date = ANY($3::date[])
               AND status IN ('present', 'late')`,
-          [tenantUuid, emp.employee_uuid, startDate, endDate],
+          [tenantUuid, emp.employee_uuid, open.dates],
         );
         const workingDays = attendRes.rows[0]?.working_days || 0;
-
-        // Days in month for proration
-        const totalDays = new Date(y, m, 0).getDate();
-        const earnedSalary = totalDays > 0 ? Math.round((baseSalary / totalDays) * workingDays * 100) / 100 : baseSalary;
+        const totalDays = open.count;
+        const earned = earnedSalary(baseSalary, workingDays, totalDays);
 
         // Deductions: approved leave taken this month (unpaid leaves)
         const leaveDeduction = 0; // simplified: no unpaid leave deduction in this version
 
-        const netPay = Math.max(earnedSalary - leaveDeduction, 0);
-        totalGross += earnedSalary;
+        const netPay = Math.max(earned - leaveDeduction, 0);
+        totalGross += earned;
         totalNet += netPay;
 
         await client.query(
           `INSERT INTO hr.payroll_items
              (run_uuid, tenant_uuid, employee_uuid, base_salary, earned_salary, deductions, net_pay, working_days, total_days)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-          [runUuid, tenantUuid, emp.employee_uuid, baseSalary, earnedSalary, leaveDeduction, netPay, workingDays, totalDays],
+          [runUuid, tenantUuid, emp.employee_uuid, baseSalary, earned, leaveDeduction, netPay, workingDays, totalDays],
         );
       }
 

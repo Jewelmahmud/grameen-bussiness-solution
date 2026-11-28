@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -11,6 +12,7 @@ import {
   Alert,
   Snackbar,
   InputAdornment,
+  CircularProgress,
 } from '@mui/material';
 import {
   Save as SaveIcon,
@@ -22,188 +24,170 @@ import {
   Refresh as RefreshIcon,
   Lock as LockIcon
 } from '@mui/icons-material';
+import { getAuthApiBaseUrl } from '../../config/api';
+import profileApi from '../../profile/profileApi';
+import {
+  addressToForm, avatarCrossOrigin, pickAddress, pictureError, sameAddress,
+} from '../../profile/profileData';
 
-const ProfileSettingsPage = () => {
-  const [profileData, setProfileData] = useState({
-    // Personal Information
-    firstName: 'আব্দুল',
-    lastName: 'করিম',
-    displayName: 'আব্দুল করিম',
-    email: 'abdul.karim@example.com',
-    phone: '+880 1712-345678',
-    mobile: '+880 1712-345678',
-    
-    // Address Information
-    address: 'ধানমন্ডি, ঢাকা',
-    city: 'ঢাকা',
-    state: 'ঢাকা বিভাগ',
-    postalCode: '1205',
-    country: 'বাংলাদেশ',
-    
-    // Profile Picture
-    profilePicture: null,
-    
-    // Additional Information
-    designation: 'ম্যানেজার',
-    department: 'বিক্রয়',
-    company: 'হাবিব ট্রেডার্স',
-    bio: 'আমি একজন অভিজ্ঞ ব্যবসায়ী এবং ম্যানেজার।',
-    
-    // Security
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
+const NOT_STORED = 'এখনো সংরক্ষণ করা যায় না';
+const COUNTRY_NAMES = { BD: 'বাংলাদেশ', IN: 'ভারত', NP: 'নেপাল', LK: 'শ্রীলঙ্কা' };
 
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+const SectionTitle = ({ icon, children }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+    {icon}
+    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+      {children}
+    </Typography>
+  </Box>
+);
+
+const adornment = (icon) => ({
+  startAdornment: <InputAdornment position="start">{icon}</InputAdornment>,
+});
+
+/** A value kept by the Grameen account: shown, never edited here. */
+const AccountField = ({ label, value, icon }) => (
+  <TextField
+    label={label}
+    fullWidth
+    value={value || ''}
+    InputProps={{ readOnly: true, ...adornment(icon) }}
+  />
+);
+
+/** A field that nothing stores yet. */
+const UnsavedField = ({ label, ...props }) => (
+  <TextField label={label} fullWidth disabled value="" helperText={NOT_STORED} {...props} />
+);
+
+const ProfileSettingsPage = ({ api = profileApi }) => {
+  const [me, setMe] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [addressId, setAddressId] = useState(null);
+  const [saved, setSaved] = useState(addressToForm(null));
+  const [form, setForm] = useState(addressToForm(null));
+  const [addressLoadError, setAddressLoadError] = useState('');
+  const [picture, setPicture] = useState(null); // { file, preview }
+  const [lineError, setLineError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState({});
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
-  const handleChange = (field, value) => {
-    setProfileData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-    // Clear error for this field when user starts typing
-    if (errors[field]) {
-      setErrors(prev => {
-        const newErrors = { ...prev };
-        delete newErrors[field];
-        return newErrors;
-      });
+  const notify = (message, severity) => setSnackbar({ open: true, message, severity });
+
+  const load = useCallback(async () => {
+    setLoadError('');
+    setAddressLoadError('');
+    const [account, addresses] = await Promise.allSettled([api.getMe(), api.listAddresses()]);
+    if (account.status === 'rejected') {
+      setLoadError(account.reason.message);
+      return;
     }
+    if (addresses.status === 'rejected') {
+      setAddressLoadError(addresses.reason.message);
+    } else {
+      const address = pickAddress(addresses.value);
+      setAddressId(address?.id || null);
+      setSaved(addressToForm(address));
+      setForm(addressToForm(address));
+    }
+    setMe(account.value);
+  }, [api]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const addressChanged = !sameAddress(form, saved);
+  const changed = addressChanged || Boolean(picture);
+
+  const handleAddress = (key) => (event) => {
+    setForm((prev) => ({ ...prev, [key]: event.target.value }));
+    if (key === 'addressLine1') setLineError('');
   };
 
-  const handleProfilePictureChange = (event) => {
+  const handlePicture = (event) => {
     const file = event.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
-        setSnackbar({
-          open: true,
-          message: 'ছবির আকার 5MB এর কম হতে হবে',
-          severity: 'error'
-        });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfileData(prev => ({
-          ...prev,
-          profilePicture: reader.result
-        }));
-      };
-      reader.readAsDataURL(file);
+    event.target.value = ''; // choosing the same file again must still fire
+    if (!file) return;
+    const problem = pictureError(file);
+    if (problem) {
+      notify(problem, 'error');
+      return;
     }
-  };
-
-  const validateForm = () => {
-    const newErrors = {};
-    
-    // Email validation
-    if (profileData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileData.email)) {
-      newErrors.email = 'সঠিক ইমেইল ঠিকানা দিন';
-    }
-    
-    // Phone validation
-    if (profileData.phone && !/^\+?[\d\s-]+$/.test(profileData.phone)) {
-      newErrors.phone = 'সঠিক ফোন নম্বর দিন';
-    }
-    
-    // Password validation (if changing password)
-    if (profileData.currentPassword || profileData.newPassword || profileData.confirmPassword) {
-      if (!profileData.currentPassword) {
-        newErrors.currentPassword = 'বর্তমান পাসওয়ার্ড প্রয়োজন';
-      }
-      if (!profileData.newPassword) {
-        newErrors.newPassword = 'নতুন পাসওয়ার্ড প্রয়োজন';
-      } else if (profileData.newPassword.length < 6) {
-        newErrors.newPassword = 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে';
-      }
-      if (profileData.newPassword !== profileData.confirmPassword) {
-        newErrors.confirmPassword = 'পাসওয়ার্ড মিলছে না';
-      }
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    setPicture({ file, preview: null });
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPicture((prev) => (prev?.file === file ? { file, preview: reader.result } : prev));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSave = async () => {
-    if (!validateForm()) {
-      setSnackbar({
-        open: true,
-        message: 'অনুগ্রহ করে ফর্মের ত্রুটি ঠিক করুন',
-        severity: 'error'
-      });
+    if (addressChanged && !form.addressLine1.trim()) {
+      setLineError('ঠিকানা লিখুন');
       return;
     }
-
     setSaving(true);
-    try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // In real app, save to backend
-      console.log('Saving profile:', profileData);
-      
-      setSnackbar({
-        open: true,
-        message: 'প্রোফাইল সফলভাবে সংরক্ষণ করা হয়েছে',
-        severity: 'success'
-      });
-      
-      // Clear password fields after successful save
-      if (profileData.currentPassword) {
-        setProfileData(prev => ({
-          ...prev,
-          currentPassword: '',
-          newPassword: '',
-          confirmPassword: ''
-        }));
+    const done = [];
+    const failed = [];
+
+    if (picture) {
+      try {
+        const avatar = await api.uploadAvatar(picture.file);
+        setMe((prev) => ({ ...prev, avatar }));
+        setPicture(null);
+        done.push('প্রোফাইল ছবি');
+      } catch (error) {
+        failed.push(`ছবি সংরক্ষণ হয়নি: ${error.message}`);
       }
-    } catch (error) {
-      setSnackbar({
-        open: true,
-        message: 'প্রোফাইল সংরক্ষণ করতে সমস্যা হয়েছে',
-        severity: 'error'
-      });
-    } finally {
-      setSaving(false);
     }
+
+    if (addressChanged) {
+      try {
+        const address = await api.saveAddress(addressId, form);
+        setAddressId(address.id);
+        setSaved(addressToForm(address));
+        setForm(addressToForm(address));
+        done.push('ঠিকানা');
+      } catch (error) {
+        failed.push(`ঠিকানা সংরক্ষণ হয়নি: ${error.message}`);
+      }
+    }
+
+    const success = done.length ? `${done.join(' ও ')} সংরক্ষণ হয়েছে` : '';
+    notify([...failed, success].filter(Boolean).join('। '), failed.length ? 'error' : 'success');
+    setSaving(false);
   };
 
   const handleReset = () => {
     if (window.confirm('আপনি কি নিশ্চিত যে আপনি সমস্ত পরিবর্তন বাতিল করতে চান?')) {
-      // Reset to default values (in real app, fetch from API)
-      setProfileData({
-        firstName: 'আব্দুল',
-        lastName: 'করিম',
-        displayName: 'আব্দুল করিম',
-        email: 'abdul.karim@example.com',
-        phone: '+880 1712-345678',
-        mobile: '+880 1712-345678',
-        address: 'ধানমন্ডি, ঢাকা',
-        city: 'ঢাকা',
-        state: 'ঢাকা বিভাগ',
-        postalCode: '1205',
-        country: 'বাংলাদেশ',
-        profilePicture: null,
-        designation: 'ম্যানেজার',
-        department: 'বিক্রয়',
-        company: 'হাবিব ট্রেডার্স',
-        bio: 'আমি একজন অভিজ্ঞ ব্যবসায়ী এবং ম্যানেজার।',
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: '',
-      });
-      setErrors({});
-      setSnackbar({
-        open: true,
-        message: 'ফর্ম রিসেট করা হয়েছে',
-        severity: 'info'
-      });
+      setForm(saved);
+      setPicture(null);
+      setLineError('');
+      notify('ফর্ম রিসেট করা হয়েছে', 'info');
     }
   };
+
+  if (loadError) {
+    return (
+      <Alert
+        severity="error"
+        action={<Button color="inherit" onClick={load}>আবার চেষ্টা করুন</Button>}
+      >
+        প্রোফাইল লোড করা যায়নি: {loadError}
+      </Alert>
+    );
+  }
+
+  if (!me) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  const displayName = [me.firstName, me.lastName].filter(Boolean).join(' ');
+  const addressLocked = Boolean(addressLoadError) || saving;
 
   return (
     <Box>
@@ -217,6 +201,7 @@ const ProfileSettingsPage = () => {
             variant="outlined"
             startIcon={<RefreshIcon />}
             onClick={handleReset}
+            disabled={!changed || saving}
           >
             রিসেট করুন
           </Button>
@@ -224,13 +209,7 @@ const ProfileSettingsPage = () => {
             variant="contained"
             startIcon={<SaveIcon />}
             onClick={handleSave}
-            disabled={saving}
-            sx={{
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #5568d3 0%, #6a4190 100%)',
-              },
-            }}
+            disabled={!changed || saving}
           >
             {saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
           </Button>
@@ -243,46 +222,46 @@ const ProfileSettingsPage = () => {
           <Card>
             <CardContent sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', p: 3 }}>
               <Avatar
-                src={profileData.profilePicture}
-                sx={{
-                  width: 120,
-                  height: 120,
-                  mb: 2,
-                  bgcolor: 'primary.main',
-                  fontSize: '3rem'
+                src={picture?.preview || me.avatar || undefined}
+                imgProps={{
+                  crossOrigin: picture ? undefined : avatarCrossOrigin(me.avatar, getAuthApiBaseUrl()),
                 }}
+                sx={{ width: 120, height: 120, mb: 2, bgcolor: 'primary.main' }}
               >
-                {!profileData.profilePicture && (
-                  <PersonIcon sx={{ fontSize: 60 }} />
-                )}
+                <PersonIcon sx={{ fontSize: 60 }} />
               </Avatar>
-              
+
               <input
-                accept="image/*"
+                accept=".jpg,.jpeg,.png,.webp,.heic"
                 style={{ display: 'none' }}
                 id="profile-picture-upload"
+                data-testid="avatar-input"
                 type="file"
-                onChange={handleProfilePictureChange}
+                disabled={saving}
+                onChange={handlePicture}
               />
               <label htmlFor="profile-picture-upload">
                 <Button
                   variant="outlined"
                   component="span"
                   startIcon={<PhotoCameraIcon />}
+                  disabled={saving}
                   sx={{ mb: 2 }}
                 >
                   ছবি পরিবর্তন করুন
                 </Button>
               </label>
-              
+              {picture && (
+                <Typography variant="caption" color="text.secondary" sx={{ mb: 1 }}>
+                  {picture.file.name} — “সংরক্ষণ করুন” চাপলে আপলোড হবে
+                </Typography>
+              )}
+
               <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-                {profileData.displayName}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                {profileData.designation}
+                {displayName}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {profileData.email}
+                {me.email}
               </Typography>
             </CardContent>
           </Card>
@@ -292,118 +271,32 @@ const ProfileSettingsPage = () => {
         <Grid item xs={12} md={8}>
           <Card>
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-                <PersonIcon color="primary" />
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  ব্যক্তিগত তথ্য
-                </Typography>
-              </Box>
-              
+              <SectionTitle icon={<PersonIcon color="primary" />}>ব্যক্তিগত তথ্য</SectionTitle>
+              <Alert severity="info" sx={{ mb: 2 }}>
+                নাম, ইমেইল ও ফোন নম্বর আপনার গ্রামীণ অ্যাকাউন্টের তথ্য। এখান থেকে এখনো পরিবর্তন করা যায় না।
+              </Alert>
+
               <Grid container spacing={2}>
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="প্রথম নাম"
-                    fullWidth
-                    value={profileData.firstName}
-                    onChange={(e) => handleChange('firstName', e.target.value)}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
+                  <AccountField label="প্রথম নাম" value={me.firstName} icon={<PersonIcon />} />
                 </Grid>
-                
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="শেষ নাম"
-                    fullWidth
-                    value={profileData.lastName}
-                    onChange={(e) => handleChange('lastName', e.target.value)}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
+                  <AccountField label="শেষ নাম" value={me.lastName} icon={<PersonIcon />} />
                 </Grid>
-                
                 <Grid item xs={12}>
-                  <TextField
-                    label="প্রদর্শিত নাম"
-                    fullWidth
-                    value={profileData.displayName}
-                    onChange={(e) => handleChange('displayName', e.target.value)}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
+                  <AccountField label="প্রদর্শিত নাম" value={displayName} icon={<PersonIcon />} />
                 </Grid>
-                
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="ইমেইল"
-                    fullWidth
-                    type="email"
-                    value={profileData.email}
-                    onChange={(e) => handleChange('email', e.target.value)}
-                    error={!!errors.email}
-                    helperText={errors.email}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <EmailIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
+                  <AccountField label="ইমেইল" value={me.email} icon={<EmailIcon />} />
                 </Grid>
-                
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="ফোন নম্বর"
-                    fullWidth
-                    value={profileData.phone}
-                    onChange={(e) => handleChange('phone', e.target.value)}
-                    error={!!errors.phone}
-                    helperText={errors.phone}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PhoneIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
+                  <AccountField label="ফোন নম্বর" value={me.phone} icon={<PhoneIcon />} />
                 </Grid>
-                
                 <Grid item xs={12}>
-                  <TextField
-                    label="পদবী"
-                    fullWidth
-                    value={profileData.designation}
-                    onChange={(e) => handleChange('designation', e.target.value)}
-                  />
+                  <UnsavedField label="পদবী" />
                 </Grid>
-                
                 <Grid item xs={12}>
-                  <TextField
-                    label="বিবরণ"
-                    fullWidth
-                    multiline
-                    rows={3}
-                    value={profileData.bio}
-                    onChange={(e) => handleChange('bio', e.target.value)}
-                    placeholder="আপনার নিজের সম্পর্কে কিছু লিখুন..."
-                  />
+                  <UnsavedField label="বিবরণ" multiline rows={3} />
                 </Grid>
               </Grid>
             </CardContent>
@@ -414,13 +307,17 @@ const ProfileSettingsPage = () => {
         <Grid item xs={12}>
           <Card>
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-                <LocationIcon color="primary" />
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  ঠিকানা তথ্য
-                </Typography>
-              </Box>
-              
+              <SectionTitle icon={<LocationIcon color="primary" />}>ঠিকানা তথ্য</SectionTitle>
+              {addressLoadError && (
+                <Alert
+                  severity="error"
+                  sx={{ mb: 2 }}
+                  action={<Button color="inherit" onClick={load}>আবার চেষ্টা করুন</Button>}
+                >
+                  ঠিকানা লোড করা যায়নি: {addressLoadError}
+                </Alert>
+              )}
+
               <Grid container spacing={2}>
                 <Grid item xs={12}>
                   <TextField
@@ -428,51 +325,41 @@ const ProfileSettingsPage = () => {
                     fullWidth
                     multiline
                     rows={2}
-                    value={profileData.address}
-                    onChange={(e) => handleChange('address', e.target.value)}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <LocationIcon />
-                        </InputAdornment>
-                      ),
-                    }}
+                    value={form.addressLine1}
+                    onChange={handleAddress('addressLine1')}
+                    disabled={addressLocked}
+                    error={!!lineError}
+                    helperText={lineError}
+                    InputProps={adornment(<LocationIcon />)}
                   />
                 </Grid>
-                
                 <Grid item xs={12} sm={6} md={3}>
                   <TextField
-                    label="শহর"
+                    label="এলাকা / শহর"
                     fullWidth
-                    value={profileData.city}
-                    onChange={(e) => handleChange('city', e.target.value)}
+                    value={form.addressLine2}
+                    onChange={handleAddress('addressLine2')}
+                    disabled={addressLocked}
                   />
                 </Grid>
-                
                 <Grid item xs={12} sm={6} md={3}>
-                  <TextField
-                    label="বিভাগ/রাজ্য"
-                    fullWidth
-                    value={profileData.state}
-                    onChange={(e) => handleChange('state', e.target.value)}
-                  />
+                  <UnsavedField label="বিভাগ/রাজ্য" />
                 </Grid>
-                
                 <Grid item xs={12} sm={6} md={3}>
                   <TextField
                     label="পোস্টাল কোড"
                     fullWidth
-                    value={profileData.postalCode}
-                    onChange={(e) => handleChange('postalCode', e.target.value)}
+                    value={form.postalCode}
+                    onChange={handleAddress('postalCode')}
+                    disabled={addressLocked}
                   />
                 </Grid>
-                
                 <Grid item xs={12} sm={6} md={3}>
                   <TextField
                     label="দেশ"
                     fullWidth
-                    value={profileData.country}
-                    onChange={(e) => handleChange('country', e.target.value)}
+                    value={COUNTRY_NAMES[form.country] || form.country}
+                    InputProps={{ readOnly: true }}
                   />
                 </Grid>
               </Grid>
@@ -484,30 +371,18 @@ const ProfileSettingsPage = () => {
         <Grid item xs={12} md={6}>
           <Card>
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-                <PersonIcon color="primary" />
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  কোম্পানি তথ্য
-                </Typography>
-              </Box>
-              
+              <SectionTitle icon={<PersonIcon color="primary" />}>কোম্পানি তথ্য</SectionTitle>
               <Grid container spacing={2}>
                 <Grid item xs={12}>
-                  <TextField
-                    label="কোম্পানি/প্রতিষ্ঠানের নাম"
-                    fullWidth
-                    value={profileData.company}
-                    onChange={(e) => handleChange('company', e.target.value)}
-                  />
+                  <UnsavedField label="কোম্পানি/প্রতিষ্ঠানের নাম" />
                 </Grid>
-                
                 <Grid item xs={12}>
-                  <TextField
-                    label="ডিপার্টমেন্ট"
-                    fullWidth
-                    value={profileData.department}
-                    onChange={(e) => handleChange('department', e.target.value)}
-                  />
+                  <UnsavedField label="ডিপার্টমেন্ট" />
+                </Grid>
+                <Grid item xs={12}>
+                  <Button component={Link} to="/business/dashboard/settings/business">
+                    ব্যবসার তথ্য পরিবর্তন করুন
+                  </Button>
                 </Grid>
               </Grid>
             </CardContent>
@@ -518,75 +393,10 @@ const ProfileSettingsPage = () => {
         <Grid item xs={12} md={6}>
           <Card>
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-                <LockIcon color="primary" />
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  পাসওয়ার্ড পরিবর্তন
-                </Typography>
-              </Box>
-              
-              <Alert severity="info" sx={{ mb: 2 }}>
-                পাসওয়ার্ড পরিবর্তন করতে নিচের ক্ষেত্রগুলি পূরণ করুন
+              <SectionTitle icon={<LockIcon color="primary" />}>পাসওয়ার্ড পরিবর্তন</SectionTitle>
+              <Alert severity="info">
+                পাসওয়ার্ড এখান থেকে এখনো পরিবর্তন করা যায় না।
               </Alert>
-              
-              <Grid container spacing={2}>
-                <Grid item xs={12}>
-                  <TextField
-                    label="বর্তমান পাসওয়ার্ড"
-                    fullWidth
-                    type="password"
-                    value={profileData.currentPassword}
-                    onChange={(e) => handleChange('currentPassword', e.target.value)}
-                    error={!!errors.currentPassword}
-                    helperText={errors.currentPassword}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <LockIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-                
-                <Grid item xs={12}>
-                  <TextField
-                    label="নতুন পাসওয়ার্ড"
-                    fullWidth
-                    type="password"
-                    value={profileData.newPassword}
-                    onChange={(e) => handleChange('newPassword', e.target.value)}
-                    error={!!errors.newPassword}
-                    helperText={errors.newPassword}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <LockIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-                
-                <Grid item xs={12}>
-                  <TextField
-                    label="পাসওয়ার্ড নিশ্চিত করুন"
-                    fullWidth
-                    type="password"
-                    value={profileData.confirmPassword}
-                    onChange={(e) => handleChange('confirmPassword', e.target.value)}
-                    error={!!errors.confirmPassword}
-                    helperText={errors.confirmPassword}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <LockIcon />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-              </Grid>
             </CardContent>
           </Card>
         </Grid>
@@ -608,4 +418,3 @@ const ProfileSettingsPage = () => {
 };
 
 export default ProfileSettingsPage;
-

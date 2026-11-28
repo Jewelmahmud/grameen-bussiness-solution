@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: business-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: business-backend/package-lock.json
+      - run: npm ci
+      - run: npm test -- --ci
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: business-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: business-frontend/package-lock.json
+      - run: npm ci
+      # CI=false so existing lint warnings do not fail the build; tighten in S1
+      - run: npm run build
+        env:
+          CI: 'false'
+
+  pos:
+    name: POS desktop build
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: business-pos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore GrameenPOS.csproj
+      - run: dotnet build GrameenPOS.csproj --configuration Release --no-restore

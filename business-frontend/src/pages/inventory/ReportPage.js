@@ -29,7 +29,9 @@ import {
   FormControl,
   InputLabel,
   Select,
-  Divider
+  Divider,
+  Tabs,
+  Tab
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -46,8 +48,13 @@ import {
   TableChart as TableIcon,
   Assessment as AssessmentIcon
 } from '@mui/icons-material';
+import { reportApi } from '../../services/ErpApiService';
+import VatSummaryTab from '../../vat/VatSummaryTab';
+import TdsTab from '../../vat/TdsTab';
+import ProfitabilityBranchTab from '../../reports/ProfitabilityBranchTab';
 
 const ReportPage = () => {
+  const [activeTab, setActiveTab] = useState(0);
   const [reports, setReports] = useState([]);
   const [filteredReports, setFilteredReports] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -61,117 +68,70 @@ const ReportPage = () => {
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
 
-  // Mock reports data
   useEffect(() => {
-    const mockReports = [
-      {
-        id: 1,
-        reportNumber: 'RPT-2024-001',
-        name: 'মাসিক বিক্রয় রিপোর্ট',
-        type: 'sales',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        totalSales: 1250000,
-        totalOrders: 1250,
-        status: 'completed',
-        format: 'pdf'
-      },
-      {
-        id: 2,
-        reportNumber: 'RPT-2024-002',
-        name: 'স্টক রিপোর্ট',
-        type: 'inventory',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        totalProducts: 1250,
-        lowStockItems: 45,
-        status: 'completed',
-        format: 'excel'
-      },
-      {
-        id: 3,
-        reportNumber: 'RPT-2024-003',
-        name: 'আর্থিক রিপোর্ট',
-        type: 'financial',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        totalRevenue: 1250000,
-        totalExpenses: 850000,
-        status: 'completed',
-        format: 'pdf'
-      },
-      {
-        id: 4,
-        reportNumber: 'RPT-2024-004',
-        name: 'গ্রাহক রিপোর্ট',
-        type: 'customer',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        totalCustomers: 850,
-        newCustomers: 45,
-        status: 'completed',
-        format: 'pdf'
-      },
-      {
-        id: 5,
-        reportNumber: 'RPT-2024-005',
-        name: 'ক্রয় রিপোর্ট',
-        type: 'purchase',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        totalPurchases: 950000,
-        totalOrders: 85,
-        status: 'completed',
-        format: 'excel'
-      },
-      {
-        id: 6,
-        reportNumber: 'RPT-2024-006',
-        name: 'পণ্য পারফরম্যান্স রিপোর্ট',
-        type: 'product',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        topProducts: 20,
-        totalRevenue: 1250000,
-        status: 'completed',
-        format: 'pdf'
-      },
-      {
-        id: 7,
-        reportNumber: 'RPT-2024-007',
-        name: 'বেতন রিপোর্ট',
-        type: 'payroll',
-        period: 'জানুয়ারি ২০২৪',
-        generatedDate: '2024-02-01',
-        generatedBy: 'আব্দুল করিম',
-        totalEmployees: 8,
-        totalSalary: 200000,
-        status: 'completed',
-        format: 'pdf'
-      },
-      {
-        id: 8,
-        reportNumber: 'RPT-2024-008',
-        name: 'সাপ্তাহিক বিক্রয় রিপোর্ট',
-        type: 'sales',
-        period: 'সপ্তাহ ১, জানুয়ারি ২০২৪',
-        generatedDate: '2024-01-08',
-        generatedBy: 'আব্দুল করিম',
-        totalSales: 320000,
-        totalOrders: 320,
-        status: 'completed',
-        format: 'pdf'
+    const today = new Date().toISOString().slice(0, 10);
+    const firstOfMonth = today.slice(0, 7) + '-01';
+
+    const buildReports = async () => {
+      try {
+        const [plData, invData, salesData] = await Promise.all([
+          reportApi.getProfitAndLoss(firstOfMonth, today).catch(() => null),
+          reportApi.getInventoryValuation().catch(() => null),
+          reportApi.getSalesReport(firstOfMonth, today).catch(() => null),
+        ]);
+
+        const live = [];
+        if (plData) live.push({
+          id: 'pl-current',
+          reportNumber: 'RPT-PL-CURRENT',
+          name: 'লাভ-লোকসান বিবৃতি',
+          type: 'financial',
+          period: `${firstOfMonth} – ${today}`,
+          generatedDate: today,
+          generatedBy: 'সিস্টেম',
+          totalRevenue: plData.revenue?.total || 0,
+          totalExpenses: plData.expenses?.total || 0,
+          netProfit: plData.net_profit || 0,
+          status: 'completed',
+          format: 'pdf',
+          raw: plData,
+        });
+        if (invData) live.push({
+          id: 'inv-current',
+          reportNumber: 'RPT-INV-CURRENT',
+          name: 'স্টক মূল্যায়ন রিপোর্ট',
+          type: 'inventory',
+          period: today,
+          generatedDate: today,
+          generatedBy: 'সিস্টেম',
+          totalProducts: invData.product_count || 0,
+          totalValue: invData.total_value || 0,
+          status: 'completed',
+          format: 'excel',
+          raw: invData,
+        });
+        if (salesData) live.push({
+          id: 'sales-current',
+          reportNumber: 'RPT-SALES-CURRENT',
+          name: 'মাসিক বিক্রয় রিপোর্ট',
+          type: 'sales',
+          period: `${firstOfMonth} – ${today}`,
+          generatedDate: today,
+          generatedBy: 'সিস্টেম',
+          totalSales: (salesData.time_series || []).reduce((s, r) => s + Number(r.revenue || 0), 0),
+          totalOrders: (salesData.time_series || []).reduce((s, r) => s + (r.order_count || 0), 0),
+          status: 'completed',
+          format: 'pdf',
+          raw: salesData,
+        });
+
+        setReports(live);
+        setFilteredReports(live);
+      } catch (err) {
+        console.error('Report load error:', err);
       }
-    ];
-    
-    setReports(mockReports);
-    setFilteredReports(mockReports);
+    };
+    buildReports();
   }, []);
 
   // Filter reports based on search and filters
@@ -328,6 +288,28 @@ const ReportPage = () => {
           নতুন রিপোর্ট তৈরি করুন
         </Button>
       </Box>
+
+      <Tabs
+        value={activeTab}
+        onChange={(_, v) => setActiveTab(v)}
+        variant="scrollable"
+        scrollButtons="auto"
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab label="সাধারণ রিপোর্ট" />
+        <Tab label="ভ্যাট ও মূসক (VAT)" />
+        <Tab label="উৎসে কর (TDS)" />
+        <Tab label="লাভজনকতা ও শাখা" />
+      </Tabs>
+
+      {activeTab === 1 ? (
+        <VatSummaryTab />
+      ) : activeTab === 2 ? (
+        <TdsTab />
+      ) : activeTab === 3 ? (
+        <ProfitabilityBranchTab />
+      ) : (
+        <>
 
       {/* Statistics Cards */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
@@ -959,6 +941,8 @@ const ReportPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+        </>
+      )}
     </Box>
   );
 };

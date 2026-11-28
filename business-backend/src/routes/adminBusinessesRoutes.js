@@ -105,7 +105,9 @@ router.post(
       tenant_uuid:                  { type: 'uuid',    required: true  },
       business_type_uuid:           { type: 'uuid',    required: true  },
       business_name:                { type: 'string',  required: true,  maxLength: 255 },
-      name:                         { type: 'string',  required: true,  maxLength: 255 },
+      // English / short name: business_name_en (setup page) or `name` (older callers); the model requires one.
+      business_name_en:             { type: 'string',  required: false, maxLength: 255 },
+      name:                         { type: 'string',  required: false, maxLength: 255 },
       code:                         { type: 'string',  required: false, maxLength: 50  },
       logo_url:                     { type: 'string',  required: false, maxLength: 500 },
       domain:                       { type: 'string',  required: false, maxLength: 100 },
@@ -147,6 +149,7 @@ router.put(
       tenant_uuid:                  { type: 'uuid',    required: false },
       business_type_uuid:           { type: 'uuid',    required: false },
       business_name:                { type: 'string',  required: false, maxLength: 255 },
+      business_name_en:             { type: 'string',  required: false, maxLength: 255 },
       name:                         { type: 'string',  required: false, maxLength: 255 },
       code:                         { type: 'string',  required: false, maxLength: 50  },
       logo_url:                     { type: 'string',  required: false, maxLength: 500 },

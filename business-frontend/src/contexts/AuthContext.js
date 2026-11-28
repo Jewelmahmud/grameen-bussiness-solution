@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import axios from 'axios';
 import { getApiBaseUrl } from '../config/api';
+import { resolveBusinessAfterLogin } from '../onboarding/onboarding';
 
 // Create auth context
 const AuthContext = createContext(null);
@@ -59,10 +60,15 @@ export const AuthProvider = ({ children }) => {
           localStorage.setItem('business_type_uuid', business_type_uuid);
         }
         
+        // Work out business + destination first: setting the user redirects away from /login at once
+        const redirectTo = await resolveBusinessAfterLogin({
+          user, tenantUuid: tenant_uuid, token: tokens.accessToken, apiBase: apiBaseUrl,
+        });
+
         // Update state
         setUser(user);
         
-        return { user, tokens, tenant_uuid, business_type_uuid };
+        return { user, tokens, tenant_uuid, business_type_uuid, redirectTo };
       } else {
         const errorMessage =
           response.data?.error?.message || response.data?.message || 'Login failed';

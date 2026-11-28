@@ -36,6 +36,42 @@ class TenantSettingsController {
   }
 
   /**
+   * GET /api/v1/tenant/settings (self-service, returns DEFAULT_SETTINGS if unset)
+   */
+  async getOwnOrDefaultSettings(req, res) {
+    try {
+      const { tenantUuid } = req.params;
+      const settings = await TenantSettingsModel.getByTenantUuid(tenantUuid);
+
+      if (!settings) {
+        return res.json({
+          success: true,
+          data: {
+            tenant_uuid: tenantUuid,
+            ...TenantSettingsModel.DEFAULT_SETTINGS,
+            is_default: true,
+          },
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: settings,
+      });
+    } catch (error) {
+      const status = error.statusCode || 500;
+      if (status < 500) {
+        return res.status(status).json({ success: false, message: error.message });
+      }
+      console.error('[TenantSettings] Get own settings error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: error.message || 'Failed to load tenant settings',
+      });
+    }
+  }
+
+  /**
    * PUT /api/v1/admin/tenants/:tenantUuid/settings
    */
   async upsertTenantSettings(req, res) {
@@ -47,10 +83,14 @@ class TenantSettingsController {
 
       return res.json({
         success: true,
-        message: 'Tenant settings saved successfully',
+        message: 'টেন্যান্ট সেটিংস সফলভাবে সংরক্ষণ করা হয়েছে',
         data: saved,
       });
     } catch (error) {
+      const status = error.statusCode || 500;
+      if (status < 500) {
+        return res.status(status).json({ success: false, message: error.message });
+      }
       console.error('[TenantSettings] Upsert tenant settings error:', error.message);
       return res.status(500).json({
         success: false,
