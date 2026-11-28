@@ -26,15 +26,17 @@ export const LANGUAGE_STORAGE_KEY = 'preferredLanguage';
 
 // Auto-load every JSON file under ./<lang>/<namespace>.json
 const resources = {};
-if (typeof require.context === 'function') {
+try {
+  // Call it outright. Webpack replaces the call at build time; testing for it
+  // first (`typeof require.context`) breaks the production build under CI=true.
   const context = require.context('./', true, /^\.\/(bn|en)\/[\w-]+\.json$/);
   context.keys().forEach((key) => {
     const [, lang, ns] = key.match(/^\.\/(bn|en)\/([\w-]+)\.json$/);
     resources[lang] = resources[lang] || {};
     resources[lang][ns] = context(key);
   });
-} else {
-  // Jest / Node fallback when webpack require.context is unavailable
+} catch (e) {
+  // Jest has no require.context, so the files are listed by hand.
   resources.bn = {
     common: require('./bn/common.json'),
     landing: require('./bn/landing.json'),
