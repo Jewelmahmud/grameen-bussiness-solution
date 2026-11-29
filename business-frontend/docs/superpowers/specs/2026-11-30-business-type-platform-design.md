@@ -14,14 +14,14 @@ Marks used below: **(owner)** the owner said or approved it; **(planner)** the p
 | Phase 1 task plan: `../plans/2026-11-30-phase1-business-type-menu.md` | Plan accepted (owner). **Not started.** How to run it (in one session, or with subagents) not chosen; one session recommended |
 | Phases 2 to 10 | No detailed design or task plan yet |
 | Code and database | Untouched by this plan |
-| Git | These documents, Daraz phase 1 and the POS camera scanner are committed on branch `feature/daraz-pos-scanner-business-plan`, not merged into `main`, not pushed |
+| Git | These documents, Daraz phase 1 and the POS camera scanner are merged into local `main` (2026-11-30), not pushed |
 
 **Next action:** run the Phase 1 task plan, after the owner says how.
 
 **Before running anything:**
 - Read `docs/agent-worklog.md`; other Claude and Gemini sessions work in this repository.
-- Start from `feature/daraz-pos-scanner-business-plan` (or `main` once it is merged): Daraz phase 1 changed
-  `packs.js`, `entitlements.js` and `InventoryDashboard.js`, which Phase 1 also edits.
+- Start from `main`: Daraz phase 1 changed `packs.js`, `entitlements.js` and `InventoryDashboard.js`, which
+  Phase 1 also edits.
 - Local database `dokan_db` had migrations up to 034 applied. Applying 035-040 and the taxonomy seed needs the
   owner's yes, with a backup first.
 - No commits unless the owner asks. Test first, with the database mocked (`.env` points to a live one).
@@ -139,7 +139,7 @@ Order: 0 alongside everything; 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8; 9 af
 alongside 6 to 8); 10 after 9. Phase 6 needs 2a. Phase 7 needs 5 and 6. Phase 8 needs 5.
 
 ### Phase 0: Housekeeping (owner actions)
-- Merge `feature/daraz-pos-scanner-business-plan` into `main`.
+- Push `main` when ready; check first what a push deploys.
 - Start the Daraz developer registration and Meta business verification and app setup. Both depend on outside
   review, so waiting until phases 7 and 8 would stall them.
 
