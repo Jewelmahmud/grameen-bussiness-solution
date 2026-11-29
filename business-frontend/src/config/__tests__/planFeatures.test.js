@@ -100,6 +100,11 @@ describe('lockedFeatures', () => {
     MENU_FEATURES.forEach((f) => expect(FEATURE_LABELS[f]).toBeTruthy());
   });
 
+  it('names Daraz but does not advertise it as a menu feature before go-live', () => {
+    expect(FEATURE_LABELS.daraz).toBe('Daraz বিক্রয়');
+    expect(MENU_FEATURES).not.toContain('daraz');
+  });
+
   it('filterEnabledFeatures hides features whose module is switched off', () => {
     const enabled = new Set(['inventory', 'sales', 'purchase']);
     const isOn = (mod) => enabled.has(mod);

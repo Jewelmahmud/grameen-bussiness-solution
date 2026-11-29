@@ -64,7 +64,7 @@ const DEFAULT_PRESENTATION = { color: '#607d8b', cta: 'প্ল্যান ন
 const FREE_FEATURES = ['marketplace'];
 const DOKANDAR_FEATURES = [
   ...FREE_FEATURES, 'pos', 'inventory', 'sales', 'purchasing', 'customers', 'khata', 'reports', 'sms',
-  'promotions', 'restaurant', 'precious_metals', 'appointments', 'recurring_billing',
+  'promotions', 'restaurant', 'precious_metals', 'appointments', 'recurring_billing', 'daraz',
 ];
 const BYABSHAYI_FEATURES = [
   ...DOKANDAR_FEATURES, 'accounting', 'multi_branch', 'warehouses', 'batch_expiry', 'serial_warranty',

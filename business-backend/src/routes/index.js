@@ -199,6 +199,9 @@ router.use('/hr', requireFeature('hr'), requirePermission('hr'), hrRoutes);
 // Logistics (delivery orders, Steadfast + Pathao courier integrations)
 router.use('/logistics', requireFeature('courier'), requirePermission('logistics'), logisticsRoutes);
 
+// Daraz marketplace connection (owner only; the plan gate is per route, see darazRoutes)
+router.use('/daraz', require('./darazRoutes'));
+
 // Notifications (FCM push, device tokens, notification inbox)
 router.use('/notifications', notificationRoutes);
 

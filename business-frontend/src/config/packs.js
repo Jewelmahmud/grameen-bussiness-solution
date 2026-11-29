@@ -6,7 +6,7 @@
 
 export const CORE_FEATURES = Object.freeze([
   'marketplace', 'inventory', 'sales', 'purchasing', 'customers', 'khata', 'reports',
-  'accounting', 'multi_branch', 'sms', 'custom_receipt',
+  'accounting', 'multi_branch', 'sms', 'custom_receipt', 'daraz',
 ]);
 
 export const PACK_FEATURES = Object.freeze({

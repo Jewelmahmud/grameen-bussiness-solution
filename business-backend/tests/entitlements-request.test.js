@@ -72,7 +72,7 @@ describe('GET /me/entitlements answers per business', () => {
     plan = null;
     const res = await entitlementsOf('b1');
     expect(res.body.data.legacy).toBe(true);
-    expect(res.body.data.features.length).toBe(25);
+    expect(res.body.data.features.length).toBe(26);
     expect(BusinessIndustryModel.forRequest).not.toHaveBeenCalled();
   });
 });

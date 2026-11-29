@@ -13,6 +13,12 @@ describe('plans', () => {
     expect(FALLBACK_PLANS.find((p) => p.id === 'dokandar')).toMatchObject({ monthly: 499, annual: 4990 });
   });
 
+  it('offers Daraz selling on paid plans only', () => {
+    const featuresOf = (id) => FALLBACK_PLANS.find((p) => p.id === id).planFeatures;
+    ['dokandar', 'byabshayi', 'enterprise'].forEach((id) => expect(featuresOf(id)).toContain('daraz'));
+    expect(featuresOf('vendor_free')).not.toContain('daraz');
+  });
+
   it.each([
     ['free_starter', 'vendor_free'],
     ['standard_dokan', 'dokandar'],

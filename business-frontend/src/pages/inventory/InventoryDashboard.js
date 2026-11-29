@@ -139,6 +139,8 @@ import { getWebsiteLanguage } from '../../industry/industryData';
 import StaffPage from '../../staff/StaffPage';
 import ApprovalsPage from '../../approvals/ApprovalsPage';
 import MarketplaceListingsPage from '../../marketplace/MarketplaceListingsPage';
+import DarazPage from '../../daraz/DarazPage';
+import DarazCallbackPage from '../../daraz/DarazCallbackPage';
 import { filterMenuByMember } from '../../staff/staffData';
 import LockIcon from '@mui/icons-material/Lock';
 import PlanGate from '../../plan/PlanGate';
@@ -373,6 +375,13 @@ const InventoryDashboard = () => {
         { text: 'Grameen Bazaar তালিকা', icon: <StorefrontIcon />, path: '/business/dashboard/marketplace', moduleId: 'inventory', feature: 'marketplace' },
         { text: t.stock, icon: <WarehouseIcon />, path: '/business/dashboard/stock', moduleId: 'inventory', feature: 'inventory' },
         { text: t.batchExpiry, icon: <BatchExpiryIcon />, path: '/business/dashboard/batch-expiry', moduleId: 'inventory', feature: 'batch_expiry' }
+      );
+    }
+
+    // Daraz, listed only where the integration is switched on
+    if (process.env.REACT_APP_DARAZ_ENABLED === 'true') {
+      items.push(
+        { text: 'Daraz বিক্রয়', icon: <StorefrontIcon />, path: '/business/dashboard/daraz', moduleId: null, feature: 'daraz' }
       );
     }
 
@@ -1595,6 +1604,9 @@ const InventoryDashboard = () => {
                     </ModuleProtectedRoute>
                   } 
                 />
+                {/* No PlanGate: without the plan the page still lets the vendor disconnect */}
+                <Route path="/daraz" element={<DarazPage />} />
+                <Route path="/daraz/callback" element={<PlanGate feature="daraz"><DarazCallbackPage /></PlanGate>} />
                 <Route 
                   path="/products/categories" 
                   element={

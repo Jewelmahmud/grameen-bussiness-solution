@@ -42,7 +42,7 @@ async function dropDomainSchemas() {
   const schemas = [
     'core', 'business', 'catalog', 'marketplace', 'inventory',
     'sales', 'delivery', 'purchasing', 'warranty', 'finance',
-    'hr', 'payroll', 'reports', 'reporting', 'notification', 'integration',
+    'hr', 'payroll', 'reports', 'reporting', 'notification', 'integration', 'daraz',
   ];
   const client = await pool.connect();
   try {

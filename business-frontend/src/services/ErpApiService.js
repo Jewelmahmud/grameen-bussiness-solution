@@ -1401,6 +1401,16 @@ export const onlineChannelApi = {
   assignCourier: (orderUuid, data) => axios.patch(`${BASE()}/online-channel/orders/${orderUuid}/courier`, data, { headers: getHeaders() }).then(extractData),
 };
 
+// ── Daraz marketplace connection (paid plans, owner only) ────────────────────
+
+export const darazApi = {
+  getStatus: () => axios.get(`${BASE()}/daraz/status`, { headers: getHeaders() }).then(extractData),
+  connectStart: (termsVersion) => axios.post(`${BASE()}/daraz/connect/start`, { terms_version: termsVersion }, { headers: getHeaders() }).then(extractData),
+  connectComplete: (code, state) => axios.post(`${BASE()}/daraz/connect/complete`, { code, state }, { headers: getHeaders() }).then(extractData),
+  updateSettings: ({ warehouse_uuid, stock_buffer }) => axios.patch(`${BASE()}/daraz/settings`, { warehouse_uuid, stock_buffer }, { headers: getHeaders() }).then(extractData),
+  disconnect: () => axios.delete(`${BASE()}/daraz/connection`, { headers: getHeaders() }).then(extractData),
+};
+
 // ── Grameen Bazaar Marketplace Seller (Phase 8 S8) ───────────────────────────
 
 export const marketplaceSellerApi = {

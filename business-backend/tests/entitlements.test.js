@@ -68,4 +68,16 @@ describe('entitlements', () => {
     expect(withinLimit(e, 'products', 100)).toBe(false);
     expect(withinLimit(e, 'pos_terminals', 0)).toBe(false);
   });
+
+  it('daraz comes with a paid plan in every industry, and stops when the plan expires', () => {
+    const paid = { code: 'dokandar', features: ['marketplace', 'daraz'], limits: {}, subscription_amount: 499,
+      subscription_status: 'active', subscription_end_date: '2099-01-01' };
+    expect(hasFeature(entitlementsFromPlan(paid), 'daraz')).toBe(true);
+    expect(hasFeature(entitlementsFromPlan(paid, { featureMode: 'packs', subIndustryId: 'x', packIds: [] }), 'daraz')).toBe(true);
+    expect(hasFeature(entitlementsFromPlan({ ...paid, subscription_status: 'expired', subscription_end_date: '2000-01-01' }), 'daraz')).toBe(false);
+  });
+
+  it('daraz is not part of the free vendor plan', () => {
+    expect(hasFeature(entitlementsFromPlan(VENDOR_FREE), 'daraz')).toBe(false);
+  });
 });

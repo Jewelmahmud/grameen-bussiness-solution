@@ -33,6 +33,7 @@ const FEATURES = Object.freeze([
   'recurring_billing', // Recurring plans, subscriptions & invoices
   'custom_receipt',
   'sms',
+  'daraz', // Sell on Daraz from the ERP (paid plans)
 ]);
 
 const LIMITS = Object.freeze(['products', 'users', 'businesses', 'warehouses', 'pos_terminals', 'sms_per_month']);

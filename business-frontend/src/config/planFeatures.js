@@ -38,6 +38,7 @@ export const FEATURE_LABELS = Object.freeze({
   precious_metals: 'স্বর্ণ ও অলংকার',
   appointments: 'অ্যাপয়েন্টমেন্ট ও সিরিয়াল',
   recurring_billing: 'রিকারিং বিলিং',
+  daraz: 'Daraz বিক্রয়',
 });
 
 /** Features that have their own place in the ERP menu. */

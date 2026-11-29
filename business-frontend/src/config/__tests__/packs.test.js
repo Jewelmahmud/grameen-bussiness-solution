@@ -142,6 +142,13 @@ describe('industryAllows', () => {
     });
   });
 
+  it('keeps Daraz in every industry (core)', () => {
+    expect(CORE_FEATURES).toContain('daraz');
+    [PHARMACY, MOBILE_SHOP, GROCERY, RESTAURANT].forEach((business) => {
+      expect(industryAllows(business, 'daraz')).toBe(true);
+    });
+  });
+
   it('enforces Mobile shop and Restaurant packs', () => {
     expect(industryAllows(MOBILE_SHOP, 'serial_warranty')).toBe(true);
     expect(industryAllows(MOBILE_SHOP, 'hr')).toBe(false);

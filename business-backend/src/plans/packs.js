@@ -10,7 +10,7 @@
 // marketplace is core so the free Grameen Vendor plan works in every industry.
 const CORE_FEATURES = Object.freeze([
   'marketplace', 'inventory', 'sales', 'purchasing', 'customers', 'khata', 'reports',
-  'accounting', 'multi_branch', 'sms', 'custom_receipt',
+  'accounting', 'multi_branch', 'sms', 'custom_receipt', 'daraz',
 ]);
 
 // Plan feature keys (src/plans/entitlements.js FEATURES) each pack adds.
