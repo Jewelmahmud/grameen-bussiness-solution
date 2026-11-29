@@ -36,6 +36,7 @@ import {
   Select,
   MenuItem,
   Badge,
+  Tooltip,
   alpha,
   useTheme
 } from '@mui/material';
@@ -53,7 +54,8 @@ import {
   LocalOffer as OfferIcon,
   Close as CloseIcon,
   Print as PrintIcon,
-  QrCode2 as BarcodeIcon
+  QrCode2 as BarcodeIcon,
+  QrCodeScanner as QrCodeScannerIcon
 } from '@mui/icons-material';
 import multiBankPOSService from '../../services/multiBankPOSService';
 import ProductThumb from '../../pos/ProductThumb';
@@ -68,6 +70,7 @@ import { buildReceiptData } from '../../pos/thermalReceipt';
 import ThermalReceiptDialog from '../../pos/ThermalReceiptDialog';
 import useInvoiceBusiness, { withShopDetails } from '../../sales/useInvoiceBusiness';
 import BarcodeLabelDialog from '../../pos/BarcodeLabelDialog';
+import BarcodeScannerDialog from '../../pos/BarcodeScannerDialog';
 import PosLoyaltyPanel from '../../pos/PosLoyaltyPanel';
 import SalespersonSelect from '../../sales/SalespersonSelect';
 import { useOptionalBusiness } from '../../business/BusinessContext';
@@ -171,6 +174,7 @@ const SalesPage = () => {
   const [lastReceipt, setLastReceipt] = useState(null);
   const [showReceiptDialog, setShowReceiptDialog] = useState(false);
   const [showBarcodeDialog, setShowBarcodeDialog] = useState(false);
+  const [showScannerDialog, setShowScannerDialog] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   useEffect(() => {
@@ -208,7 +212,8 @@ const SalesPage = () => {
     const withBarcode = products.filter(p => p.barcode);
     const product = withBarcode.find(p => p.barcode === trimmedBarcode) ||
                    withBarcode.find(p => p.barcode.includes(trimmedBarcode)) ||
-                   withBarcode.find(p => trimmedBarcode.includes(p.barcode));
+                   withBarcode.find(p => trimmedBarcode.includes(p.barcode)) ||
+                   products.find(p => p.sku && p.sku.toLowerCase() === trimmedBarcode.toLowerCase());
     
     if (product) {
       // Check stock availability
@@ -578,44 +583,67 @@ const SalesPage = () => {
               </Badge>
             </Box>
             
-            <TextField
-              fullWidth
-              placeholder="পণ্যের নাম বা বারকোড লিখুন..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon color="primary" />
-                  </InputAdornment>
-                ),
-                endAdornment: isScanning && (
-                  <InputAdornment position="end">
-                    <Chip 
-                      label="স্ক্যান হচ্ছে..." 
-                      size="small" 
-                      color="primary" 
-                      icon={<SearchIcon />}
-                      sx={{ animation: 'pulse 1.5s ease-in-out infinite' }}
-                    />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ 
-                mb: 2,
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
-                  backgroundColor: 'white',
-                  '&:hover': {
-                    boxShadow: theme.shadows[2],
-                  },
-                  '&.Mui-focused': {
-                    boxShadow: theme.shadows[4],
-                  },
-                }
-              }}
-              ref={searchInputRef}
-            />
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 2 }}>
+              <TextField
+                fullWidth
+                placeholder="পণ্যের নাম বা বারকোড লিখুন..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon color="primary" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: isScanning && (
+                    <InputAdornment position="end">
+                      <Chip 
+                        label="স্ক্যান হচ্ছে..." 
+                        size="small" 
+                        color="primary" 
+                        icon={<SearchIcon />}
+                        sx={{ animation: 'pulse 1.5s ease-in-out infinite' }}
+                      />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={{ 
+                  flex: 1,
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: 2,
+                    backgroundColor: 'white',
+                    '&:hover': {
+                      boxShadow: theme.shadows[2],
+                    },
+                    '&.Mui-focused': {
+                      boxShadow: theme.shadows[4],
+                    },
+                  }
+                }}
+                ref={searchInputRef}
+              />
+              <Tooltip title="বারকোড / QR কোড স্ক্যান করুন">
+                <IconButton
+                  color="primary"
+                  aria-label="বারকোড ও QR স্ক্যান করুন"
+                  data-testid="open-scanner-btn"
+                  onClick={() => setShowScannerDialog(true)}
+                  sx={{
+                    height: 56,
+                    width: 56,
+                    borderRadius: 2,
+                    border: `1px solid ${theme.palette.divider}`,
+                    backgroundColor: 'white',
+                    '&:hover': {
+                      backgroundColor: alpha(theme.palette.primary.main, 0.08),
+                      boxShadow: theme.shadows[2],
+                    },
+                  }}
+                >
+                  <QrCodeScannerIcon />
+                </IconButton>
+              </Tooltip>
+            </Box>
 
             {/* Barcode Scanner Status */}
             {isScanning && (
@@ -1293,6 +1321,13 @@ const SalesPage = () => {
           || ''
         }
         onClose={() => setShowBarcodeDialog(false)}
+      />
+
+      {/* Camera / manual barcode & QR scanner */}
+      <BarcodeScannerDialog
+        open={showScannerDialog}
+        onClose={() => setShowScannerDialog(false)}
+        onScan={handleBarcodeScanned}
       />
 
       {/* Snackbar for notifications */}
