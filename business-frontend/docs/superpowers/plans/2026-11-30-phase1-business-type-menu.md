@@ -16,7 +16,7 @@
 - Migrations are additive and repeatable (`IF NOT EXISTS`, no `DROP`, no data change). `schemas/sql/schema.sql` is not edited.
 - No database change (migrate, seed, script `--apply`) without the owner's yes. Before one: `pg_dump -Fc` backup outside the repo and `npm run db:counts`. Rolled-back real-schema checks are fine.
 - **No commits** unless the owner asks. Each task ends at a checkpoint instead.
-- Before starting: add a row to **Active** in `docs/agent-worklog.md`; do not edit files claimed by another Active row. The uncommitted Daraz changes in `packs.js`, `entitlements.js` and `InventoryDashboard.js` stay as they are.
+- Before starting: add a row to **Active** in `docs/agent-worklog.md`; do not edit files claimed by another Active row. Work on top of the Daraz changes to `packs.js`, `entitlements.js` and `InventoryDashboard.js` (branch `feature/daraz-pos-scanner-business-plan`, or `main` once merged).
 - Core code never names a business type or industry (ADR-010). Type differences live in the taxonomy JSON and `packs.js`.
 - `business-backend/src/plans/packs.js` and `src/config/packs.js` mirror each other.
 - User-facing text is Bangla, in the style of the neighbouring screen.

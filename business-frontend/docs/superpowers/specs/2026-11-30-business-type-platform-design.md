@@ -13,14 +13,15 @@ Marks used below: **(owner)** the owner said or approved it; **(planner)** the p
 | Dashboard groups: `2026-11-30-dashboard-groups.md` | Groups accepted, farm-serving shops confirmed (owner) |
 | Phase 1 task plan: `../plans/2026-11-30-phase1-business-type-menu.md` | Plan accepted (owner). **Not started.** How to run it (in one session, or with subagents) not chosen; one session recommended |
 | Phases 2 to 10 | No detailed design or task plan yet |
-| Code and database | Untouched by this plan. These documents are uncommitted |
+| Code and database | Untouched by this plan |
+| Git | These documents, Daraz phase 1 and the POS camera scanner are committed on branch `feature/daraz-pos-scanner-business-plan`, not merged into `main`, not pushed |
 
 **Next action:** run the Phase 1 task plan, after the owner says how.
 
 **Before running anything:**
 - Read `docs/agent-worklog.md`; other Claude and Gemini sessions work in this repository.
-- The Daraz phase 1 work and other changes are uncommitted and touch `packs.js`, `entitlements.js` and
-  `InventoryDashboard.js`. Keep them; ask the owner to commit first.
+- Start from `feature/daraz-pos-scanner-business-plan` (or `main` once it is merged): Daraz phase 1 changed
+  `packs.js`, `entitlements.js` and `InventoryDashboard.js`, which Phase 1 also edits.
 - Local database `dokan_db` had migrations up to 034 applied. Applying 035-040 and the taxonomy seed needs the
   owner's yes, with a backup first.
 - No commits unless the owner asks. Test first, with the database mocked (`.env` points to a live one).
@@ -73,7 +74,7 @@ hand-built dashboard for each of the 323 types, the AI business assistant
 | Units | Unit lists and conversion tables exist; sales and purchases do not convert (no buy by box, sell by strip). |
 | Type setup | One product form for all. Local database: 0 categories, 0 variants, 0 variation templates (no seed in the repo). |
 | Orders | `sales.orders` (channels `store, pos, website, grameenbazaar, mobile`) and a separate `channel.fcommerce_orders` with its own screen, free-text items and no stock effect. |
-| Publishing | Grameen Bazaar listing page with bulk update on the backend. Daraz: connection only (Daraz phase 1, uncommitted). |
+| Publishing | Grameen Bazaar listing page with bulk update on the backend. Daraz: connection only (Daraz phase 1, not verified against Daraz). |
 | Vendor website | Only the `is_personal_website_enabled` switch and an unused `products.is_online` column. |
 | Hardware shop | No such type in the taxonomy. The old "Hardware Store" type is mapped to supermarkets, marked uncertain. |
 
@@ -138,7 +139,7 @@ Order: 0 alongside everything; 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8; 9 af
 alongside 6 to 8); 10 after 9. Phase 6 needs 2a. Phase 7 needs 5 and 6. Phase 8 needs 5.
 
 ### Phase 0: Housekeeping (owner actions)
-- Commit the uncommitted Daraz and other work.
+- Merge `feature/daraz-pos-scanner-business-plan` into `main`.
 - Start the Daraz developer registration and Meta business verification and app setup. Both depend on outside
   review, so waiting until phases 7 and 8 would stall them.
 
