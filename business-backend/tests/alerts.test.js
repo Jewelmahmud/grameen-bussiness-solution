@@ -6,6 +6,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const rules = require('../src/notifications/alertRules');
 const AlertModel = require('../src/models/AlertModel');
 const ApprovalModel = require('../src/models/ApprovalModel');
@@ -16,6 +17,7 @@ const PurchasingModel = require('../src/models/PurchasingModel');
 const SupplierBillModel = require('../src/models/SupplierBillModel');
 const MemberModel = require('../src/models/MemberModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const { bearer, TENANT_A, USER_A, USER_B } = require('./helpers/auth');
@@ -123,7 +125,8 @@ describe('what the alerts say', () => {
 describe('GET /api/v1/alerts', () => {
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ);
     jest.spyOn(AlertModel, 'collect').mockResolvedValue({ total: 0, items: [], failed: [] });
   });

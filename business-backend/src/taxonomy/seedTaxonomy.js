@@ -111,7 +111,7 @@ function buildReview(legacyMap, taxonomy) {
     '',
     `Generated from \`business-backend/schemas/data/legacy-business-type-map.json\` (taxonomy ${legacyMap.taxonomy_version}). Do not edit by hand: change the JSON and run \`node scripts/generateMappingReview.js\` in \`business-backend\`.`,
     '',
-    `${rows.length} old types: ${count('exact')} exact, ${count('close')} close, ${uncertain.length} uncertain, ${fallback.length} fallback (General). Matching is by English name. Existing businesses keep their features whatever this table says; it decides the starting packs and modules of businesses created from now on.`,
+    `${rows.length} old types: ${count('exact')} exact, ${count('close')} close, ${uncertain.length} uncertain, ${fallback.length} fallback (General). Matching is by English name. It decides a business's packs and modules.`,
     '',
     `## Uncertain (${uncertain.length}): please decide`,
     '',

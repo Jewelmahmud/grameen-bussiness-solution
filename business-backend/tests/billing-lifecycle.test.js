@@ -427,7 +427,7 @@ describe('Credit deduction during payment & upgrade', () => {
   });
 });
 
-describe('Entitlements lifecycle enforcement (grace vs expired vs legacy)', () => {
+describe('Entitlements lifecycle enforcement (grace, expired, no plan)', () => {
   it('keeps paid features during grace period and exposes billing metadata', async () => {
     tenantPlanRow = {
       ...PLANS.dokandar,
@@ -463,11 +463,12 @@ describe('Entitlements lifecycle enforcement (grace vs expired vs legacy)', () =
     expect(posRes.body.code).toBe('PLAN_FEATURE_REQUIRED');
   });
 
-  it('keeps legacy tenants (no plan) completely unrestricted', async () => {
+  it('holds a tenant with no plan row to the free plan', async () => {
     tenantPlanRow = null;
     const entRes = await request(app).get('/api/v1/me/entitlements').set(owner());
     expect(entRes.status).toBe(200);
-    expect(entRes.body.data.legacy).toBe(true);
-    expect(entRes.body.data.features).toContain('hr');
+    expect(entRes.body.data).not.toHaveProperty('legacy');
+    expect(entRes.body.data.features).toEqual(['marketplace']);
+    expect(entRes.body.data.billing.state).toBe('free');
   });
 });

@@ -46,6 +46,13 @@ const PACK_FEATURES = Object.freeze({
   cold_storage: Object.freeze([]),
 });
 
+// Packs an owner may switch on for a business whose type does not include them ("More features").
+// Mirrored in the ERP: business-frontend/src/config/packs.js.
+const OPTIONAL_PACKS = Object.freeze([
+  'online_marketplace_channel', 'promotions_loyalty', 'hr_payroll_attendance',
+  'distribution_dealer', 'batch_serial_expiry', 'warranty_repair_jobs',
+]);
+
 // Module ids (src/modules/moduleCodes.js) a new business starts with.
 const CORE_MODULES = Object.freeze(['inventory', 'sales', 'purchase', 'crm', 'halkhata', 'reports']);
 
@@ -69,5 +76,5 @@ function modulesForPacks(packIds) {
 }
 
 module.exports = {
-  CORE_FEATURES, PACK_FEATURES, CORE_MODULES, PACK_MODULES, featuresOfPacks, modulesForPacks,
+  CORE_FEATURES, PACK_FEATURES, OPTIONAL_PACKS, CORE_MODULES, PACK_MODULES, featuresOfPacks, modulesForPacks,
 };

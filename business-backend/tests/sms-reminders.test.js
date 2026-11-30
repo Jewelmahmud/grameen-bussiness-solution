@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const SafeQuery = require('../src/utils/safeQuery');
 const BusinessScope = require('../src/utils/businessScope');
 const PlanModel = require('../src/models/PlanModel');
@@ -295,7 +296,7 @@ describe('reminder routes', () => {
   });
 
   it('passes the 503 message through', async () => {
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     stubData();
     const res = await request(createApp()).post(URL).set(owner()).send({ customer_uuids: [C1] });
     expect(res.status).toBe(503);

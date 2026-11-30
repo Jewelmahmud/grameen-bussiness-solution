@@ -18,17 +18,16 @@ const { assertScope } = require('../utils/businessScope');
 
 const num = (v) => Number(v || 0);
 
-/** Is accounting on for this tenant? Unknown tenant: no. No plan yet (legacy): yes. */
+/** Is accounting on for this tenant? Unknown tenant: no. No plan_code: the free plan. */
 async function enabled(client, tenantUuid) {
   const res = await client.query(
     `SELECT t.plan_code, p.code, p.subscription_amount, p.features, p.limits
-     FROM core.tenants t LEFT JOIN core.subscription_plans p ON p.code = t.plan_code
+     FROM core.tenants t LEFT JOIN core.subscription_plans p ON p.code = COALESCE(t.plan_code, 'vendor_free')
      WHERE t.tenant_uuid = $1`,
     [tenantUuid],
   );
   const row = res.rows[0];
-  if (!row) return false;
-  if (!row.plan_code || !row.code) return true;
+  if (!row || !row.code) return false;
   return hasFeature(entitlementsFromPlan(row), 'accounting');
 }
 

@@ -40,7 +40,6 @@ describe('BillingStatusBanner', () => {
   test.each([
     ['active', { ...DOKANDAR, billing: { state: 'active', daysLeft: 20, hasPaidAccess: true } }],
     ['free', { ...FREE, billing: { state: 'free', trialEligible: true } }],
-    ['legacy', { legacy: true, features: ['pos'], billing: { state: 'legacy' } }],
   ])('renders nothing for %s billing', async (_, entitlements) => {
     const { container, fetchEntitlements } = renderWithPlan(<BillingStatusBanner />, { entitlements });
     await waitFor(() => expect(fetchEntitlements).toHaveBeenCalled());

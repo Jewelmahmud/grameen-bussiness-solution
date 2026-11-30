@@ -1,4 +1,4 @@
-import {
+import { filterMenuByStatus,
   planAllows,
   filterMenuByPlan,
   filterMenuByIndustry,
@@ -20,8 +20,8 @@ describe('planAllows', () => {
     expect(planAllows(null, 'pos')).toBe(true);
   });
 
-  it('allows everything for legacy tenants', () => {
-    expect(planAllows({ legacy: true, features: [] }, 'hr')).toBe(true);
+  it('has no exception for a tenant without a plan: only the listed features', () => {
+    expect(planAllows({ legacy: true, features: [] }, 'hr')).toBe(false);
   });
 
   it('follows the plan features', () => {
@@ -80,9 +80,8 @@ describe('markMenuByPlan', () => {
     expect(menu[3].subItems.map((s) => !!s.locked)).toEqual([false, true]);
   });
 
-  it('locks nothing while loading or for legacy tenants', () => {
+  it('locks nothing while loading', () => {
     expect(markMenuByPlan(items, null)).toEqual(items);
-    expect(markMenuByPlan(items, { legacy: true, features: [] })).toEqual(items);
   });
 });
 
@@ -90,7 +89,6 @@ describe('lockedFeatures', () => {
   it('lists what the plan lacks', () => {
     expect(lockedFeatures(DOKANDAR, ['pos', 'hr', 'accounting'])).toEqual(['hr', 'accounting']);
     expect(lockedFeatures(null, ['hr'])).toEqual([]);
-    expect(lockedFeatures({ legacy: true, features: [] }, ['hr'])).toEqual([]);
   });
 
   it('every menu feature has a Bangla label and includes inventory and Phase 7 packs', () => {
@@ -170,9 +168,8 @@ describe('filterMenuByIndustry and pack-mode lockedFeatures', () => {
     industry: { featureMode: 'packs', subIndustryId, packs },
   });
 
-  it('keeps existing behavior for null, legacy, and plan-mode businesses', () => {
+  it('changes nothing without an industry block', () => {
     expect(filterMenuByIndustry(fullMenu, null)).toEqual(fullMenu);
-    expect(filterMenuByIndustry(fullMenu, { legacy: true, features: [] })).toEqual(fullMenu);
     expect(filterMenuByIndustry(fullMenu, FREE)).toEqual(fullMenu);
     expect(filterMenuByIndustry(fullMenu, DOKANDAR)).toEqual(fullMenu);
   });
@@ -258,5 +255,26 @@ describe('filterMenuByIndustry and pack-mode lockedFeatures', () => {
       ['pos_retail_operations', 'inventory_warehouse', 'procurement_supplier', 'batch_serial_expiry'],
     );
     expect(filterMenuByIndustry(groupOnly, pharmacy)).toEqual([]);
+  });
+});
+
+describe('filterMenuByStatus', () => {
+  const menu = [
+    { text: 'home' },
+    { text: 'pos', feature: 'pos' },
+    { text: 'sales', feature: 'sales' },
+    { text: 'products', feature: ['inventory', 'marketplace'] },
+    { text: 'g', subItems: [{ text: 'r', feature: 'restaurant' }] },
+    { text: 't', subItems: [{ text: 'r2', feature: 'restaurant' }, { text: 'buy', feature: 'purchasing' }] },
+  ];
+
+  it.each(['loading', 'error'])('while %s keeps only items without a feature or with a core one', (status) => {
+    const out = filterMenuByStatus(menu, status);
+    expect(out.map((i) => i.text)).toEqual(['home', 'sales', 'products', 't']);
+    expect(out[3].subItems.map((s) => s.text)).toEqual(['buy']);
+  });
+
+  it('changes nothing once the permissions are known', () => {
+    expect(filterMenuByStatus(menu, 'ready')).toBe(menu);
   });
 });

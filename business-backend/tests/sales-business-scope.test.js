@@ -6,12 +6,14 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const SaleModel = require('../src/models/SaleModel');
 const ReturnModel = require('../src/models/ReturnModel');
 const WarrantyModel = require('../src/models/WarrantyModel');
 const ReportModel = require('../src/models/ReportModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const Bookkeeper = require('../src/finance/bookkeeper');
 const BusinessScope = require('../src/utils/businessScope');
@@ -312,7 +314,8 @@ describe('controllers: the business comes from the request, never from the sale 
   const owner = () => bearer(USER_A, 'grameen_business_tenant');
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ_B);
     jest.spyOn(SaleModel, 'createOrder').mockResolvedValue({ order_uuid: ORDER, order_number: 'POS-1', total_amount: '100', paid_amount: '100', due_amount: '0', items: [] });
     jest.spyOn(SaleModel, 'listOrders').mockResolvedValue([]);

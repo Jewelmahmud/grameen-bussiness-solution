@@ -6,9 +6,11 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const PurchasingModel = require('../src/models/PurchasingModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const { fakeClient } = require('./helpers/fakeClient');
 const { bearer, TENANT_A, USER_A } = require('./helpers/auth');
@@ -330,7 +332,8 @@ describe('POST /api/v1/purchasing/purchase-orders/:po/receive', () => {
   beforeEach(() => {
     app = createApp();
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(B);
     jest.spyOn(PurchasingModel, 'receiveGoods').mockResolvedValue({ po_uuid: PO, new_status: 'received', items_received: 1 });
   });

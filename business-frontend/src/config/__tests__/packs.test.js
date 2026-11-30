@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import {
+  OPTIONAL_PACKS,
   CORE_FEATURES,
   PACK_FEATURES,
   PACK_META,
@@ -91,16 +92,27 @@ describe('capability pack registry vs taxonomy', () => {
   });
 });
 
+describe('OPTIONAL_PACKS', () => {
+  it('is the same list as the backend', () => {
+    const backend = fs.readFileSync(path.resolve(__dirname, '../../../../business-backend/src/plans/packs.js'), 'utf8');
+    const declared = backend.split('const OPTIONAL_PACKS = Object.freeze([')[1].split(']')[0];
+    expect(OPTIONAL_PACKS).toEqual(declared.match(/[a-z_]+/g));
+    expect(Object.isFrozen(OPTIONAL_PACKS)).toBe(true);
+  });
+});
+
 describe('isPackMode', () => {
-  it('is false for null, legacy, plan-mode businesses, and missing industry', () => {
+  it('is false without an industry block (nothing loaded, platform admins, no business)', () => {
     expect(isPackMode(null)).toBe(false);
-    expect(isPackMode({ legacy: true, industry: { featureMode: 'packs', packs: [] } })).toBe(false);
     expect(isPackMode({ planCode: 'byabshayi', features: ['pos', 'hr'] })).toBe(false);
-    expect(isPackMode({ planCode: 'byabshayi', industry: { featureMode: 'plan' } })).toBe(false);
   });
 
-  it('is true when featureMode is packs and not legacy', () => {
+  it('is true whenever the business has an industry block', () => {
     expect(isPackMode(PHARMACY)).toBe(true);
+    const block = { industry: { subIndustryId: 'p', packs: ['batch_serial_expiry'] } };
+    expect(isPackMode(block)).toBe(true);
+    expect(industryAllows(block, 'restaurant')).toBe(false);
+    expect(industryAllows(block, 'batch_expiry')).toBe(true);
   });
 });
 
@@ -122,9 +134,8 @@ describe('featuresOfPacks and industryFeaturesOf', () => {
 });
 
 describe('industryAllows', () => {
-  it('allows everything outside pack mode', () => {
+  it('allows everything without an industry block', () => {
     expect(industryAllows(null, 'serial_warranty')).toBe(true);
-    expect(industryAllows({ legacy: true, features: [] }, 'hr')).toBe(true);
     expect(industryAllows({ planCode: 'dokandar', features: ['pos'] }, 'hr')).toBe(true);
   });
 

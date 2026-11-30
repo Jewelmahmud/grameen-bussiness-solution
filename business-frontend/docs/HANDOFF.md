@@ -324,6 +324,18 @@ eeds opens the same fields). Server messages (plan limit, already staff) are sho
 - **Verified:** backend 118 suites, 1,495 tests; rolled-back real-schema run passed; frontend 66/71 suites, only the 4 old suites fail; browser load of all three screens OK.
 - **Not built yet:** automatic earning of points at POS checkout, redeeming points inside the POS dialog, a printable repair slip layout (the slip dialog only calls the browser print).
 
+### Business-type platform, Phase 1: right menu for every business (2026-11-30, uncommitted)
+Plan `superpowers/plans/2026-11-30-phase1-business-type-menu.md`; ADR-013 amendment of the same date. Hardware shops are a type, taxonomy `1.2.0`, "আরও সুবিধা" screen, core menu only until permissions load.
+
+**Owner decision during the build:** nothing legacy is kept before launch. A tenant with no plan is on the free plan, every business is filtered by its type, and there is no switch script.
+
+**Deploy order. Do not serve the new backend before step 1: without table 040 every gated request, including `/me/entitlements`, answers 500.**
+1. `npm run db:migrate` (migration `040_business_packs` and the taxonomy seed; back up first on a database whose data matters).
+2. Give every test tenant the plan it should have (no plan means free).
+3. Serve the new backend and ERP.
+
+**Local `dokan_db`:** migrated to 040; the test mobile shop's tenant set to Enterprise (until 2027-11-30). Its HR screen is hidden by type; the HR data is still there ("আরও সুবিধা" turns it on).
+
 ## 6. Next steps (in order; full detail in `docs/industry-platform-plan.md` §5)
 0. **Owner answers** (not blocking Phase 1): plan §6 (permission matrix, second business price, price per pack, taxonomy edits, Phase 9 order, GiLab trusted app) and the older ones in §5/§7 (customer earlier due in the books, old `/reports/profit-loss`, negative stock).
 1. **Phase 1, separate businesses and branches (S4a): DONE 2026-11-21** (backend 1136 tests + migration 009 applied locally; frontend switcher, `X-Business-Id`, `শাখা সমূহ` tab, and `/all-businesses` owner summary built and browser-verified; remaining Phase 1 open questions in §7). Original scope: `business_uuid` on the per-tenant tables (accounts, journal, ledger, payments, expenses, customer links/dues, suppliers, purchase orders, employees), backfilled with the primary business; books, numbering, halkhata and suppliers per business; `business.branches` (main branch for every business); `X-Business-Id` on every request; business switcher + owner-only combined summary; two-business isolation tests. Single-business tenants must see identical figures.

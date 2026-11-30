@@ -84,3 +84,11 @@ Status: **Proposed**, ready for review at the S0 workshop. Business answers alre
 ## ADR-013 Entitlements = core + packs, limited by the tier
 **Decision.** Effective features of a business = universal core features + its sub-industry's default packs + its business type's extra packs, limited to what the tenant's tier includes. Today's plans (`vendor_free`, `dokandar`, `byabshayi`, `enterprise`) become the size tiers (codes unchanged); an optional price per tier and pack exists. Legacy tenants (no `plan_code`) keep full access; existing businesses keep exactly the features they have today (tested). Sub-industries with status `future` are hidden at sign-up.
 **Consequences.** Extends ADR-006. `/me/entitlements` becomes per business.
+
+**Amendment 2026-11-30 (owner: the product is not launched and has no real customers, so nothing legacy is kept).** Replaces "Legacy tenants (no `plan_code`) keep full access; existing businesses keep exactly the features they have today".
+- A tenant with no `plan_code` is on the free plan (`vendor_free`). Only platform admins have unrestricted entitlements.
+- Every business is filtered by its type, in menu and API. `business.businesses.feature_mode` is no longer read (the column stays).
+- The owner may switch optional packs on or off (Settings, "আরও সুবিধা", `/api/v1/business-features`, table `business.business_packs`, migration 040).
+- Features of a business: core, sub-industry default packs, business type packs and its own enabled packs, limited by the plan.
+- A screen may disappear although the business holds data in it; the data stays, and an optional pack brings the screen back.
+- The old business type map (`legacy-business-type-map.json`) stays: it gives the older type ids their sub-industry.

@@ -57,17 +57,11 @@ describe('billingRules — date helpers (Asia/Dhaka UTC+6)', () => {
 describe('billingRules — evaluateSubscriptionState', () => {
   const today = '2026-11-25';
 
-  test('legacy tenant (no planCode) keeps full paid access and cannot start trial', () => {
-    expect(evaluateSubscriptionState({ planCode: null, today })).toEqual({
-      state: 'legacy',
-      hasPaidAccess: true,
-      trialEligible: false,
-      daysLeft: null,
-      graceDaysLeft: 0,
-      graceEndsAt: null,
-      trialEndsAt: null,
-      endDate: null,
-    });
+  test('a tenant with no plan code is in the free state', () => {
+    expect(evaluateSubscriptionState({ planCode: null, today })).toEqual(
+      evaluateSubscriptionState({ planCode: 'vendor_free', planAmount: 0, today }),
+    );
+    expect(evaluateSubscriptionState({ planCode: null, today })).toMatchObject({ state: 'free', hasPaidAccess: false });
   });
 
   test('free vendor without prior trial has trialEligible: true', () => {

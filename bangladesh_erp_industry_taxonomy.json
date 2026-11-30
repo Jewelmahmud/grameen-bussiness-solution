@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "name": "Bangladesh Business ERP Industry Taxonomy",
   "description": "A hierarchical industry classification for a universal ERP platform serving businesses in Bangladesh. Industry groups classify business activities; they are not independent ERP products.",
   "locale": "en-BD",
@@ -95,8 +95,20 @@
             "pos_retail_operations",
             "inventory_warehouse",
             "procurement_supplier",
-            "batch_serial_expiry",
             "warranty_repair_jobs"
+          ]
+        },
+        {
+          "id": "hardware_building_retail",
+          "name": "Hardware, sanitary & building materials retail",
+          "business_types": [
+            "Hardware shops"
+          ],
+          "status": "available",
+          "default_capability_packs": [
+            "pos_retail_operations",
+            "inventory_warehouse",
+            "procurement_supplier"
           ]
         },
         {
@@ -1238,6 +1250,15 @@
         "Added core item 'Customer credit and due collection (halkhata)'.",
         "Added business_type_overrides (supermarket broadest pack and others).",
         "One home per business type: Pharmaceutical distributors removed from wholesale_distribution_import_export; Architecture and engineering firms removed from construction_engineering_infrastructure; Agricultural equipment rental removed from agriculture_farming_plantation; Construction material suppliers removed from construction_engineering_infrastructure."
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-11-30",
+      "by": "Claude, owner-approved plan",
+      "changes": [
+        "Added sub-industry hardware_building_retail with business type Hardware shops.",
+        "Electronics retail no longer starts with batch_serial_expiry; a business with batch data keeps it through its own extra packs."
       ]
     }
   ]

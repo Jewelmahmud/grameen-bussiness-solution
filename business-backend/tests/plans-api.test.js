@@ -17,7 +17,7 @@ const PLANS = {
 };
 
 let app;
-let tenantPlan; // plan row of TENANT_A, or null for a legacy tenant
+let tenantPlan; // plan row of TENANT_A, or null when there is none to read
 let productCount;
 let requestedPlan;
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   jest.spyOn(PlanModel, 'getByCode').mockImplementation(async (code) => PLANS[code] || null);
   jest.spyOn(PlanModel, 'getForTenant').mockImplementation(async () => tenantPlan);
   jest.spyOn(SubscriptionLifecycleModel, 'getCurrentForTenant').mockResolvedValue(null);
-  jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null); // plan-mode business: plan features only
+  jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null); // no business: plan features only
   jest.spyOn(PlanModel, 'countTenantProducts').mockImplementation(async () => productCount);
   jest.spyOn(BusinessModel, 'updateSubscriptionPlan').mockResolvedValue({});
 });
@@ -63,16 +63,17 @@ describe('GET /api/v1/me/entitlements', () => {
     const res = await request(app).get('/api/v1/me/entitlements').set(owner());
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
-      planCode: 'vendor_free', legacy: false, free: true, features: ['marketplace'],
+      planCode: 'vendor_free', free: true, features: ['marketplace'],
       limits: expect.objectContaining({ products: 100 }), usage: { products: 42 },
     });
   });
 
-  it('marks tenants without a plan as legacy with full access', async () => {
+  it('gives a tenant with no plan to read the free plan', async () => {
     tenantPlan = null;
     const res = await request(app).get('/api/v1/me/entitlements').set(owner());
-    expect(res.body.data.legacy).toBe(true);
-    expect(res.body.data.features).toContain('hr');
+    expect(res.body.data).toMatchObject({ planCode: 'vendor_free', free: true, features: ['marketplace'] });
+    expect(res.body.data.limits.products).toBe(100);
+    expect(res.body.data).not.toHaveProperty('legacy');
   });
 
   it('returns the plan the vendor asked for at sign-up', async () => {
@@ -96,7 +97,9 @@ describe('GET /api/v1/me/entitlements', () => {
   it('platform admins get unrestricted entitlements, like the API gates treat them', async () => {
     const res = await request(app).get('/api/v1/me/entitlements').set(bearer(ADMIN_ID, 'admin'));
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ bypass: true, legacy: true, requestedPlanCode: null });
+    expect(res.body.data).toMatchObject({ bypass: true, free: false, requestedPlanCode: null });
+    expect(res.body.data.limits.products).toBeNull();
+    expect(res.body.data).not.toHaveProperty('legacy');
     expect(res.body.data.features).toEqual(expect.arrayContaining(['hr', 'accounting', 'pos']));
     expect(PlanModel.getForTenant).not.toHaveBeenCalled();
   });
@@ -135,10 +138,11 @@ describe('feature gates', () => {
     expect((await request(app).get('/api/v1/finance/accounts').set(owner())).body.feature).toBe('accounting');
   });
 
-  it('a legacy tenant (no plan yet) keeps access', async () => {
+  it('a tenant with no plan to read is held to the free plan', async () => {
     tenantPlan = null;
     const res = await request(app).get('/api/v1/pos/products').set(owner());
-    expect(res.body.code).not.toBe('PLAN_FEATURE_REQUIRED');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: 'PLAN_FEATURE_REQUIRED', planCode: 'vendor_free' });
   });
 
   it('platform admins are not gated', async () => {

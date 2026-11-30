@@ -1,5 +1,6 @@
 import React from 'react';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import PlanGate from '../PlanGate';
 import UnlockMoreCard from '../UnlockMoreCard';
 import UpcomingPacksCard from '../UpcomingPacksCard';
@@ -50,13 +51,23 @@ describe('PlanGate', () => {
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
-  it('shows the screen when entitlements cannot be loaded (the API still enforces)', async () => {
-    renderWithPlan(gate('pos'), { entitlements: new Error('down') });
+  it('offers a retry instead of a type screen when the permissions cannot be loaded', async () => {
+    const { fetchEntitlements } = renderWithPlan(gate('pos'), { entitlements: new Error('down') });
+    expect(await screen.findByText('অনুমতির তথ্য আনা যায়নি')).toBeInTheDocument();
+    expect(screen.queryByText('REAL SCREEN')).not.toBeInTheDocument();
+    fetchEntitlements.mockResolvedValue(DOKANDAR);
+    fireEvent.click(screen.getByRole('button', { name: 'আবার চেষ্টা করুন' }));
     expect(await screen.findByText('REAL SCREEN')).toBeInTheDocument();
   });
 
-  it('legacy tenant sees the screen', async () => {
-    renderWithPlan(gate('hr'), { entitlements: { legacy: true, features: [] } });
+  it('shows a core screen when the permissions cannot be loaded (the API still enforces)', async () => {
+    renderWithPlan(gate('sales'), { entitlements: new Error('down') });
+    expect(await screen.findByText('REAL SCREEN')).toBeInTheDocument();
+    expect(screen.queryByText('অনুমতির তথ্য আনা যায়নি')).not.toBeInTheDocument();
+  });
+
+  it('a platform admin, with every feature and no business type, sees the screen', async () => {
+    renderWithPlan(gate('hr'), { entitlements: { bypass: true, features: ['hr'] } });
     expect(await screen.findByText('REAL SCREEN')).toBeInTheDocument();
   });
 
@@ -151,13 +162,13 @@ describe('PlanGate in pack mode and UpcomingPacksCard', () => {
     expect(screen.getByRole('button', { name: 'আপগ্রেড করুন' })).toBeInTheDocument();
   });
 
-  it('UpcomingPacksCard renders nothing for plan-mode, legacy, or Pharmacy (all built/partial)', async () => {
+  it('UpcomingPacksCard renders nothing without an industry block, or for Pharmacy (all built/partial)', async () => {
     const { fetchEntitlements: fetchDokandar } = renderWithPlan(<UpcomingPacksCard />, { entitlements: DOKANDAR });
     await waitFor(() => expect(fetchDokandar).toHaveBeenCalled());
     expect(screen.queryByText('আপনার ব্যবসার জন্য শীঘ্রই আসছে')).not.toBeInTheDocument();
 
-    const { fetchEntitlements: fetchLegacy } = renderWithPlan(<UpcomingPacksCard />, { entitlements: { legacy: true, features: [] } });
-    await waitFor(() => expect(fetchLegacy).toHaveBeenCalled());
+    const { fetchEntitlements: fetchAdmin } = renderWithPlan(<UpcomingPacksCard />, { entitlements: { bypass: true, features: [] } });
+    await waitFor(() => expect(fetchAdmin).toHaveBeenCalled());
     expect(screen.queryByText('আপনার ব্যবসার জন্য শীঘ্রই আসছে')).not.toBeInTheDocument();
 
     const { fetchEntitlements: fetchPharmacy } = renderWithPlan(<UpcomingPacksCard />, { entitlements: pharmacyByabshayi });
@@ -169,5 +180,39 @@ describe('PlanGate in pack mode and UpcomingPacksCard', () => {
     renderWithPlan(<UpcomingPacksCard />, { entitlements: coldStorageByabshayi });
     expect(await screen.findByText('আপনার ব্যবসার জন্য শীঘ্রই আসছে')).toBeInTheDocument();
     expect(screen.getByText(/কোল্ড স্টোরেজ.*শীঘ্রই আসছে/)).toBeInTheDocument();
+  });
+});
+
+describe('PlanGate for a business filtered by type', () => {
+  const NARROWED = {
+    planCode: 'enterprise',
+    features: ['inventory', 'batch_expiry'],
+    industry: { subIndustryId: 'p', packs: ['batch_serial_expiry'] },
+  };
+  const MORE = 'আরও সুবিধা চালু করুন';
+  const Where = () => <div>AT {useLocation().pathname}</div>;
+
+  it('shows a screen of the business type', async () => {
+    renderWithPlan(gate('batch_expiry'), { entitlements: NARROWED });
+    expect(await screen.findByText('REAL SCREEN')).toBeInTheDocument();
+  });
+
+  it('refuses a screen outside the type, with no switch for a pack that cannot be added', async () => {
+    renderWithPlan(gate('restaurant'), { entitlements: NARROWED });
+    expect(await screen.findByText('রেস্তোরাঁ ও কিচেন এই ব্যবসার ক্যাটাগরিতে অন্তর্ভুক্ত নয়')).toBeInTheDocument();
+    expect(screen.queryByText('REAL SCREEN')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: MORE })).not.toBeInTheDocument();
+  });
+
+  it('offers More features when the screen belongs to an optional pack', async () => {
+    renderWithPlan(<>{gate('courier')}<Where /></>, { entitlements: NARROWED });
+    fireEvent.click(await screen.findByRole('button', { name: MORE }));
+    expect(screen.getByText('AT /business/dashboard/settings/features')).toBeInTheDocument();
+  });
+
+  it('does not offer it to staff, who cannot change it', async () => {
+    renderWithPlan(gate('courier'), { entitlements: { ...NARROWED, member: { role: 'manager', permissions: {} } } });
+    expect(await screen.findByText('কুরিয়ার এই ব্যবসার ক্যাটাগরিতে অন্তর্ভুক্ত নয়')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: MORE })).not.toBeInTheDocument();
   });
 });

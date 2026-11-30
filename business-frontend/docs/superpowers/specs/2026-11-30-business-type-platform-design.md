@@ -11,19 +11,19 @@ Marks used below: **(owner)** the owner said or approved it; **(planner)** the p
 |---|---|
 | This master plan | First version approved by the owner; later changes (dashboard groups, phases 3, 4, 9, 10) recorded here |
 | Dashboard groups: `2026-11-30-dashboard-groups.md` | Groups accepted, farm-serving shops confirmed (owner) |
-| Phase 1 task plan: `../plans/2026-11-30-phase1-business-type-menu.md` | Plan accepted (owner). **Not started.** How to run it (in one session, or with subagents) not chosen; one session recommended |
+| Phase 1 task plan: `../plans/2026-11-30-phase1-business-type-menu.md` | **Built 2026-11-30** in one session, with decision 8 (§8). Local database migrated and browser-checked |
 | Phases 2 to 10 | No detailed design or task plan yet |
-| Code and database | Untouched by this plan |
+| Code and database | Phase 1 code uncommitted; local `dokan_db` migrated to 040 |
 | Git | These documents, Daraz phase 1 and the POS camera scanner are merged into local `main` (2026-11-30), not pushed |
 
-**Next action:** run the Phase 1 task plan, after the owner says how.
+**Next action:** the owner reviews and commits Phase 1; then the detailed design of phase 2.
 
 **Before running anything:**
 - Read `docs/agent-worklog.md`; other Claude and Gemini sessions work in this repository.
 - Start from `main`: Daraz phase 1 changed `packs.js`, `entitlements.js` and `InventoryDashboard.js`, which
   Phase 1 also edits.
-- Local database `dokan_db` had migrations up to 034 applied. Applying 035-040 and the taxonomy seed needs the
-  owner's yes, with a backup first.
+- Local database `dokan_db` has migrations up to 040 applied (2026-11-30). Further database changes need the
+  owner's yes.
 - No commits unless the owner asks. Test first, with the database mocked (`.env` points to a live one).
 
 ## 1. Intent (owner)
@@ -144,16 +144,13 @@ alongside 6 to 8); 10 after 9. Phase 6 needs 2a. Phase 7 needs 5 and 6. Phase 8 
   review, so waiting until phases 7 and 8 would stall them.
 
 ### Phase 1: Right menu for every business
-Task plan: `../plans/2026-11-30-phase1-business-type-menu.md`.
-- Move existing businesses with a recognised type to `packs` mode with a preview-first script; uncertain types
-  go to a review list. Reverses "existing businesses keep identical features" (ADR-013).
-- Filter legacy tenants by type too, without adding any plan limit, in menu and API.
-- Screens that already hold data stay on.
+Task plan: `../plans/2026-11-30-phase1-business-type-menu.md`. Built 2026-11-30 with the change of decision 8.
+- Filter every business by its type, in menu and API. A tenant with no plan is on the free plan.
 - Settings → "More features" to switch optional modules on or off.
 - Add the hardware shop type; set the first types' default modules.
 - Show only core menu items until permissions are known.
 
-**Done when:** each first type sees exactly its module list; no screen with data disappears.
+**Done when:** each first type sees exactly its module list.
 
 ### Phase 2: Product foundation (all types)
 - **2a Variants that sell:** variant chosen and stored in purchase, POS, sales, returns, stock, transfers,
@@ -290,8 +287,10 @@ Confirmed by the owner on 2026-11-30:
 5. Vendor website left out of this plan.
 6. Whole dashboard tailored; similar businesses share one.
 7. No dashboard for education or farming; farm-serving shops are needed.
+8. The product is not launched and has no real customers, so nothing legacy is maintained: no full access for
+   tenants without a plan, no unfiltered older businesses, no switch script and no keeping of screens that hold
+   data. Replaces decision 2 and the "screens with data stay" rule, here and in §1, §2 and §7.
 
 Open:
 - Whether all six new-module groups (phase 10) are wanted, and in what order.
 - Hiding education and farming types at sign-up (planner's proposal).
-- How to run the Phase 1 task plan.

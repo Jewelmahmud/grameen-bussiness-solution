@@ -6,10 +6,12 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const SaleModel = require('../src/models/SaleModel');
 const PurchasingModel = require('../src/models/PurchasingModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const { addDays } = require('../src/billing/billingRules');
@@ -187,7 +189,8 @@ describe('POS routes pass the due date on', () => {
     app = createApp();
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(T);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(B);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(SaleModel, 'createOrder').mockResolvedValue({ order_uuid: 'o-1' });
   });
   const owner = () => bearer(USER_A, 'grameen_business_tenant');

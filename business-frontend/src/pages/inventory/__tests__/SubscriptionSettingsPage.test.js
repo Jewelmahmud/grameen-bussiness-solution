@@ -43,6 +43,13 @@ const makeBillingApi = (overrides = {}) => ({
 });
 
 describe('SubscriptionSettingsPage', () => {
+  test('names the free plan when the answer carries no plan name', async () => {
+    const billing = makeBillingApi({ getCurrent: jest.fn().mockResolvedValue({ state: 'free', amount: 0, limits: {} }) });
+    renderWithPlan(<SubscriptionSettingsPage billing={billing} />, { entitlements: FREE });
+    expect(await screen.findByText('গ্রামীণ ভেন্ডর')).toBeInTheDocument();
+    expect(screen.queryByText('লিগ্যাসি প্ল্যান')).not.toBeInTheDocument();
+  });
+
   test('displays current plan, status chip, limits, and subscription invoices', async () => {
     const billing = makeBillingApi();
     renderWithPlan(<SubscriptionSettingsPage billing={billing} />, { entitlements: DOKANDAR });

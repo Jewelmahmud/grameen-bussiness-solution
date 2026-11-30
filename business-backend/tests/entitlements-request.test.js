@@ -12,8 +12,8 @@ const BYABSHAYI = {
   features: ['marketplace', 'pos', 'inventory', 'sales', 'purchasing', 'customers', 'khata', 'reports', 'sms', 'accounting', 'multi_branch', 'warehouses', 'batch_expiry', 'serial_warranty', 'stock_transfer'],
   limits: { products: null, users: 10 },
 };
-const PHARMACY = { businessUuid: 'b1', featureMode: 'packs', subIndustryId: 'pharmacy_medical_retail', packIds: ['pos_retail_operations', 'inventory_warehouse', 'procurement_supplier', 'batch_serial_expiry'] };
-const GROCERY = { businessUuid: 'b2', featureMode: 'packs', subIndustryId: 'retail_supermarkets_ecommerce', packIds: ['pos_retail_operations', 'inventory_warehouse', 'procurement_supplier', 'promotions_loyalty', 'online_marketplace_channel'] };
+const PHARMACY = { businessUuid: 'b1', subIndustryId: 'pharmacy_medical_retail', packIds: ['pos_retail_operations', 'inventory_warehouse', 'procurement_supplier', 'batch_serial_expiry'] };
+const GROCERY = { businessUuid: 'b2', subIndustryId: 'retail_supermarkets_ecommerce', packIds: ['pos_retail_operations', 'inventory_warehouse', 'procurement_supplier', 'promotions_loyalty', 'online_marketplace_channel'] };
 
 let app;
 let plan;
@@ -61,19 +61,19 @@ describe('GET /me/entitlements answers per business', () => {
     expect(res.status).toBe(403);
   });
 
-  it('a plan-mode business (every existing one) keeps all plan features and has no industry block', async () => {
-    industryByBusiness.b1 = { ...PHARMACY, featureMode: 'plan' };
-    const data = (await entitlementsOf('b1')).body.data;
-    expect(data.features).toEqual(BYABSHAYI.features);
-    expect(data.industry).toBeUndefined();
+  it('a tenant with no active business gets the whole plan', async () => {
+    industryByBusiness = {};
+    const res = await entitlementsOf(null);
+    expect(res.status).toBe(200);
+    expect(res.body.data.features).toEqual(BYABSHAYI.features);
+    expect(res.body.data.industry).toBeUndefined();
   });
 
-  it('the legacy tenant (no plan) keeps full access and never asks for a business', async () => {
+  it('a tenant with no plan to read is on the free plan', async () => {
     plan = null;
-    const res = await entitlementsOf('b1');
-    expect(res.body.data.legacy).toBe(true);
-    expect(res.body.data.features.length).toBe(26);
-    expect(BusinessIndustryModel.forRequest).not.toHaveBeenCalled();
+    const { data } = (await entitlementsOf('b1')).body;
+    expect(data.planCode).toBe('vendor_free');
+    expect(data.features).toEqual(['marketplace']);
   });
 });
 
@@ -85,8 +85,8 @@ describe('requireFeature uses the features of the request\'s business', () => {
     expect(asPharmacy.body.feature).toBe('serial_warranty');
   });
 
-  it('an existing plan-mode business still passes the gate for what its plan has', async () => {
-    industryByBusiness.b1 = { ...PHARMACY, featureMode: 'plan' };
+  it('a business whose type has the pack passes the gate', async () => {
+    industryByBusiness.b1 = { ...PHARMACY, packIds: [...PHARMACY.packIds, 'warranty_repair_jobs'] };
     const res = await request(app).get('/api/v1/warranty').set(owner()).set('X-Business-Id', 'b1');
     expect(res.body.code).not.toBe('PLAN_FEATURE_REQUIRED');
   });

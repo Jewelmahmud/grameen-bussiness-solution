@@ -121,7 +121,7 @@ describe('Accounting Slice 5: Default Chart & Pure Posting Rules', () => {
 
 describe('Accounting Slice 5: Bookkeeper', () => {
   const makeClient = ({ costs = [], order = { payment_method: 'cash' }, customAccount = null } = {}) => fakeClient([
-    [/^SELECT t\.plan_code, p\.code/, [{ plan_code: null, code: null }]],
+    [/^SELECT t\.plan_code, p\.code/, [{ plan_code: 'x', code: 'x', subscription_amount: '0', features: ['accounting'], limits: {} }]],
     [/^SELECT account_uuid, account_code, account_type FROM finance\.chart_of_accounts WHERE tenant_uuid=\$1 AND business_uuid=\$2 AND account_code = ANY/,
       (p) => p[2].map((code) => ({ account_uuid: ACC_ID(code), account_code: code, account_type: TYPES[code] }))],
     [/^SELECT account_uuid, account_code, account_type FROM finance\.chart_of_accounts WHERE tenant_uuid=\$1 AND business_uuid=\$2 AND is_active=true AND account_uuid = ANY/,

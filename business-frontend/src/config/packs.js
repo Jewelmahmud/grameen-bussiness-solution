@@ -40,6 +40,12 @@ export const PACK_FEATURES = Object.freeze({
   cold_storage: Object.freeze([]),
 });
 
+/** Packs an owner may switch on or off in "More features". Mirrors OPTIONAL_PACKS of the backend. */
+export const OPTIONAL_PACKS = Object.freeze([
+  'online_marketplace_channel', 'promotions_loyalty', 'hr_payroll_attendance',
+  'distribution_dealer', 'batch_serial_expiry', 'warranty_repair_jobs',
+]);
+
 export const PACK_META = Object.freeze({
   pos_retail_operations: Object.freeze({
     id: 'pos_retail_operations',
@@ -222,19 +228,22 @@ export function featuresOfPacks(packIds) {
   return [...out];
 }
 
+/** Is the active business filtered by its type? (It has an industry block; platform admins have none.) */
 export function isPackMode(entitlements) {
-  return Boolean(
-    entitlements
-    && !entitlements.legacy
-    && entitlements.industry
-    && entitlements.industry.featureMode === 'packs',
-  );
+  return Boolean(entitlements && entitlements.industry);
 }
 
 export function industryFeaturesOf(entitlements) {
   if (!isPackMode(entitlements)) return null;
   const packs = Array.isArray(entitlements.industry.packs) ? entitlements.industry.packs : [];
   return new Set([...CORE_FEATURES, ...featuresOfPacks(packs)]);
+}
+
+/** Does every business have this (one feature or any of several, or none asked)? */
+export function coreAllows(feature) {
+  if (!feature) return true;
+  const wanted = Array.isArray(feature) ? feature : [feature];
+  return wanted.some((f) => CORE_FEATURES.includes(f));
 }
 
 export function industryAllows(entitlements, feature) {

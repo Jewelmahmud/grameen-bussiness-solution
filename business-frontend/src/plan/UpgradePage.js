@@ -44,7 +44,7 @@ const UpgradePage = ({ payment = paymentService, billing = billingApi, redirect 
   const amount = planAmountFor(selected, period);
 
   useEffect(() => {
-    if (!selected?.id || !(amount > 0) || !billing?.getQuote || entitlements?.legacy) {
+    if (!selected?.id || !(amount > 0) || !billing?.getQuote || entitlements?.bypass) {
       setQuote(null);
       return undefined;
     }
@@ -57,7 +57,7 @@ const UpgradePage = ({ payment = paymentService, billing = billingApi, redirect 
         if (active) setQuote(null);
       });
     return () => { active = false; };
-  }, [selected?.id, amount, period, billing, entitlements?.legacy, entitlements?.planCode]);
+  }, [selected?.id, amount, period, billing, entitlements?.bypass, entitlements?.planCode]);
 
   const activeQuote = quote && quote.planCode === selected?.id && quote.period === period ? quote : null;
   const netPayable = activeQuote ? Number(activeQuote.netPayable) : amount;

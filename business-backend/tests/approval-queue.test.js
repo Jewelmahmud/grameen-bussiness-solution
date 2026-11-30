@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const SafeQuery = require('../src/utils/safeQuery');
 const ApprovalModel = require('../src/models/ApprovalModel');
@@ -18,6 +19,7 @@ const SupplierAdvanceModel = require('../src/models/SupplierAdvanceModel');
 const InventoryModel = require('../src/models/InventoryModel');
 const MemberModel = require('../src/models/MemberModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const StockLedger = require('../src/inventory/stockLedger');
@@ -343,7 +345,8 @@ describe('/api/v1/approvals', () => {
   const member = (role) => ({ tenant_uuid: T, user_uuid: USER_B, role, business_uuid: B, status: 'active' });
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(T);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(B);
   });
 

@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const SaleModel = require('../src/models/SaleModel');
 const CustomerModel = require('../src/models/CustomerModel');
@@ -242,7 +243,7 @@ describe('CustomerDuesModel', () => {
       [/^SELECT payment_method_uuid FROM finance\.payment_methods/, [{ payment_method_uuid: PM }]],
       [/^SELECT COUNT\(\*\) AS cnt FROM finance\./, [{ cnt: '3' }]],
       [/^INSERT INTO finance\.payments/, (p) => [{ payment_uuid: 'pay-1', payment_number: p[1], amount: p[4] }]],
-      [/^SELECT t\.plan_code/, [{ plan_code: null, code: null }]], // legacy tenant: books on
+      [/^SELECT t\.plan_code/, [{ plan_code: 'x', code: 'x', subscription_amount: '0', features: ['accounting'], limits: {} }]], // the plan has accounting
       [/^SELECT account_uuid, account_code, account_type FROM finance\.chart_of_accounts/, (p) => p[2].map((code) => ({ account_uuid: `acc-${code}`, account_code: code, account_type: 'asset' }))],
       [/^INSERT INTO finance\.journal_entries/, [{ entry_uuid: 'je-1', entry_number: 'JE-1' }]],
     ]);
@@ -296,7 +297,7 @@ describe('halkhata + customer endpoints', () => {
   beforeEach(() => {
     app = createApp();
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(T);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null); // plan-mode business: plan features only
     jest.spyOn(CustomerDuesModel, 'list').mockResolvedValue([{ customer_uuid: C, name: 'রহিম', phone: '017', customer_code: 'CUS-1', due: 750, credit_limit: 0, last_payment: null }]);
     jest.spyOn(CustomerDuesModel, 'collect').mockResolvedValue({ payment_number: 'PAY-1', new_due: 500 });

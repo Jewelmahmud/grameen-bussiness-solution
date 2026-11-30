@@ -7,9 +7,11 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const pool = require('../src/config/database');
+const { FULL_PLAN } = require('./helpers/plans');
 const CustomerModel = require('../src/models/CustomerModel');
 const CustomerDuesModel = require('../src/models/CustomerDuesModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const Bookkeeper = require('../src/finance/bookkeeper');
@@ -126,7 +128,8 @@ describe('CustomerDuesModel', () => {
 describe('API', () => {
   it('passes the active business to the halkhata list', async () => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(T);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(B);
     const spy = jest.spyOn(CustomerDuesModel, 'list').mockResolvedValue([]);
     const createApp = require('../src/app');

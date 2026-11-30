@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const SafeQuery = require('../src/utils/safeQuery');
 const BusinessScope = require('../src/utils/businessScope');
 const PlanModel = require('../src/models/PlanModel');
@@ -84,7 +85,7 @@ describe('CustomerDuesModel.list advance view', () => {
   });
 
   it('GET /finance/halkhata?view=advance reports the total advance', async () => {
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     const list = jest.spyOn(CustomerDuesModel, 'list').mockResolvedValue([{ customer_uuid: C, name: 'রহিম', due: -150, credit_limit: 0 }]);
     const res = await request(createApp())
       .get('/api/v1/finance/halkhata?view=advance')
@@ -263,7 +264,7 @@ describe('advances in supplier reports', () => {
 // ── Routes and migration ─────────────────────────────────────────────────────
 describe('supplier advance routes', () => {
   const owner = () => bearer(USER_A, 'grameen_business_tenant');
-  beforeEach(() => { jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null); });
+  beforeEach(() => { jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN); });
 
   it('POST /purchasing/suppliers/:uuid/advances records an advance', async () => {
     const create = jest.spyOn(SupplierAdvanceModel, 'create').mockResolvedValue({ amount: 500 });

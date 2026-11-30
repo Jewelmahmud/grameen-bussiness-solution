@@ -23,7 +23,8 @@ const TYPES = {
 };
 
 /** A fake database: plan row, whether the default chart exists, product costs, original order, PO items. */
-function db({ tenant = { plan_code: null, code: null, features: null, subscription_amount: null, limits: null }, seeded = true, seedWorks = true,
+const WITH_BOOKS = { plan_code: 'x', code: 'x', subscription_amount: '0', features: ['accounting'], limits: {} };
+function db({ tenant = WITH_BOOKS, seeded = true, seedWorks = true,
   costs = [], order = { payment_method: 'cash' }, poItems = [] } = {}) {
   const state = { seeded };
   const client = fakeClient([
@@ -54,8 +55,15 @@ describe('Bookkeeper.enabled', () => {
     expect(await Bookkeeper.enabled(db({ tenant: null }), T)).toBe(false);
   });
 
-  it('is on for a legacy tenant (no plan yet: full access)', async () => {
-    expect(await Bookkeeper.enabled(db(), T)).toBe(true);
+  it('a tenant with no plan is on the free plan, which keeps no books', async () => {
+    const free = { plan_code: null, code: 'vendor_free', subscription_amount: '0', features: ['marketplace'], limits: {} };
+    const client = db({ tenant: free });
+    expect(await Bookkeeper.enabled(client, T)).toBe(false);
+    expect(client.log[0].sql).toMatch(/ON p\.code = COALESCE\(t\.plan_code, 'vendor_free'\)/);
+  });
+
+  it('is off when there is no plan row to read', async () => {
+    expect(await Bookkeeper.enabled(db({ tenant: { plan_code: 'gone', code: null } }), T)).toBe(false);
   });
 
   it('follows the plan: on only when the plan includes accounting', async () => {

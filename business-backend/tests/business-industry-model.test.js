@@ -7,7 +7,7 @@ const TENANT = '11111111-1111-4111-8111-111111111111';
 const BIZ = '22222222-2222-4222-8222-222222222222';
 
 const row = (over = {}) => ({
-  business_uuid: BIZ, feature_mode: 'packs', sub_industry_id: 'pharmacy_medical_retail',
+  business_uuid: BIZ, sub_industry_id: 'pharmacy_medical_retail',
   default_packs: ['pos_retail_operations', 'batch_serial_expiry'], extra_packs: [], ...over,
 });
 
@@ -16,12 +16,18 @@ beforeEach(() => { exec = jest.spyOn(SafeQuery, 'execute'); });
 afterEach(() => jest.restoreAllMocks());
 
 describe('BusinessIndustryModel.forRequest', () => {
-  it('returns the mode, sub-industry and the union of default and extra packs', async () => {
+  it('returns the sub-industry and the union of default and extra packs', async () => {
     exec.mockResolvedValue({ rows: [row({ extra_packs: ['hr_payroll_attendance', 'batch_serial_expiry'] })] });
     await expect(BusinessIndustryModel.forRequest(TENANT, BIZ)).resolves.toEqual({
-      businessUuid: BIZ, featureMode: 'packs', subIndustryId: 'pharmacy_medical_retail',
+      businessUuid: BIZ, subIndustryId: 'pharmacy_medical_retail',
       packIds: ['pos_retail_operations', 'batch_serial_expiry', 'hr_payroll_attendance'],
     });
+  });
+
+  it('adds the enabled packs of the business itself to the packs of its type', async () => {
+    exec.mockResolvedValue({ rows: [row({ default_packs: ['a'], extra_packs: ['b'], business_packs: ['c', 'a'] })] });
+    expect((await BusinessIndustryModel.forRequest(TENANT, BIZ)).packIds).toEqual(['a', 'b', 'c']);
+    expect(exec.mock.calls[0][0]).toMatch(/business\.business_packs[\s\S]*is_enabled/);
   });
 
   it('asks for the requested business of this tenant only', async () => {
@@ -69,13 +75,14 @@ describe('BusinessIndustryModel.forRequest', () => {
   it('empty taxonomy tables (not seeded yet) give no pack ids, so the plan applies', async () => {
     exec.mockResolvedValue({ rows: [row({ sub_industry_id: null, default_packs: null, extra_packs: null })] });
     await expect(BusinessIndustryModel.forRequest(TENANT, BIZ)).resolves.toEqual({
-      businessUuid: BIZ, featureMode: 'packs', subIndustryId: null, packIds: null,
+      businessUuid: BIZ, subIndustryId: null, packIds: null,
     });
   });
 
-  it('a plan-mode business is reported as such', async () => {
-    exec.mockResolvedValue({ rows: [row({ feature_mode: 'plan' })] });
-    expect((await BusinessIndustryModel.forRequest(TENANT, BIZ)).featureMode).toBe('plan');
+  it('does not depend on the old feature_mode column', async () => {
+    exec.mockResolvedValue({ rows: [row()] });
+    await BusinessIndustryModel.forRequest(TENANT, BIZ);
+    expect(exec.mock.calls[0][0]).not.toMatch(/feature_mode/);
   });
 
   it('rejects a bad tenant id', async () => {

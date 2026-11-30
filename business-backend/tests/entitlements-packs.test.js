@@ -1,5 +1,5 @@
 const {
-  FEATURES, LIMITS, LEGACY_ENTITLEMENTS, entitlementsFromPlan, hasFeature,
+  FEATURES, LIMITS, entitlementsFromPlan,
 } = require('../src/plans/entitlements');
 const {
   CORE_FEATURES, PACK_FEATURES, CORE_MODULES, PACK_MODULES, featuresOfPacks, modulesForPacks,
@@ -17,7 +17,7 @@ const RETAIL = ['pos_retail_operations', 'inventory_warehouse', 'procurement_sup
 const PHARMACY = ['pos_retail_operations', 'inventory_warehouse', 'procurement_supplier', 'batch_serial_expiry'];
 const SUPERMARKET = [...RETAIL, 'batch_serial_expiry', 'distribution_dealer', 'hr_payroll_attendance'];
 
-const packsBusiness = (packIds, subIndustryId = 'x') => ({ featureMode: 'packs', subIndustryId, packIds });
+const packsBusiness = (packIds, subIndustryId = 'x') => ({ subIndustryId, packIds });
 
 describe('feature registry', () => {
   it('every feature belongs to the core or to exactly one pack', () => {
@@ -40,25 +40,29 @@ describe('feature registry', () => {
   });
 });
 
-describe('entitlementsFromPlan without a packs business (identical to before)', () => {
-  it.each(Object.keys(TIERS))('%s: same result with no business, a plan-mode business, or an empty business argument', (code) => {
+describe('entitlementsFromPlan without a business to narrow by', () => {
+  it.each(Object.keys(TIERS))('%s: the whole tier with no business argument', (code) => {
     const base = entitlementsFromPlan(TIERS[code]);
     expect(entitlementsFromPlan(TIERS[code], null)).toEqual(base);
     expect(entitlementsFromPlan(TIERS[code], undefined)).toEqual(base);
-    expect(entitlementsFromPlan(TIERS[code], { featureMode: 'plan', subIndustryId: 'pharmacy_medical_retail', packIds: PHARMACY })).toEqual(base);
     expect(base).not.toHaveProperty('industry');
     expect(base.features).toEqual(TIERS[code].features);
   });
 
-  it('the legacy tenant (no plan) keeps full access with or without a business', () => {
-    expect(entitlementsFromPlan(null)).toBe(LEGACY_ENTITLEMENTS);
-    expect(entitlementsFromPlan(null, packsBusiness(PHARMACY))).toBe(LEGACY_ENTITLEMENTS);
-    FEATURES.forEach((f) => expect(hasFeature(LEGACY_ENTITLEMENTS, f)).toBe(true));
+  it('a business with no taxonomy data (no pack ids, no sub-industry) falls back to the plan', () => {
+    const base = entitlementsFromPlan(TIERS.byabshayi);
+    expect(entitlementsFromPlan(TIERS.byabshayi, { subIndustryId: null, packIds: null })).toEqual(base);
   });
 
-  it('a packs business with no taxonomy data (no pack ids, no sub-industry) falls back to the plan', () => {
-    const base = entitlementsFromPlan(TIERS.byabshayi);
-    expect(entitlementsFromPlan(TIERS.byabshayi, { featureMode: 'packs', subIndustryId: null, packIds: null })).toEqual(base);
+  it('every business with taxonomy data is narrowed, however old it is', () => {
+    const old = { featureMode: 'plan', subIndustryId: 'pharmacy_medical_retail', packIds: PHARMACY };
+    expect(entitlementsFromPlan(TIERS.byabshayi, old).features).not.toContain('serial_warranty');
+  });
+
+  it('a tenant with no plan row is on the free plan and still narrowed', () => {
+    const result = entitlementsFromPlan(null, packsBusiness(PHARMACY, 'pharmacy_medical_retail'));
+    expect(result.features).toEqual(['marketplace']);
+    expect(result.industry).toEqual({ subIndustryId: 'pharmacy_medical_retail', packs: PHARMACY });
   });
 });
 
@@ -70,7 +74,7 @@ describe('entitlementsFromPlan for a packs business: tier limits core + packs', 
       'purchasing', 'reports', 'sales', 'sms', 'stock_transfer', 'warehouses',
     ]);
     expect(e.features).not.toContain('serial_warranty');
-    expect(e.industry).toEqual({ featureMode: 'packs', subIndustryId: 'pharmacy_medical_retail', packs: PHARMACY });
+    expect(e.industry).toEqual({ subIndustryId: 'pharmacy_medical_retail', packs: PHARMACY });
   });
 
   it('a grocery of the same owner on the same tier gets the retail set', () => {

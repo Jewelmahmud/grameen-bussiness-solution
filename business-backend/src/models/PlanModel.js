@@ -23,7 +23,7 @@ class PlanModel {
     return result.rows[0] || null;
   }
 
-  /** Plan row + subscription lifecycle fields of a tenant, or null when the tenant has no plan_code yet (legacy). */
+  /** Plan row + subscription lifecycle fields of a tenant (no plan_code: the free plan); null for an unknown tenant. */
   static async getForTenant(tenantUuid) {
     if (!SecurityUtils.isValidUUID(tenantUuid)) throw new Error('Invalid tenant UUID format');
     try {
@@ -37,7 +37,7 @@ class PlanModel {
                t.trial_used_at::text AS trial_used_at,
                t.grace_ends_at::text AS grace_ends_at
         FROM core.tenants t
-        JOIN core.subscription_plans p ON p.code = t.plan_code
+        JOIN core.subscription_plans p ON p.code = COALESCE(t.plan_code, 'vendor_free')
         WHERE t.tenant_uuid = $1
         LIMIT 1
       `, [tenantUuid]);
@@ -54,7 +54,7 @@ class PlanModel {
                NULL::text AS trial_used_at,
                NULL::text AS grace_ends_at
         FROM core.tenants t
-        JOIN core.subscription_plans p ON p.code = t.plan_code
+        JOIN core.subscription_plans p ON p.code = COALESCE(t.plan_code, 'vendor_free')
         WHERE t.tenant_uuid = $1
         LIMIT 1
       `, [tenantUuid]);

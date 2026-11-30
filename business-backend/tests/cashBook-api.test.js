@@ -5,9 +5,11 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const CashBookModel = require('../src/models/CashBookModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const { bearer, TENANT_A, USER_A } = require('./helpers/auth');
 const BIZ = 'b0b0b0b0-b0b0-4b0b-8b0b-b0b0b0b0b0b0'; // the active business (Phase 1)
@@ -72,7 +74,8 @@ describe('GET /api/v1/finance/cash-book', () => {
   beforeEach(() => {
     app = createApp();
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(CashBookModel, 'load').mockResolvedValue({ rows: [], totals: { opening: 0, in: 0, out: 0, closing: 0 } });
   });
   afterEach(() => jest.restoreAllMocks());

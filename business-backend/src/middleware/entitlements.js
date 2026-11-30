@@ -14,10 +14,10 @@ async function loadEntitlements(req) {
   req.tenantUuid = tenantUuid;
   const plan = await PlanModel.getForTenant(tenantUuid);
   // The tier is per tenant, the packs per business: ask for the business of this request (a staff
-  // member tied to one business works on theirs). A legacy tenant (no plan) has full access anyway.
-  const business = plan
-    ? await BusinessIndustryModel.forRequest(tenantUuid, requestedBusiness(req) || (req.member && req.member.business_uuid) || null)
-    : null;
+  // member tied to one business works on theirs).
+  const business = await BusinessIndustryModel.forRequest(
+    tenantUuid, requestedBusiness(req) || (req.member && req.member.business_uuid) || null,
+  );
   req.entitlements = {
     ...entitlementsFromPlan(plan, business),
     billing: billingStateFromPlan(plan),

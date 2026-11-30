@@ -9,7 +9,6 @@ export const BILLING_STATUS_META = Object.freeze({
   grace: { label: 'গ্রেস পিরিয়ড', color: 'warning' },
   expired: { label: 'মেয়াদোত্তীর্ণ', color: 'error' },
   free: { label: 'ফ্রি', color: 'default' },
-  legacy: { label: 'লিগ্যাসি', color: 'primary' },
   suspended: { label: 'স্থগিত', color: 'error' },
   cancelled: { label: 'বাতিল', color: 'default' },
 });

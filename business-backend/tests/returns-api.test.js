@@ -2,8 +2,10 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const ReturnModel = require('../src/models/ReturnModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const { bearer, TENANT_A, USER_A } = require('./helpers/auth');
@@ -19,7 +21,8 @@ beforeEach(() => {
   app = createApp();
   jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
   jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ_T);
-  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+  jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
   jest.spyOn(ReturnModel, 'create').mockResolvedValue({ return_uuid: R, status: 'pending' });
   jest.spyOn(ReturnModel, 'approve').mockResolvedValue({ return_uuid: R, status: 'approved' });
   jest.spyOn(ReturnModel, 'reject').mockResolvedValue({ return_uuid: R, status: 'rejected' });

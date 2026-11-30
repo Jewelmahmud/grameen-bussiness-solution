@@ -1,5 +1,5 @@
 const {
-  FEATURES, entitlementsFromPlan, LEGACY_ENTITLEMENTS, hasFeature, limitOf, withinLimit,
+  FEATURES, UNLIMITED_ENTITLEMENTS, entitlementsFromPlan, hasFeature, limitOf, withinLimit,
 } = require('../src/plans/entitlements');
 
 const VENDOR_FREE = {
@@ -27,7 +27,6 @@ describe('entitlements', () => {
   it('builds entitlements from a plan row', () => {
     expect(entitlementsFromPlan(VENDOR_FREE)).toEqual({
       planCode: 'vendor_free',
-      legacy: false,
       free: true,
       features: ['marketplace'],
       limits: { products: 100, users: 1, businesses: 1, warehouses: 0, pos_terminals: 0, sms_per_month: 0 },
@@ -42,11 +41,16 @@ describe('entitlements', () => {
     expect(entitlementsFromPlan({ ...VENDOR_FREE, features: '["marketplace","pos"]' }).features).toEqual(['marketplace', 'pos']);
   });
 
-  it('gives a tenant without a plan code full legacy access (until it is assigned a plan)', () => {
-    expect(entitlementsFromPlan(null)).toBe(LEGACY_ENTITLEMENTS);
-    expect(LEGACY_ENTITLEMENTS.legacy).toBe(true);
-    FEATURES.forEach((f) => expect(hasFeature(LEGACY_ENTITLEMENTS, f)).toBe(true));
-    expect(limitOf(LEGACY_ENTITLEMENTS, 'products')).toBeNull();
+  it('with no plan row gives the free plan, never more', () => {
+    expect(entitlementsFromPlan(null)).toEqual(entitlementsFromPlan(VENDOR_FREE));
+    expect(entitlementsFromPlan(undefined).features).toEqual(['marketplace']);
+  });
+
+  it('has an unrestricted set for platform admins only', () => {
+    FEATURES.forEach((f) => expect(hasFeature(UNLIMITED_ENTITLEMENTS, f)).toBe(true));
+    expect(limitOf(UNLIMITED_ENTITLEMENTS, 'products')).toBeNull();
+    expect(UNLIMITED_ENTITLEMENTS).toMatchObject({ planCode: null, free: false });
+    expect(Object.isFrozen(UNLIMITED_ENTITLEMENTS)).toBe(true);
   });
 
   it('a free vendor sells on the marketplace but has no POS or ERP modules', () => {
@@ -73,7 +77,7 @@ describe('entitlements', () => {
     const paid = { code: 'dokandar', features: ['marketplace', 'daraz'], limits: {}, subscription_amount: 499,
       subscription_status: 'active', subscription_end_date: '2099-01-01' };
     expect(hasFeature(entitlementsFromPlan(paid), 'daraz')).toBe(true);
-    expect(hasFeature(entitlementsFromPlan(paid, { featureMode: 'packs', subIndustryId: 'x', packIds: [] }), 'daraz')).toBe(true);
+    expect(hasFeature(entitlementsFromPlan(paid, { subIndustryId: 'x', packIds: [] }), 'daraz')).toBe(true);
     expect(hasFeature(entitlementsFromPlan({ ...paid, subscription_status: 'expired', subscription_end_date: '2000-01-01' }), 'daraz')).toBe(false);
   });
 

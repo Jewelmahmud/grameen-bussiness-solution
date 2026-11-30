@@ -13,7 +13,7 @@ describe('billingData helpers', () => {
     expect(BILLING_STATUS_META.grace).toEqual({ label: 'গ্রেস পিরিয়ড', color: 'warning' });
     expect(BILLING_STATUS_META.expired).toEqual({ label: 'মেয়াদোত্তীর্ণ', color: 'error' });
     expect(BILLING_STATUS_META.free).toEqual({ label: 'ফ্রি', color: 'default' });
-    expect(BILLING_STATUS_META.legacy).toEqual({ label: 'লিগ্যাসি', color: 'primary' });
+    expect(BILLING_STATUS_META.legacy).toBeUndefined();
   });
 
   test('maps billing actions to readable Bangla labels', () => {

@@ -3,6 +3,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const MemberModel = require('../src/models/MemberModel');
 const PlanModel = require('../src/models/PlanModel');
@@ -123,7 +124,7 @@ describe('requirePermission', () => {
 describe('wired into the routes', () => {
   const app = createApp();
   beforeEach(() => {
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null); // legacy tenant: every feature
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
   });
 
   it('a cashier is refused the cash book and stock adjustments, an accountant the POS', async () => {

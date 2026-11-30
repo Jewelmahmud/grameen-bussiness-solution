@@ -6,9 +6,11 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const HRModel = require('../src/models/HRModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const { fakeClient } = require('./helpers/fakeClient');
@@ -104,7 +106,8 @@ describe('controller: the business comes from X-Business-Id', () => {
   const owner = () => bearer(USER_A, 'grameen_business_tenant');
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ_B);
     jest.spyOn(HRModel, 'listEmployees').mockResolvedValue([]);
     jest.spyOn(HRModel, 'getEmployee').mockResolvedValue({});

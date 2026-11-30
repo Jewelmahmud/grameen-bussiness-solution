@@ -7,9 +7,11 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const AccountingModel = require('../src/models/AccountingModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const { fakeClient } = require('./helpers/fakeClient');
 const { bearer, TENANT_A, USER_A } = require('./helpers/auth');
@@ -135,7 +137,8 @@ describe('API: default accounts and opening balance', () => {
   beforeEach(() => {
     app = createApp();
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(AccountingModel, 'seedDefaultAccounts').mockResolvedValue([{ account_code: '1000' }]);
     jest.spyOn(AccountingModel, 'setOpeningBalance').mockResolvedValue({ account_uuid: CASH, opening_balance: 500 });
   });

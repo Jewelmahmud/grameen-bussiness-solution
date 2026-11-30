@@ -72,11 +72,11 @@ describe('applyLinesToLedger', () => {
 });
 
 describe('Bookkeeper with two businesses', () => {
-  /** Tenant T is legacy (accounting on). Business A already has its chart; B has none until seeded. */
+  /** Tenant T has accounting. Business A already has its chart; B has none until seeded. */
   function books() {
     const seeded = { [A]: true, [B]: false };
     return fakeClient([
-      [/^SELECT t\.plan_code/, [{ plan_code: null, code: null }]],
+      [/^SELECT t\.plan_code/, [{ plan_code: 'x', code: 'x', subscription_amount: '0', features: ['accounting'], limits: {} }]],
       [/^SELECT account_uuid, account_code, account_type FROM finance\.chart_of_accounts/,
         (p) => (seeded[p[1]] ? p[2].map((c) => ({ account_uuid: ACC(p[1], c), account_code: c, account_type: TYPES[c] })) : [])],
       [/^INSERT INTO finance\.chart_of_accounts/, (p) => { seeded[p[1]] = true; return []; }],

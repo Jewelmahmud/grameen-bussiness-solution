@@ -47,15 +47,19 @@ const FREE_EXPIRED_LIMITS = Object.freeze({
   sms_per_month: 0,
 });
 
-/**
- * Tenants created before plans existed have no plan_code. They keep full access
- * until an admin or a payment assigns them a plan, so nobody loses access by surprise.
- */
-const LEGACY_ENTITLEMENTS = Object.freeze({
+/** The free plan, used when there is no plan row to read: a missing plan never opens anything. */
+const NO_PLAN = Object.freeze({
+  code: 'vendor_free',
+  subscription_amount: '0',
+  features: Object.freeze(['marketplace']),
+  limits: FREE_EXPIRED_LIMITS,
+});
+
+/** Everything, without limits: platform admins only (they pass every feature gate). */
+const UNLIMITED_ENTITLEMENTS = Object.freeze({
   planCode: null,
-  legacy: true,
   free: false,
-  features: [...FEATURES],
+  features: Object.freeze([...FEATURES]),
   limits: Object.freeze(Object.fromEntries(LIMITS.map((k) => [k, null]))),
 });
 
@@ -67,21 +71,9 @@ const parseJson = (value, fallback) => {
   return value;
 };
 
-/** Computes live billing lifecycle state for a tenant plan row (or null for legacy). */
-function billingStateFromPlan(plan) {
-  if (!plan) {
-    return {
-      state: 'legacy',
-      hasPaidAccess: true,
-      trialEligible: false,
-      daysLeft: null,
-      graceDaysLeft: 0,
-      graceEndsAt: null,
-      trialEndsAt: null,
-      endDate: null,
-      billingPeriod: 'monthly',
-    };
-  }
+/** Computes live billing lifecycle state for a tenant plan row (no row: the free plan). */
+function billingStateFromPlan(row) {
+  const plan = row || NO_PLAN;
   return {
     ...evaluateSubscriptionState({
       planCode: plan.code,
@@ -97,16 +89,28 @@ function billingStateFromPlan(plan) {
 }
 
 /**
- * What a business may use. The plan is the size tier (a ceiling). A business with
- * featureMode 'packs' (every business created after Phase 3) gets only tier ∩ (core + its packs);
- * any other business, and any business without taxonomy data, gets the plan's features exactly
- * as before (ADR-013: existing businesses keep identical features).
- * Expired/suspended paid plans drop to marketplace-only features until renewed.
- * @param {object|null} plan row of core.subscription_plans, null = legacy tenant
- * @param {{featureMode: string, subIndustryId: string|null, packIds: string[]|null}} [business]
+ * Narrows entitlements to core + the packs of the business. Without a business, or without taxonomy
+ * data for it, they are returned unchanged.
  */
-function entitlementsFromPlan(plan, business) {
-  if (!plan) return LEGACY_ENTITLEMENTS;
+function narrowToBusiness(entitlements, business) {
+  if (!business || !Array.isArray(business.packIds) || !business.subIndustryId) return entitlements;
+  const allowed = new Set([...CORE_FEATURES, ...featuresOfPacks(business.packIds)]);
+  return {
+    ...entitlements,
+    features: entitlements.features.filter((f) => allowed.has(f)),
+    industry: { subIndustryId: business.subIndustryId, packs: [...business.packIds] },
+  };
+}
+
+/**
+ * What a business may use. The plan is the size tier (a ceiling) and the business type narrows it:
+ * tier ∩ (core + the packs of the business). A business without taxonomy data gets the whole tier.
+ * Expired/suspended paid plans drop to marketplace-only features until renewed.
+ * @param {object|null} row row of core.subscription_plans; null counts as the free plan
+ * @param {{subIndustryId: string|null, packIds: string[]|null}} [business]
+ */
+function entitlementsFromPlan(row, business) {
+  const plan = row || NO_PLAN;
   const features = parseJson(plan.features, []);
   const limits = parseJson(plan.limits, {});
   const isPaidPlan = Number(plan.subscription_amount) > 0;
@@ -115,7 +119,6 @@ function entitlementsFromPlan(plan, business) {
 
   const result = {
     planCode: plan.code,
-    legacy: false,
     free: !isPaidPlan || paidExpired,
     features: paidExpired
       ? ['marketplace']
@@ -124,12 +127,7 @@ function entitlementsFromPlan(plan, business) {
       ? { ...FREE_EXPIRED_LIMITS }
       : Object.fromEntries(LIMITS.map((k) => [k, limits[k] === undefined ? null : limits[k]])),
   };
-  const usesPacks = business && business.featureMode === 'packs' && Array.isArray(business.packIds) && business.subIndustryId;
-  if (!usesPacks) return result;
-  const allowed = new Set([...CORE_FEATURES, ...featuresOfPacks(business.packIds)]);
-  result.features = result.features.filter((f) => allowed.has(f));
-  result.industry = { featureMode: 'packs', subIndustryId: business.subIndustryId, packs: [...business.packIds] };
-  return result;
+  return narrowToBusiness(result, business);
 }
 
 const hasFeature = (entitlements, feature) => entitlements.features.includes(feature);
@@ -147,5 +145,5 @@ const withinLimit = (entitlements, key, current) => {
 };
 
 module.exports = {
-  FEATURES, LIMITS, LEGACY_ENTITLEMENTS, entitlementsFromPlan, billingStateFromPlan, hasFeature, limitOf, withinLimit,
+  FEATURES, LIMITS, UNLIMITED_ENTITLEMENTS, entitlementsFromPlan, billingStateFromPlan, hasFeature, limitOf, withinLimit,
 };

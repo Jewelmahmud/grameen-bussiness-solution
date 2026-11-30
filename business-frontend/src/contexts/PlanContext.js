@@ -2,52 +2,61 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { planService } from '../services/planService';
 import { FALLBACK_PLANS, mergePlans } from '../config/plans';
 import { planAllows } from '../config/planFeatures';
-import { industryAllows, isPackMode, upcomingPacksOf } from '../config/packs';
+import { coreAllows, industryAllows, isPackMode, upcomingPacksOf } from '../config/packs';
 import { useOptionalBusiness } from '../business/BusinessContext';
 
 const PlanContext = createContext(null);
 
-/** Entitlements of the signed-in tenant/business (plan, features, limits, industry packs, usage). */
+/**
+ * Entitlements of the signed-in tenant/business (plan, features, limits, industry packs, usage).
+ * `status`: 'loading' | 'ready' | 'error'. `entitlements` is null unless it belongs to the active
+ * business, and until it is ready only core features count as the business's own.
+ */
 export const PlanProvider = ({ children, service = planService }) => {
   const businessCtx = useOptionalBusiness();
   const activeBusinessId = businessCtx?.activeBusinessId || null;
-  const [entitlements, setEntitlements] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // What was last fetched, and for which business.
+  const [fetched, setFetched] = useState({ businessId: activeBusinessId, data: null, status: 'loading' });
   const requestIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    setLoading(true);
+    // A refresh of a business already loaded keeps its data on screen.
+    const keeps = (previous) => previous.status === 'ready' && previous.businessId === activeBusinessId;
+    const failed = (previous) => (keeps(previous) ? previous : { businessId: activeBusinessId, data: null, status: 'error' });
+    setFetched((previous) => (keeps(previous) ? previous : { businessId: activeBusinessId, data: null, status: 'loading' }));
     try {
       const data = activeBusinessId
         ? await service.fetchEntitlements(activeBusinessId)
         : await service.fetchEntitlements();
       if (requestId === requestIdRef.current) {
-        setEntitlements(data);
+        setFetched((previous) => (data ? { businessId: activeBusinessId, data, status: 'ready' } : failed(previous)));
       }
     } catch (e) {
       if (requestId === requestIdRef.current) {
-        // Unknown: show everything; the API still enforces what the plan/business allows.
-        setEntitlements(null);
-      }
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setLoading(false);
+        setFetched(failed);
       }
     }
   }, [service, activeBusinessId]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Right after a business switch the data on hand is the previous business's: never show it.
+  const current = fetched.businessId === activeBusinessId;
+  const entitlements = current ? fetched.data : null;
+  const status = current ? fetched.status : 'loading';
+
   const value = useMemo(() => ({
     entitlements,
-    loading,
+    status,
+    loading: status === 'loading',
     refresh,
+    // Open while unknown: the API still enforces what the plan allows.
     allows: (feature) => planAllows(entitlements, feature),
-    industryAllows: (feature) => industryAllows(entitlements, feature),
+    industryAllows: (feature) => (status === 'ready' ? industryAllows(entitlements, feature) : coreAllows(feature)),
     packMode: isPackMode(entitlements),
     upcomingPacks: upcomingPacksOf(entitlements),
-  }), [entitlements, loading, refresh]);
+  }), [entitlements, status, refresh]);
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
 };

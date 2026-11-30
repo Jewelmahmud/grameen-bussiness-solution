@@ -1,6 +1,6 @@
 {
  "description": "Maps the old business.business_types (matched by English name) to taxonomy sub-industries. business_type = the new taxonomy business type it corresponds to (null = none). Review file: business-frontend/docs/phase3-business-type-mapping.md.",
- "taxonomy_version": "1.1.0",
+ "taxonomy_version": "1.2.0",
  "mappings": [
   {
    "name": "Agricultural Machine Rental",
@@ -553,10 +553,9 @@
   },
   {
    "name": "Hardware Store",
-   "sub_industry": "retail_supermarkets_ecommerce",
-   "business_type": null,
-   "confidence": "uncertain",
-   "note": "The taxonomy has no hardware shop; building material wholesalers are under wholesale."
+   "sub_industry": "hardware_building_retail",
+   "business_type": "Hardware shops",
+   "confidence": "exact"
   },
   {
    "name": "Herbal Store",

@@ -2,6 +2,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const WarrantyModel = require('../src/models/WarrantyModel');
 const PlanModel = require('../src/models/PlanModel');
 const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
@@ -20,7 +21,7 @@ beforeEach(() => {
   app = createApp();
   jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
   jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ_T);
-  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null); // legacy tenant: full access
+  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
   jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null); // plan-mode business: plan features only
   jest.spyOn(WarrantyModel, 'lookup').mockResolvedValue([{ warranty_uuid: W }]);
   jest.spyOn(WarrantyModel, 'list').mockResolvedValue([]);

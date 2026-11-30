@@ -45,7 +45,7 @@ import { UPGRADE_PATH } from '../../plan/LockedFeature';
 const formatLimit = (val) => (val === null || val === undefined ? 'সীমাহীন' : Number(val).toLocaleString('bn-BD'));
 
 /**
- * Subscription settings: live lifecycle status (active / trial / grace / expired / free / legacy),
+ * Subscription settings: live lifecycle status (active / trial / grace / expired / free),
  * trial activation for eligible free vendors, renewal/upgrade entry points, free downgrade, and
  * subscription invoice history with CSV download.
  */
@@ -192,7 +192,7 @@ const SubscriptionSettingsPage = ({ billing = billingApi }) => {
             <Grid item xs={12} md={6}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1, flexWrap: 'wrap' }}>
                 <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                  {current?.plan_name || 'লিগ্যাসি প্ল্যান'}
+                  {current?.plan_name || 'গ্রামীণ ভেন্ডর'}
                 </Typography>
                 <Chip label={statusMeta.label} color={statusMeta.color} size="small" />
                 {current?.billingPeriod && isPaidPlan && (

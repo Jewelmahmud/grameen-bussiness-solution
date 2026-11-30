@@ -181,6 +181,19 @@ describe('UpgradePage', () => {
     await waitFor(() => expect(billing.startTrial).toHaveBeenCalledWith('dokandar'));
   });
 
+  it('asks for no price quote for a platform admin', async () => {
+    const billing = { getQuote: jest.fn().mockResolvedValue(null), startTrial: jest.fn(), switchPlan: jest.fn() };
+    const { fetchEntitlements } = renderWithPlan(<UpgradePage payment={fakePayment()} billing={billing} redirect={jest.fn()} />, {
+      entitlements: { bypass: true, planCode: null, free: false, features: [] },
+      path: `${UPGRADE}?plan=byabshayi`,
+      upgradeRoute: false,
+    });
+    await waitFor(() => expect(fetchEntitlements).toHaveBeenCalled());
+    billing.getQuote.mockClear();
+    fireEvent.click(await screen.findByRole('radio', { name: /দোকানদার/ }));
+    expect(billing.getQuote).not.toHaveBeenCalled();
+  });
+
   it('switches immediately without gateway when credit covers full target plan', async () => {
     const payment = fakePayment();
     const billing = {
@@ -217,12 +230,6 @@ describe('UnlockMoreCard', () => {
     expect(screen.getByText('হিসাব')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'প্ল্যান দেখুন' }));
     expect(screen.getByText(/^UPGRADE\s*$/)).toBeInTheDocument();
-  });
-
-  it('renders nothing for legacy tenants', async () => {
-    const { container } = renderWithPlan(<UnlockMoreCard />, { entitlements: { legacy: true, features: [] } });
-    await waitFor(() => expect(planService.fetchPlans).toBeDefined());
-    expect(container).toBeEmptyDOMElement();
   });
 
   it('renders nothing when the plan has every menu feature', async () => {

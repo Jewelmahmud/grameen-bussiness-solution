@@ -133,10 +133,12 @@ import {
   PackSuspense,
 } from '../../packs/lazyPackScreens';
 import { usePlan } from '../../contexts/PlanContext';
-import { filterMenuByIndustry, markMenuByPlan } from '../../config/planFeatures';
-import { industryAllows } from '../../config/packs';
+import { filterMenuByIndustry, filterMenuByStatus, markMenuByPlan } from '../../config/planFeatures';
+import PlanLoadError from '../../plan/PlanLoadError';
 import { getWebsiteLanguage } from '../../industry/industryData';
 import StaffPage from '../../staff/StaffPage';
+import MoreFeaturesPage from '../../business/MoreFeaturesPage';
+import { businessFeaturesApi } from '../../services/ErpApiService';
 import ApprovalsPage from '../../approvals/ApprovalsPage';
 import MarketplaceListingsPage from '../../marketplace/MarketplaceListingsPage';
 import DarazPage from '../../daraz/DarazPage';
@@ -170,7 +172,9 @@ const InventoryDashboard = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { isModuleEnabled } = useModules();
-  const { entitlements } = usePlan();
+  const {
+    entitlements, status: planStatus, refresh: refreshPlan, industryAllows,
+  } = usePlan();
   const businessCtx = useOptionalBusiness();
   const activeBusinessId = businessCtx?.activeBusinessId || null;
   const [anchorEl, setAnchorEl] = useState(null);
@@ -491,9 +495,10 @@ const InventoryDashboard = () => {
     return items;
   };
 
-  // Hide items outside the business's industry packs, mark tier-locked items, then apply staff permissions.
+  // Core items only until the permissions are known; then hide items outside the business's industry
+  // packs, mark tier-locked items and apply staff permissions.
   const menuItems = filterMenuByMember(
-    markMenuByPlan(filterMenuByIndustry(getMenuItems(), entitlements), entitlements),
+    markMenuByPlan(filterMenuByIndustry(filterMenuByStatus(getMenuItems(), planStatus), entitlements), entitlements),
     entitlements,
   );
   const safeTab = currentTab >= 0 && currentTab < menuItems.length ? currentTab : false;
@@ -677,7 +682,7 @@ const InventoryDashboard = () => {
             gap: 1, 
             mr: 2 
           }}>
-            {industryAllows(entitlements, 'pos') && (
+            {industryAllows('pos') && (
               <Button
                 variant="contained"
                 size="small"
@@ -779,6 +784,14 @@ const InventoryDashboard = () => {
                   <PersonIcon fontSize="small" />
                 </ListItemIcon>
                 স্টাফ ও অনুমতি
+              </MenuItem>
+            )}
+            {!(entitlements && entitlements.member) && (
+              <MenuItem component={Link} to="/business/dashboard/settings/features" onClick={handleMenuClose}>
+                <ListItemIcon>
+                  <SettingsIcon fontSize="small" />
+                </ListItemIcon>
+                আরও সুবিধা
               </MenuItem>
             )}
             <MenuItem component={Link} to="/business/dashboard/approvals" onClick={handleMenuClose}>
@@ -1086,7 +1099,7 @@ const InventoryDashboard = () => {
             দ্রুত কার্যক্রম
           </Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {industryAllows(entitlements, 'pos') && (
+            {industryAllows('pos') && (
               <Button
                 variant="contained"
                 size="small"
@@ -1419,7 +1432,7 @@ const InventoryDashboard = () => {
                   মানব সম্পদ
                 </Button>
                 
-                {isModuleEnabled('payroll') && industryAllows(entitlements, 'payroll') && (
+                {isModuleEnabled('payroll') && industryAllows('payroll') && (
                   <Button
                     variant="contained"
                     startIcon={<AttachMoneyIcon />}
@@ -1568,6 +1581,7 @@ const InventoryDashboard = () => {
             width: '100%',
           }}
         >
+          {planStatus === 'error' && <PlanLoadError onRetry={refreshPlan} />}
           <PackSuspense>
             <Routes>
             {isPOSPage ? (
@@ -1891,6 +1905,7 @@ const InventoryDashboard = () => {
                 <Route path="/settings/profile" element={<ProfileSettingsPage />} />
                 <Route path="/settings/business" element={<BusinessSettingsPage />} />
                 <Route path="/settings/staff" element={<StaffPage />} />
+                <Route path="/settings/features" element={<MoreFeaturesPage api={businessFeaturesApi} />} />
                 <Route
                   path="/approvals"
                   element={<ApprovalsPage member={entitlements?.member ? { ...entitlements.member, userUuid: user?.id } : null} />}
@@ -1911,7 +1926,7 @@ const InventoryDashboard = () => {
 
 // Default dashboard home component
 const Dashboard = () => {
-  const { entitlements } = usePlan();
+  const { industryAllows } = usePlan();
   const [inventoryData, setInventoryData] = useState({
     totalProducts: 0,
     lowStockItems: 0,
@@ -2378,7 +2393,7 @@ const Dashboard = () => {
                 <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
                   কম স্টক সতর্কতা
                 </Typography>
-                {industryAllows(entitlements, 'pos') && (
+                {industryAllows('pos') && (
                   <Button 
                     variant="outlined" 
                     size="small"

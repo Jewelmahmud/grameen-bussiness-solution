@@ -59,7 +59,7 @@ function diffDays(fromStr, toStr) {
 }
 
 /**
- * Derives live lifecycle state (`legacy`, `free`, `trial`, `active`, `grace`, `expired`,
+ * Derives live lifecycle state (`free`, `trial`, `active`, `grace`, `expired`,
  * `suspended`, `cancelled`), access flag, and countdowns for a tenant.
  */
 function evaluateSubscriptionState({
@@ -72,24 +72,11 @@ function evaluateSubscriptionState({
   graceEndsAt = null,
   today = todayInDhaka(),
 } = {}) {
-  if (!planCode) {
-    return {
-      state: 'legacy',
-      hasPaidAccess: true,
-      trialEligible: false,
-      daysLeft: null,
-      graceDaysLeft: 0,
-      graceEndsAt: null,
-      trialEndsAt: null,
-      endDate: null,
-    };
-  }
-
   const endDate = toDateString(subscriptionEndDate);
   const trialEnd = toDateString(trialEndsAt);
   const explicitGraceEnd = toDateString(graceEndsAt);
 
-  if (!(Number(planAmount) > 0)) {
+  if (!planCode || !(Number(planAmount) > 0)) {
     return {
       state: 'free',
       hasPaidAccess: false,
@@ -212,7 +199,7 @@ function evaluateSubscriptionState({
 
 /**
  * Prorated unused-days credit for switching away from an active paid plan.
- * Free, legacy, trial, grace, and expired subscriptions hold 0 credit.
+ * Free, trial, grace, and expired subscriptions hold 0 credit.
  */
 function computeUnusedCredit({
   currentPlan = null,

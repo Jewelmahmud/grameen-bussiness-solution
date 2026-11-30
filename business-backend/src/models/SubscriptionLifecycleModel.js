@@ -21,7 +21,7 @@ class SubscriptionLifecycleModel {
     try {
       const result = await SafeQuery.execute(`
         SELECT t.tenant_uuid,
-               t.plan_code,
+               COALESCE(t.plan_code, 'vendor_free') AS plan_code,
                t.subscription_plan,
                t.subscription_status,
                t.subscription_amount,
@@ -41,7 +41,7 @@ class SubscriptionLifecycleModel {
                p.features,
                p.limits
         FROM core.tenants t
-        LEFT JOIN core.subscription_plans p ON p.code = t.plan_code
+        LEFT JOIN core.subscription_plans p ON p.code = COALESCE(t.plan_code, 'vendor_free')
         WHERE t.tenant_uuid = $1
         LIMIT 1
       `, [tenantUuid]);
@@ -51,7 +51,7 @@ class SubscriptionLifecycleModel {
       if (!error || error.code !== '42703') throw error;
       const fallback = await SafeQuery.execute(`
         SELECT t.tenant_uuid,
-               t.plan_code,
+               COALESCE(t.plan_code, 'vendor_free') AS plan_code,
                t.subscription_plan,
                t.subscription_status,
                t.subscription_amount,
@@ -71,7 +71,7 @@ class SubscriptionLifecycleModel {
                p.features,
                p.limits
         FROM core.tenants t
-        LEFT JOIN core.subscription_plans p ON p.code = t.plan_code
+        LEFT JOIN core.subscription_plans p ON p.code = COALESCE(t.plan_code, 'vendor_free')
         WHERE t.tenant_uuid = $1
         LIMIT 1
       `, [tenantUuid]);

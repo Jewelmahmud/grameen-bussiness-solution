@@ -1187,6 +1187,15 @@ export const settingsApi = {
     }).then(extractData),
 };
 
+// "More features": the optional modules of the active business.
+export const businessFeaturesApi = {
+  list: () =>
+    axios.get(`${BASE()}/business-features`, { headers: getHeaders() }).then(extractData),
+
+  setPack: (packId, enabled) =>
+    axios.put(`${BASE()}/business-features/${packId}`, { enabled }, { headers: getHeaders() }).then(extractData),
+};
+
 // Per business settings: invoice prefix and texts, weekly off days, holidays, warehouse branches.
 export const businessSettingsApi = {
   get: () =>

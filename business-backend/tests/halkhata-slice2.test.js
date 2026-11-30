@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const SafeQuery = require('../src/utils/safeQuery');
 const BusinessScope = require('../src/utils/businessScope');
 const PlanModel = require('../src/models/PlanModel');
@@ -319,7 +320,7 @@ describe('earlier due posting', () => {
 describe('halkhata slice 2 routes', () => {
   const owner = () => bearer(USER_A, 'grameen_business_tenant');
   const base = '/api/v1/finance/halkhata';
-  beforeEach(() => { jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null); });
+  beforeEach(() => { jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN); });
 
   it('covers events, invitations, attendance and settings for the active business', async () => {
     const list = jest.spyOn(HalkhataEventModel, 'list').mockResolvedValue([]);

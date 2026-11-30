@@ -1,4 +1,4 @@
-import { industryAllows, isPackMode } from './packs';
+import { coreAllows, industryAllows, isPackMode } from './packs';
 
 /**
  * Plan-based visibility of ERP screens. The backend enforces the same rules
@@ -10,7 +10,7 @@ import { industryAllows, isPackMode } from './packs';
  * @param {string|string[]|null} feature one feature, any of several, or null (always allowed)
  */
 export function planAllows(entitlements, feature) {
-  if (!feature || !entitlements || entitlements.legacy) return true;
+  if (!feature || !entitlements) return true;
   const wanted = Array.isArray(feature) ? feature : [feature];
   return wanted.some((f) => entitlements.features.includes(f));
 }
@@ -85,10 +85,10 @@ export function filterEnabledFeatures(features, isModuleEnabled) {
 
 /**
  * Keeps every menu item; marks the ones the plan does not include with `locked: true`
- * (a group only when all its sub-items are locked). Unknown or legacy entitlements: unchanged.
+ * (a group only when all its sub-items are locked). Unknown entitlements: unchanged.
  */
 export function markMenuByPlan(items, entitlements) {
-  if (!entitlements || entitlements.legacy) return items;
+  if (!entitlements) return items;
   const mark = (item) => (planAllows(entitlements, item.feature) ? item : { ...item, locked: true });
   return items.map((item) => {
     if (!item.subItems) return mark(item);
@@ -97,15 +97,15 @@ export function markMenuByPlan(items, entitlements) {
   });
 }
 
-/** Features from `features` inside the business's industry packs that the plan tier lacks ([] when unknown or legacy). */
+/** Features from `features` inside the business's industry packs that the plan tier lacks ([] when unknown). */
 export function lockedFeatures(entitlements, features) {
-  if (!entitlements || entitlements.legacy) return [];
+  if (!entitlements) return [];
   return features.filter((f) => industryAllows(entitlements, f) && !planAllows(entitlements, f));
 }
 
 /**
  * Removes menu items (and empty groups) outside the active business's capability packs.
- * Unchanged outside pack mode (existing plan-mode businesses, legacy tenants, or loading).
+ * Unchanged without an industry block (entitlements not loaded, platform admins).
  */
 export function filterMenuByIndustry(items, entitlements) {
   if (!isPackMode(entitlements)) return items;
@@ -114,6 +114,19 @@ export function filterMenuByIndustry(items, entitlements) {
       ? { ...item, subItems: item.subItems.filter((sub) => industryAllows(entitlements, sub.feature)) }
       : item))
     .filter((item) => (item.subItems ? item.subItems.length > 0 : industryAllows(entitlements, item.feature)));
+}
+
+/**
+ * Until the permissions are known ('loading' or 'error'), keeps only what every business has, so a
+ * module of another business type is never shown. 'ready': unchanged.
+ */
+export function filterMenuByStatus(items, status) {
+  if (status === 'ready') return items;
+  return items
+    .map((item) => (item.subItems
+      ? { ...item, subItems: item.subItems.filter((sub) => coreAllows(sub.feature)) }
+      : item))
+    .filter((item) => (item.subItems ? item.subItems.length > 0 : coreAllows(item.feature)));
 }
 
 /** Applies industry pack visibility first, then marks tier-locked items. */

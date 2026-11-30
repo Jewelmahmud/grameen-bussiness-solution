@@ -6,6 +6,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const BranchModel = require('../src/models/BranchModel');
 const PlanModel = require('../src/models/PlanModel');
@@ -122,7 +123,7 @@ describe('/api/v1/branches', () => {
   const owner = () => bearer(USER_A, 'grameen_business_tenant');
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ_B);
     jest.spyOn(BranchModel, 'list').mockResolvedValue([MAIN]);
     jest.spyOn(BranchModel, 'create').mockResolvedValue({ branch_uuid: BR, code: 'BR-001' });

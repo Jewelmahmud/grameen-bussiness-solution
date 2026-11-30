@@ -2,10 +2,12 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const ProductModel = require('../src/models/ProductModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const CatalogOwnership = require('../src/utils/catalogOwnership');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const {
   TENANT_A, TENANT_B, USER_A, ADMIN_ID, bearer,
 } = require('./helpers/auth');
@@ -31,8 +33,9 @@ function givenDatabase() {
     jest.spyOn(ProductModel, fn).mockResolvedValue({ ok: true });
   }
   jest.spyOn(ProductModel, 'getProducts').mockResolvedValue([]);
-  // Tenants here have no plan yet (legacy): plan limits are covered in plans-api.test.js.
-  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+// Plan limits are covered in plans-api.test.js.
+  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+  jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
   jest.spyOn(PlanModel, 'countTenantProducts').mockResolvedValue(0);
 }
 

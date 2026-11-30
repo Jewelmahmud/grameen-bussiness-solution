@@ -5,6 +5,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const LedgerReportModel = require('../src/models/LedgerReportModel');
 const PlanModel = require('../src/models/PlanModel');
@@ -113,7 +114,7 @@ describe('GET /api/v1/finance/reports/*', () => {
   beforeEach(() => {
     app = createApp();
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null); // plan-mode business: plan features only
     jest.spyOn(LedgerReportModel, 'trialBalance').mockResolvedValue({ balanced: true });
     jest.spyOn(LedgerReportModel, 'profitAndLoss').mockResolvedValue({ net_profit: 5 });

@@ -6,14 +6,14 @@ const TenantContext = require('../utils/tenantContext');
 const AuthMiddleware = require('../middleware/authMiddleware');
 const Roles = require('../auth/roles');
 const { loadEntitlements } = require('../middleware/entitlements');
-const { entitlementsFromPlan } = require('../plans/entitlements');
+const { entitlementsFromPlan, UNLIMITED_ENTITLEMENTS } = require('../plans/entitlements');
 const { permissionsOf } = require('../auth/permissions');
 
 const router = express.Router();
 
 const toPublicPlan = (row, industry = null, packPrice = null) => {
   const business = industry
-    ? { featureMode: 'packs', subIndustryId: industry.subIndustryId, packIds: industry.packIds }
+    ? { subIndustryId: industry.subIndustryId, packIds: industry.packIds }
     : undefined;
   const e = entitlementsFromPlan(row, business);
   const monthly = (Number(row.subscription_amount) || 0) + (packPrice ? Number(packPrice.monthly) || 0 : 0);
@@ -68,7 +68,7 @@ router.get('/me/entitlements', AuthMiddleware.requireAuth, async (req, res) => {
   try {
     // Platform admins pass every feature gate (requireFeature), so the UI must not lock anything for them.
     if (Roles.isPlatformAdmin(req.user)) {
-      return res.json({ success: true, data: { ...entitlementsFromPlan(null), bypass: true, requestedPlanCode: null, usage: { products: null } } });
+      return res.json({ success: true, data: { ...UNLIMITED_ENTITLEMENTS, bypass: true, requestedPlanCode: null, usage: { products: null } } });
     }
     const entitlements = await loadEntitlements(req);
     const products = await PlanModel.countTenantProducts(req.tenantUuid);

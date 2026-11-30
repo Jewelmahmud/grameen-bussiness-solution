@@ -10,6 +10,13 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-30-business-type-platform-design.md` (master plan: §0 where work stands, §5 Phase 1; accepted 2026-11-30)
 
+## Change of decision during the build (owner, 2026-11-30)
+
+The product is not launched, so nothing legacy is kept (master plan §8, decision 8). This replaces: the legacy
+filtering rules of Tasks 3 and 6 (a tenant with no plan is now on the free plan; every business is filtered by
+type), all of Task 4 (the switch script and its helpers were deleted), the `plan`-mode cases of Tasks 5 and 8,
+and Steps 2-3 of Task 9.
+
 ## Global Constraints
 
 - Test first. Backend tests start with `jest.mock('../src/config/database', () => require('./helpers/noDb'));`; `.env` points to a live database.

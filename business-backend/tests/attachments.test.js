@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const rules = require('../src/attachments/attachmentRules');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
@@ -43,7 +44,7 @@ beforeEach(() => {
   pool.query.mockResolvedValue({ rows: [], rowCount: 0 });
   jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
   jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(BIZ);
-  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
 });
 afterEach(() => {
   jest.restoreAllMocks();

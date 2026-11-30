@@ -8,12 +8,14 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const SafeQuery = require('../src/utils/safeQuery');
 const PurchasingModel = require('../src/models/PurchasingModel');
 const PurchaseRequisitionModel = require('../src/models/PurchaseRequisitionModel');
 const GoodsReceiptModel = require('../src/models/GoodsReceiptModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const BusinessScope = require('../src/utils/businessScope');
 const Bookkeeper = require('../src/finance/bookkeeper');
@@ -337,7 +339,8 @@ describe('requisition and goods receipt routes', () => {
   const base = '/api/v1/purchasing';
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(T);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+    jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
     jest.spyOn(BusinessScope, 'resolveBusiness').mockResolvedValue(B);
   });
 

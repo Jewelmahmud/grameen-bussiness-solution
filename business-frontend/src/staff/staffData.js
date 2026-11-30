@@ -50,9 +50,8 @@ export function buildStaffUpdate({ role, businessId, designation }) {
 }
 
 /**
- * Can the logged-in user do `action` in `module`? Owners (member = null), legacy
- * entitlements and a not-yet-loaded response are never restricted here; the server
- * still enforces every call.
+ * Can the logged-in user do `action` in `module`? Owners (member = null) and a
+ * not-yet-loaded response are never restricted here; the server still enforces every call.
  */
 export function memberAllows(entitlements, module, action = 'read') {
   const member = entitlements && entitlements.member;

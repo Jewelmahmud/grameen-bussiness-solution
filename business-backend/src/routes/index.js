@@ -220,6 +220,9 @@ router.use('/approvals', require('./approvalRoutes'));
 // Per business settings: invoice prefix and texts, weekly off days, holidays, warehouse branches
 router.use('/business-settings', require('./businessSettingsRoutes'));
 
+// "More features": optional modules of the active business (changes: owner only)
+router.use('/business-features', require('./businessFeatureRoutes'));
+
 // Header bell: live alerts, limited to what the caller may read
 router.use('/alerts', require('./alertRoutes'));
 

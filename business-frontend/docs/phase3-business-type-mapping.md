@@ -1,10 +1,10 @@
 # Phase 3: mapping of the old business types
 
-Generated from `business-backend/schemas/data/legacy-business-type-map.json` (taxonomy 1.1.0). Do not edit by hand: change the JSON and run `node scripts/generateMappingReview.js` in `business-backend`.
+Generated from `business-backend/schemas/data/legacy-business-type-map.json` (taxonomy 1.2.0). Do not edit by hand: change the JSON and run `node scripts/generateMappingReview.js` in `business-backend`.
 
-195 old types: 99 exact, 61 close, 26 uncertain, 9 fallback (General). Matching is by English name. Existing businesses keep their features whatever this table says; it decides the starting packs and modules of businesses created from now on.
+195 old types: 100 exact, 61 close, 25 uncertain, 9 fallback (General). Matching is by English name. It decides a business's packs and modules.
 
-## Uncertain (26): please decide
+## Uncertain (25): please decide
 
 | Old business type | Sub-industry | Taxonomy type | Confidence | Note |
 |---|---|---|---|---|
@@ -21,7 +21,6 @@ Generated from `business-backend/schemas/data/legacy-business-type-map.json` (ta
 | Generator Sales | Automotive, machinery, equipment & rental services | Industrial equipment dealers | uncertain | Could be electrical equipment retail. |
 | Handicrafts | Retail, supermarkets & online commerce | - | uncertain | Seller (retail) or maker (manufacturing)? |
 | Handloom | Manufacturing, industrial production & factories | Textile manufacturing | uncertain | Weaver (manufacturing) or cloth seller (retail)? |
-| Hardware Store | Retail, supermarkets & online commerce | - | uncertain | The taxonomy has no hardware shop; building material wholesalers are under wholesale. |
 | Herbal Store | Pharmacy, healthcare retail & medical supplies | - | uncertain | Herbal products with expiry dates: pharmacy packs fit, but it is not a medicine shop. |
 | Honey & Beekeeping | Agriculture, farming & plantation | - | uncertain | No beekeeping type; closest is agriculture. |
 | Hospital | Healthcare, clinics & medical services | Private clinics | uncertain | Hospitals were removed from the taxonomy (owner, v1.1.0); mapped to clinics. |
@@ -142,7 +141,7 @@ Generated from `business-backend/schemas/data/legacy-business-type-map.json` (ta
 | Guest House | Hotel, accommodation, tourism & travel | Guest houses | exact |  |
 | Handicrafts | Retail, supermarkets & online commerce | - | uncertain | Seller (retail) or maker (manufacturing)? |
 | Handloom | Manufacturing, industrial production & factories | Textile manufacturing | uncertain | Weaver (manufacturing) or cloth seller (retail)? |
-| Hardware Store | Retail, supermarkets & online commerce | - | uncertain | The taxonomy has no hardware shop; building material wholesalers are under wholesale. |
+| Hardware Store | Hardware, sanitary & building materials retail | Hardware shops | exact |  |
 | Herbal Store | Pharmacy, healthcare retail & medical supplies | - | uncertain | Herbal products with expiry dates: pharmacy packs fit, but it is not a medicine shop. |
 | Home Appliances | Electronics, technology & telecommunications retail | Home appliance retailers | exact |  |
 | Home Cleaning | Personal care, lifestyle & household services | Home cleaning services | exact |  |

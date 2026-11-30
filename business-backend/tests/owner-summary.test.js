@@ -6,6 +6,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const pool = require('../src/config/database');
 const OwnerSummaryModel = require('../src/models/OwnerSummaryModel');
 const CashBookModel = require('../src/models/CashBookModel');
@@ -102,7 +103,7 @@ describe('OwnerSummaryModel.summary', () => {
 describe('GET /api/v1/business/summary', () => {
   beforeEach(() => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null);
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     jest.spyOn(OwnerSummaryModel, 'summary').mockResolvedValue({ businesses: [], totals: {} });
   });
 

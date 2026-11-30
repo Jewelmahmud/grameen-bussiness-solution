@@ -58,12 +58,104 @@ describe('PlanProvider', () => {
     expect(result.current.allows('pos')).toBe(false);
   });
 
-  it('allows everything if entitlements cannot be loaded (the API still enforces)', async () => {
+  it('while loading, only core features belong to the business', () => {
+    const service = { fetchEntitlements: jest.fn(() => new Promise(() => {})), fetchPlans: jest.fn() };
+    const { result } = renderHook(() => usePlan(), { wrapper: wrapper(service) });
+    expect(result.current.status).toBe('loading');
+    expect(result.current.loading).toBe(true);
+    expect(result.current.industryAllows('pos')).toBe(false);
+    expect(result.current.industryAllows('sales')).toBe(true);
+    expect(result.current.industryAllows(['pos', 'inventory'])).toBe(true);
+    expect(result.current.industryAllows(null)).toBe(true);
+  });
+
+  it('reports an error when the permissions cannot be loaded, and recovers on a retry', async () => {
     const service = { fetchEntitlements: jest.fn().mockRejectedValue(new Error('down')), fetchPlans: jest.fn() };
     const { result } = renderHook(() => usePlan(), { wrapper: wrapper(service) });
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.loading).toBe(false);
     expect(result.current.entitlements).toBeNull();
+    expect(result.current.industryAllows('pos')).toBe(false);
+    expect(result.current.industryAllows('sales')).toBe(true);
+    // the plan check stays open: the API still enforces it
     expect(result.current.allows('pos')).toBe(true);
+
+    service.fetchEntitlements.mockResolvedValue(ENTITLEMENTS);
+    await act(() => result.current.refresh());
+    expect(result.current.status).toBe('ready');
+    expect(result.current.entitlements).toEqual(ENTITLEMENTS);
+  });
+
+  it('treats an answer without permissions as not known', async () => {
+    const service = { fetchEntitlements: jest.fn().mockResolvedValue(null), fetchPlans: jest.fn() };
+    const { result } = renderHook(() => usePlan(), { wrapper: wrapper(service) });
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.industryAllows('pos')).toBe(false);
+  });
+
+  it('keeps the data and stays ready while the same business is refreshed', async () => {
+    const service = { fetchEntitlements: jest.fn().mockResolvedValue(ENTITLEMENTS), fetchPlans: jest.fn() };
+    const { result } = renderHook(() => usePlan(), { wrapper: wrapper(service) });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    service.fetchEntitlements.mockReturnValue(new Promise(() => {}));
+    act(() => { result.current.refresh(); });
+    expect(result.current.status).toBe('ready');
+    expect(result.current.loading).toBe(false);
+    expect(result.current.entitlements).toEqual(ENTITLEMENTS);
+  });
+
+  it('keeps the data when a refresh of the same business fails', async () => {
+    const service = { fetchEntitlements: jest.fn().mockResolvedValue(ENTITLEMENTS), fetchPlans: jest.fn() };
+    const { result } = renderHook(() => usePlan(), { wrapper: wrapper(service) });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    service.fetchEntitlements.mockRejectedValue(new Error('down'));
+    await act(() => result.current.refresh());
+    expect(result.current.status).toBe('ready');
+    expect(result.current.entitlements).toEqual(ENTITLEMENTS);
+  });
+
+  it('never shows the modules of the previous business while the new one loads', async () => {
+    const storageMap = new Map([['accessToken', 'tok']]);
+    const storage = {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+    };
+    const api = {
+      listBusinesses: jest.fn().mockResolvedValue([
+        { business_uuid: 'biz-a', business_name: 'A', is_primary: true, is_active: true },
+        { business_uuid: 'biz-b', business_name: 'B', is_primary: false, is_active: true },
+      ]),
+    };
+    const A = { planCode: 'byabshayi', legacy: false, features: ['pos', 'sales'] };
+    const service = {
+      fetchEntitlements: jest.fn((id) => (id === 'biz-b' ? new Promise(() => {}) : Promise.resolve(A))),
+      fetchPlans: jest.fn(),
+    };
+    const seen = [];
+    const combined = ({ children }) => (
+      <BusinessProvider api={api} storage={storage}>
+        <PlanProvider service={service}>{children}</PlanProvider>
+      </BusinessProvider>
+    );
+    const { result } = renderHook(() => {
+      const value = { plan: usePlan(), business: useBusiness() };
+      seen.push([value.business.activeBusinessId, value.plan.entitlements]);
+      return value;
+    }, { wrapper: combined });
+    await waitFor(() => expect(result.current.business.businesses).toHaveLength(2));
+    await waitFor(() => expect(result.current.plan.status).toBe('ready'));
+
+    await act(async () => { result.current.business.switchBusiness('biz-b'); });
+    expect(result.current.plan.status).toBe('loading');
+    expect(result.current.plan.entitlements).toBeNull();
+    expect(result.current.plan.industryAllows('pos')).toBe(false);
+    // not even in the first render after the switch
+    const afterSwitch = seen.filter(([id]) => id === 'biz-b');
+    expect(afterSwitch.length).toBeGreaterThan(0);
+    expect(afterSwitch.map(([, entitlements]) => entitlements)).toEqual(afterSwitch.map(() => null));
   });
 
   it('reloads after a plan change', async () => {

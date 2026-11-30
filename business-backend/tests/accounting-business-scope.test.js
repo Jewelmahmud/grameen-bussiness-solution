@@ -6,6 +6,7 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const pool = require('../src/config/database');
+const { FULL_PLAN } = require('./helpers/plans');
 const AccountingModel = require('../src/models/AccountingModel');
 const LedgerReportModel = require('../src/models/LedgerReportModel');
 const CashBookModel = require('../src/models/CashBookModel');
@@ -168,7 +169,7 @@ describe('ledger reports and cash book', () => {
 describe('API: X-Business-Id reaches the model', () => {
   it('passes the business from the header', async () => {
     jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(T);
-    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null); // legacy tenant: full access
+    jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
     pool.query.mockImplementation(async (sql, params) => (/FROM business\.businesses/.test(sql)
       ? { rows: [{ business_uuid: params[1] || A }] } : { rows: [] }));
     const spy = jest.spyOn(AccountingModel, 'listAccounts').mockResolvedValue([]);

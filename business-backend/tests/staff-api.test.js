@@ -3,8 +3,10 @@ jest.mock('../src/config/database', () => require('./helpers/noDb'));
 
 const request = require('supertest');
 const createApp = require('../src/app');
+const { FULL_PLAN } = require('./helpers/plans');
 const MemberModel = require('../src/models/MemberModel');
 const PlanModel = require('../src/models/PlanModel');
+const BusinessIndustryModel = require('../src/models/BusinessIndustryModel');
 const TenantSettingsModel = require('../src/models/TenantSettingsModel');
 const Gilab = require('../src/auth/gilabAppClient');
 const { bearer, TENANT_A, USER_A, USER_B } = require('./helpers/auth');
@@ -19,7 +21,8 @@ beforeEach(() => {
   jest.restoreAllMocks();
   app = createApp();
   jest.spyOn(TenantSettingsModel, 'getTenantUuidForUser').mockResolvedValue(TENANT_A);
-  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(null); // legacy: unlimited
+  jest.spyOn(PlanModel, 'getForTenant').mockResolvedValue(FULL_PLAN);
+  jest.spyOn(BusinessIndustryModel, 'forRequest').mockResolvedValue(null);
   jest.spyOn(MemberModel, 'countActive').mockResolvedValue(0);
   jest.spyOn(MemberModel, 'add').mockImplementation(async (t, d) => ({ member_uuid: MEMBER, tenant_uuid: t, user_uuid: d.user_uuid, role: d.role, status: 'active' }));
 });
