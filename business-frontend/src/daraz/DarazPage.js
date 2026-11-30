@@ -19,9 +19,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import StorefrontIcon from '@mui/icons-material/Storefront';
 import { darazApi } from '../services/ErpApiService';
 import LockedFeature, { UPGRADE_PATH } from '../plan/LockedFeature';
+import darazLogo from '../assets/daraz-logo.png';
 
 // The version sent is the version of the text shown here. Draft until a lawyer approves it.
 const TERMS_VERSION = 'draft-1';
@@ -247,8 +247,24 @@ export default function DarazPage({ api = darazApi, redirect = goTo }) {
   return (
     <Box sx={{ p: { xs: 1.5, md: 3 }, maxWidth: 720 }}>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
-        <StorefrontIcon color="primary" fontSize="large" />
-        <Typography variant="h5" fontWeight={700}>Daraz বিক্রয়</Typography>
+        <Box
+          sx={{
+            bgcolor: '#f85606',
+            px: 1.5,
+            py: 0.75,
+            borderRadius: 1.5,
+            display: 'inline-flex',
+            alignItems: 'center',
+          }}
+        >
+          <Box
+            component="img"
+            src={darazLogo}
+            alt="Daraz"
+            sx={{ height: 28, width: 'auto', display: 'block' }}
+          />
+        </Box>
+        <Typography variant="h5" fontWeight={700}>বিক্রয়</Typography>
       </Stack>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

@@ -652,4 +652,9 @@ describe('darazApi', () => {
     await expect(darazApi.disconnect()).resolves.toEqual({ disconnected: true });
     expect(remove).toHaveBeenCalledWith(url('connection'), config);
   });
+
+  it('renders the Daraz logo on DarazPage', async () => {
+    renderPage();
+    expect(await screen.findByAltText('Daraz')).toBeInTheDocument();
+  });
 });
