@@ -28,6 +28,7 @@ import footerBt from '../i18n/bt/footer';
 import footerSl from '../i18n/sl/footer';
 import footerAf from '../i18n/af/footer';
 import footerCn from '../i18n/cn/footer';
+import { CONTACT, isPageAvailable } from '../config/siteInfo';
 import { useEffect, useState } from 'react';
 
 const Footer = () => {
@@ -60,6 +61,9 @@ const Footer = () => {
       { title: t.links.privacyPolicy, path: '/privacy-policy' }
     ]
   };
+  Object.keys(footerLinks).forEach((group) => {
+    footerLinks[group] = footerLinks[group].filter((link) => isPageAvailable(link.path));
+  });
 
   const socialLinks = [
     { icon: <FacebookIcon />, url: 'https://facebook.com/grameenbazar' },
@@ -68,11 +72,12 @@ const Footer = () => {
     { icon: <LinkedInIcon />, url: 'https://linkedin.com/company/grameenbazar' }
   ];
 
+  // Real details only (config/siteInfo.js); the old ones were placeholders.
   const contactInfo = [
-    { icon: <PhoneIcon />, text: '+880 1234 567890' },
-    { icon: <EmailIcon />, text: 'info@grameenbazar.com' },
-    { icon: <LocationIcon />, text: t.contact.address }
-  ];
+    { icon: <PhoneIcon />, text: CONTACT.phone },
+    { icon: <EmailIcon />, text: CONTACT.email },
+    { icon: <LocationIcon />, text: CONTACT.address }
+  ].filter((item) => item.text);
 
   return (
     <Box
@@ -189,21 +194,23 @@ const Footer = () => {
           </Grid>
 
           {/* Contact Info */}
-          <Grid item xs={12} md={2}>
-            <Typography variant="h6" gutterBottom>
-              {t.contact.heading}
-            </Typography>
-            <Stack spacing={2}>
-              {contactInfo.map((info, index) => (
-                <Box key={index} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                  {info.icon}
-                  <Typography variant="body2">
-                    {info.text}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
-          </Grid>
+          {contactInfo.length > 0 && (
+            <Grid item xs={12} md={2}>
+              <Typography variant="h6" gutterBottom>
+                {t.contact.heading}
+              </Typography>
+              <Stack spacing={2}>
+                {contactInfo.map((info, index) => (
+                  <Box key={index} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                    {info.icon}
+                    <Typography variant="body2">
+                      {info.text}
+                    </Typography>
+                  </Box>
+                ))}
+              </Stack>
+            </Grid>
+          )}
         </Grid>
 
         <Divider sx={{ my: 4, borderColor: 'rgba(255, 255, 255, 0.1)' }} />

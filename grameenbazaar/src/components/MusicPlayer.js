@@ -59,6 +59,20 @@ const StyledFab = styled(Fab)(({ theme }) => ({
   transition: 'all 0.3s ease',
 }));
 
+// Songs in public/radio.
+export const RADIO_SONGS = [
+  {
+    title: 'Mon Majhi Khobordar',
+    artist: 'Bangla Folk Song',
+    src: '/radio/mon_majhi_khobordar.mp3'
+  },
+  {
+    title: 'Mon Amar Dehokhori',
+    artist: 'Bangla Folk Song',
+    src: '/radio/mon_amar_dehokhori.mp3'
+  }
+];
+
 const MusicPlayer = () => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -71,19 +85,7 @@ const MusicPlayer = () => {
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
   const audioRef = useRef(null);
 
-  // Song list from radio directory
-  const songs = [
-    {
-      title: 'Mon Majhi Khobordar',
-      artist: 'Bangla Folk Song',
-      src: '/radio/mon_majhi_khobordarr.mp3'
-    },
-    {
-      title: 'Mon Amar Dehokhori',
-      artist: 'Bangla Folk Song',
-      src: '/radio/mon_amar_dehokhorii.mp3'
-    }
-  ];
+  const songs = RADIO_SONGS;
 
   const currentSong = songs[currentSongIndex];
 

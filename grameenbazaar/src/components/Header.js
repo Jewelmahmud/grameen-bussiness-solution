@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   AppBar, 
   Toolbar, 
@@ -57,6 +57,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { availableLanguages } from '../config/languages';
 import { businessAppUrl } from '../config/appConfig';
 import headerBn from '../i18n/bn/header';
+import { CONTACT } from '../config/siteInfo';
 import headerEn from '../i18n/en/header';
 import headerNp from '../i18n/np/header';
 import headerPk from '../i18n/pk/header';
@@ -82,10 +83,61 @@ const Header = () => {
   const [languageAnchorEl, setLanguageAnchorEl] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [languages, setLanguages] = useState(availableLanguages);
-  const [currentLanguage, setCurrentLanguage] = useState('en');
+  const [currentLanguage, setCurrentLanguage] = useState('bn');
   const [showLocationPopup, setShowLocationPopup] = useState(false);
+  const [isDraggingNav, setIsDraggingNav] = useState(false);
+  const navScrollRef = useRef(null);
+  const navDragRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
   const { openAuthPopup } = useAuthPopup();
   const { isAuthenticated, logout } = useAuth();
+
+  useEffect(() => {
+    if (!isDraggingNav) return undefined;
+    const stopDrag = () => {
+      navDragRef.current.active = false;
+      setIsDraggingNav(false);
+    };
+    window.addEventListener('mouseup', stopDrag);
+    return () => window.removeEventListener('mouseup', stopDrag);
+  }, [isDraggingNav]);
+
+  const handleNavMouseDown = (event) => {
+    if (event.button !== 0 || !navScrollRef.current) return;
+    navDragRef.current = {
+      active: true,
+      startX: event.pageX,
+      startScrollLeft: navScrollRef.current.scrollLeft,
+      moved: false,
+    };
+    setIsDraggingNav(true);
+  };
+
+  const handleNavMouseMove = (event) => {
+    if (!navDragRef.current.active || !navScrollRef.current) return;
+    const deltaX = event.pageX - navDragRef.current.startX;
+    if (Math.abs(deltaX) > 5) {
+      navDragRef.current.moved = true;
+    }
+    navScrollRef.current.scrollLeft = navDragRef.current.startScrollLeft - deltaX;
+  };
+
+  const handleNavMouseUp = () => {
+    if (!navDragRef.current.active) return;
+    navDragRef.current.active = false;
+    setIsDraggingNav(false);
+  };
+
+  const handleNavClickCapture = (event) => {
+    if (navDragRef.current.moved) {
+      event.preventDefault();
+      event.stopPropagation();
+      navDragRef.current.moved = false;
+    }
+  };
+
+  const handleNavDragStart = (event) => {
+    event.preventDefault();
+  };
 
   // The search page has its own search box.
   const showSearchButton = location.pathname !== '/search';
@@ -109,7 +161,7 @@ const Header = () => {
     // fetchLanguages();
     
     // Get stored language preference from localStorage or use default
-    const storedLanguage = localStorage.getItem('preferredLanguage') || 'en';
+    const storedLanguage = localStorage.getItem('preferredLanguage') || 'bn';
     setCurrentLanguage(storedLanguage);
   }, []);
   
@@ -218,18 +270,18 @@ const Header = () => {
                 alignItems: 'center'
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <PhoneIcon sx={{ fontSize: '0.9rem' }} />
-                <Typography variant="caption">
-                  +880 1234 567890
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <EmailIcon sx={{ fontSize: '0.9rem' }} />
-                <Typography variant="caption">
-                  info@grameenbazar.com
-                </Typography>
-              </Box>
+              {CONTACT.phone && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <PhoneIcon sx={{ fontSize: '0.9rem' }} />
+                  <Typography variant="caption">{CONTACT.phone}</Typography>
+                </Box>
+              )}
+              {CONTACT.email && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <EmailIcon sx={{ fontSize: '0.9rem' }} />
+                  <Typography variant="caption">{CONTACT.email}</Typography>
+                </Box>
+              )}
               <Box 
                 sx={{ 
                   display: 'flex', 
@@ -293,18 +345,6 @@ const Header = () => {
               >
                 {t.top.help}
               </MuiLink>
-              <MuiLink 
-                component={Link}
-                to="/contact"
-                color="inherit" 
-                underline="hover"
-                sx={{ 
-                  typography: 'caption',
-                  '&:hover': { color: '#ffd54f' }
-                }}
-              >
-                {t.top.contact}
-              </MuiLink>
             </Stack>
           </Toolbar>
         </Container>
@@ -357,8 +397,33 @@ const Header = () => {
               </Typography>
             </Box>
 
-            {/* The bazar links scroll sideways so search, cart and profile stay on screen. */}
-            <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'thin', display: { xs: 'none', md: 'flex' } }}>
+            {/* The bazar links drag-to-slide horizontally so search, cart and profile stay on screen. */}
+            <Box
+              ref={navScrollRef}
+              data-testid="header-nav-scroll"
+              onMouseDown={handleNavMouseDown}
+              onMouseMove={handleNavMouseMove}
+              onMouseUp={handleNavMouseUp}
+              onMouseLeave={handleNavMouseUp}
+              onClickCapture={handleNavClickCapture}
+              onDragStart={handleNavDragStart}
+              sx={{
+                flexGrow: 1,
+                minWidth: 0,
+                overflowX: 'auto',
+                scrollbarWidth: 'none',
+                '&::-webkit-scrollbar': { display: 'none' },
+                display: { xs: 'none', md: 'flex' },
+                alignItems: 'center',
+                cursor: isDraggingNav ? 'grabbing' : 'grab',
+                userSelect: 'none',
+                WebkitOverflowScrolling: 'touch',
+                '& > a': {
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                },
+              }}
+            >
               <Button
                 component={Link}
                 to="/daily-bazar"

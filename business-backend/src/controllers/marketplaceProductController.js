@@ -13,6 +13,7 @@ class MarketplaceProductController {
         slug:                       req.query.category || req.query.slug || null,
         marketplace_category_uuid:  req.query.marketplace_category_uuid || null,
         search:                     req.query.search || null,
+        location:                   req.query.location || null,
         min_price:                  req.query.min_price !== undefined && req.query.min_price !== '' ? Number(req.query.min_price) : null,
         max_price:                  req.query.max_price !== undefined && req.query.max_price !== '' ? Number(req.query.max_price) : null,
         sort:                       req.query.sort || null,

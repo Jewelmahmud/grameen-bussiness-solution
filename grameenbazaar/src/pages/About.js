@@ -27,7 +27,6 @@ import {
   LocalShipping as LocalShippingIcon,
   Store as StoreIcon,
   ShoppingCart as ShoppingCartIcon,
-  Verified as VerifiedIcon
 } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
@@ -425,62 +424,6 @@ const About = () => {
             </Grid>
           </Box>
 
-          {/* Call to Action */}
-          <Paper
-            sx={{
-              p: 6,
-              textAlign: 'center',
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              color: 'white',
-              borderRadius: 3
-            }}
-          >
-            <VerifiedIcon sx={{ fontSize: 64, mb: 2, opacity: 0.9 }} />
-            <Typography variant="h4" gutterBottom sx={{ fontWeight: 600 }}>
-              আমাদের সাথে যুক্ত হন
-            </Typography>
-            <Typography variant="h6" sx={{ mb: 4, opacity: 0.9, maxWidth: '600px', mx: 'auto' }}>
-              গ্রামীণ বাজারের সাথে আপনার ব্যবসা বাড়ান অথবা আমাদের টিমে যোগ দিয়ে দেশের উন্নয়নে অবদান রাখুন
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <MuiLink
-                component={Link}
-                to="/career"
-                sx={{
-                  bgcolor: 'white',
-                  color: 'primary.main',
-                  px: 4,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'grey.100'
-                  }
-                }}
-              >
-                ক্যারিয়ার সুযোগ দেখুন
-              </MuiLink>
-              <MuiLink
-                component={Link}
-                to="/contact"
-                sx={{
-                  border: '2px solid white',
-                  color: 'white',
-                  px: 4,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'rgba(255,255,255,0.1)'
-                  }
-                }}
-              >
-                যোগাযোগ করুন
-              </MuiLink>
-            </Box>
-          </Paper>
         </Container>
       </Box>
       <Footer />

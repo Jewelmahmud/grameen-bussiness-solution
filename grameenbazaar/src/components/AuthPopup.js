@@ -23,6 +23,7 @@ import {
   Close as CloseIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import { FEATURES } from '../config/siteInfo';
 import { useAuthPopup } from '../contexts/AuthPopupContext';
 import { useAuth } from '../contexts/AuthContext';
 import { normalizeBdPhone } from '../api/gilab';
@@ -385,6 +386,7 @@ const AuthPopup = () => {
                     ),
                   }}
                 />
+                {FEATURES.passwordRecovery && (
                 <MuiLink
                   component="button"
                   type="button"
@@ -400,6 +402,7 @@ const AuthPopup = () => {
                 >
                   পাসওয়ার্ড ভুলে গেছেন?
                 </MuiLink>
+                )}
                 <Button
                   type="submit"
                   fullWidth
@@ -757,6 +760,7 @@ const AuthPopup = () => {
                   {isSubmitting ? 'রেজিস্টার হচ্ছে...' : 'রেজিস্টার'}
                 </Button>
               </Box>
+              {FEATURES.passwordRecovery && (
               <MuiLink
                 component="button"
                 type="button"
@@ -773,6 +777,7 @@ const AuthPopup = () => {
               >
                 পাসওয়ার্ড ভুলে গেছেন?
               </MuiLink>
+              )}
             </Box>
           </Box>
         </Box>

@@ -28,6 +28,7 @@ import DeliveryPolicy from './pages/DeliveryPolicy';
 import ReturnPolicy from './pages/ReturnPolicy';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import BusinessAccount from './pages/BusinessAccount';
+import { FEATURES, isPageAvailable } from './config/siteInfo';
 import SellerSignupRedirect from './pages/SellerSignupRedirect';
 
 // Marketplace pages (data from the Grameen Business marketplace API)
@@ -91,22 +92,23 @@ const AppContent = () => {
     <>
       {/* Auth (Login/Register) popup - open from header or protected routes */}
       <AuthPopup />
-      <PasswordRecoveryPopup />
+      {FEATURES.passwordRecovery && <PasswordRecoveryPopup />}
 
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
         <Route path="/help" element={<Help />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/career" element={<Career />} />
-        <Route path="/career/job/:jobId" element={<JobDetail />} />
+        {/* Form-only pages stay hidden until they have a backend (config/siteInfo.js). */}
+        {isPageAvailable('/contact') && <Route path="/contact" element={<Contact />} />}
+        {isPageAvailable('/career') && <Route path="/career" element={<Career />} />}
+        {isPageAvailable('/career') && <Route path="/career/job/:jobId" element={<JobDetail />} />}
         <Route path="/become-seller" element={<BecomeSeller />} />
         <Route path="/marketplace-policy" element={<MarketplacePolicy />} />
         <Route path="/delivery-policy" element={<DeliveryPolicy />} />
         <Route path="/return-policy" element={<ReturnPolicy />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-        <Route path="/business" element={<BusinessAccount />} />
+        {isPageAvailable('/business') && <Route path="/business" element={<BusinessAccount />} />}
         <Route path="/seller-signup" element={<SellerSignupRedirect />} />
         <Route path="/bazars" element={<BazarList />} />
         
@@ -139,7 +141,7 @@ const AppContent = () => {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      <EmergencyServiceButton />
+      {FEATURES.emergencyOrders && <EmergencyServiceButton />}
       <MusicPlayer />
     </>
   );

@@ -2,6 +2,16 @@ const SafeQuery = require('../utils/safeQuery');
 const SecurityUtils = require('../utils/security');
 const marketplaceRules = require('../marketplace/marketplaceRules');
 
+function toPublicReview(r) {
+  if (!r || typeof r !== 'object') return null;
+  return {
+    reviewer_name: r.reviewer_name || 'ক্রেতা',
+    rating: Number(r.rating) || 0,
+    comment: r.comment || '',
+    created_at: r.created_at || null,
+  };
+}
+
 function enrichPublicProduct(row) {
   if (!row) return row;
   const attrs = row.attributes && typeof row.attributes === 'object' ? row.attributes : {};
@@ -69,6 +79,14 @@ class MarketplaceProductModel {
       const term = '%' + SecurityUtils.sanitizeString(String(options.search), { maxLength: 100 }) + '%';
       conditions.push(`(p.name ILIKE $${idx} OR p.online_description ILIKE $${idx})`);
       params.push(term);
+      idx++;
+    }
+
+    // Location filter against seller business address
+    if (options.location && String(options.location).trim()) {
+      const locTerm = '%' + SecurityUtils.sanitizeString(String(options.location).trim(), { maxLength: 100 }) + '%';
+      conditions.push(`b.address ILIKE $${idx}`);
+      params.push(locTerm);
       idx++;
     }
 
@@ -261,7 +279,7 @@ class MarketplaceProductModel {
     const mp = attrs.marketplace && typeof attrs.marketplace === 'object' ? attrs.marketplace : {};
     const reviews = Array.isArray(mp.reviews) ? mp.reviews : [];
     const summary = marketplaceRules.summarizeReviews(reviews);
-    return { items: reviews, ...summary };
+    return { items: reviews.map(toPublicReview).filter(Boolean), ...summary };
   }
 
   static async addReview(productUuid, userUuid, input = {}) {
@@ -274,12 +292,40 @@ class MarketplaceProductModel {
     );
     if (!res.rows[0]) throw Object.assign(new Error('পণ্য পাওয়া যায়নি'), { statusCode: 404 });
 
+    const purchaseRes = await SafeQuery.execute(
+      `SELECT o.order_uuid
+       FROM sales.orders o
+       JOIN sales.order_items oi ON oi.order_uuid = o.order_uuid
+       WHERE o.user_uuid = $1
+         AND o.channel = 'grameenbazaar'
+         AND o.status <> 'cancelled'
+         AND oi.product_uuid = $2
+       LIMIT 1`,
+      [userUuid, productUuid],
+    );
+    if (!purchaseRes.rows || !purchaseRes.rows[0]) {
+      throw Object.assign(new Error('রিভিউ দিতে হলে পণ্যটি আগে কিনতে হবে'), { statusCode: 403 });
+    }
+
+    let resolvedName = rev.reviewer_name;
+    try {
+      const userRes = await SafeQuery.execute(
+        `SELECT NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), '') AS full_name
+         FROM core.user_cache WHERE user_uuid = $1 LIMIT 1`,
+        [userUuid],
+      );
+      const cachedName = userRes.rows && userRes.rows[0] && userRes.rows[0].full_name;
+      if (cachedName) resolvedName = cachedName;
+    } catch (_) {
+      // Fallback to rev.reviewer_name if user_cache lookup is unavailable
+    }
+
     const attrs = res.rows[0].attributes && typeof res.rows[0].attributes === 'object' ? res.rows[0].attributes : {};
     const mp = attrs.marketplace && typeof attrs.marketplace === 'object' ? attrs.marketplace : {};
     const prev = Array.isArray(mp.reviews) ? mp.reviews : [];
     const entry = {
       user_uuid: userUuid,
-      reviewer_name: rev.reviewer_name,
+      reviewer_name: resolvedName,
       rating: rev.rating,
       comment: rev.comment,
       created_at: new Date().toISOString(),
@@ -291,7 +337,10 @@ class MarketplaceProductModel {
       `UPDATE catalog.products SET attributes = $2::jsonb, updated_at = NOW() WHERE product_uuid = $1`,
       [productUuid, JSON.stringify(merged)],
     );
-    return { items: nextReviews, ...marketplaceRules.summarizeReviews(nextReviews) };
+    return {
+      items: nextReviews.map(toPublicReview).filter(Boolean),
+      ...marketplaceRules.summarizeReviews(nextReviews),
+    };
   }
 }
 

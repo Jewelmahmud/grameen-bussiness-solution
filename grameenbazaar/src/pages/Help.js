@@ -17,8 +17,7 @@ import {
   InputAdornment,
   Fade,
   Slide,
-  Avatar,
-  Button
+  Avatar
 } from '@mui/material';
 import {
   ExpandMore as ExpandMoreIcon,
@@ -31,12 +30,8 @@ import {
   Help as HelpIcon,
   NavigateNext as NavigateNextIcon,
   Search as SearchIcon,
-  Phone as PhoneIcon,
-  Email as EmailIcon,
-  Chat as ChatIcon,
   QuestionAnswer as QuestionAnswerIcon,
-  LiveHelp as LiveHelpIcon,
-  Support as SupportIcon
+  LiveHelp as LiveHelpIcon
 } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
@@ -169,30 +164,6 @@ const Help = () => {
       icon: <SecurityIcon sx={{ fontSize: 40 }} />,
       description: 'অ্যাকাউন্ট এবং পেমেন্ট নিরাপত্তা',
       color: '#607D8B'
-    }
-  ];
-
-  const supportOptions = [
-    {
-      title: 'লাইভ চ্যাট',
-      description: 'তাৎক্ষণিক সাহায্য পান',
-      icon: <ChatIcon />,
-      action: 'চ্যাট শুরু করুন',
-      color: '#4CAF50'
-    },
-    {
-      title: 'ফোন সাপোর্ট',
-      description: '+880 1234 567890',
-      icon: <PhoneIcon />,
-      action: 'কল করুন',
-      color: '#2196F3'
-    },
-    {
-      title: 'ইমেইল সাপোর্ট',
-      description: 'support@grameenbazar.com',
-      icon: <EmailIcon />,
-      action: 'ইমেইল পাঠান',
-      color: '#FF9800'
     }
   ];
 
@@ -397,100 +368,7 @@ const Help = () => {
             )}
           </Box>
 
-          {/* Support Options */}
-          <Box sx={{ mb: 6 }}>
-            <Typography variant="h3" component="h2" gutterBottom sx={{ fontWeight: 600, textAlign: 'center', mb: 6 }}>
-              সরাসরি সাহায্য পান
-            </Typography>
-            <Grid container spacing={4}>
-              {supportOptions.map((option, index) => (
-                <Grid item xs={12} md={4} key={index}>
-                  <Slide direction="up" in timeout={1000 + index * 200}>
-                    <Card
-                      sx={{
-                        textAlign: 'center',
-                        p: 4,
-                        height: '100%',
-                        transition: 'all 0.3s ease',
-                        '&:hover': {
-                          transform: 'translateY(-4px)',
-                          boxShadow: '0 8px 24px rgba(0,0,0,0.12)'
-                        },
-                        border: '1px solid #e2e8f0'
-                      }}
-                    >
-                      <Avatar
-                        sx={{
-                          bgcolor: option.color,
-                          width: 64,
-                          height: 64,
-                          mx: 'auto',
-                          mb: 3
-                        }}
-                      >
-                        {option.icon}
-                      </Avatar>
-                      <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
-                        {option.title}
-                      </Typography>
-                      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                        {option.description}
-                      </Typography>
-                      <Button
-                        variant="contained"
-                        sx={{
-                          bgcolor: option.color,
-                          '&:hover': {
-                            bgcolor: option.color,
-                            filter: 'brightness(0.9)'
-                          }
-                        }}
-                      >
-                        {option.action}
-                      </Button>
-                    </Card>
-                  </Slide>
-                </Grid>
-              ))}
-            </Grid>
-          </Box>
 
-          {/* Contact Support CTA */}
-          <Paper
-            sx={{
-              p: 6,
-              textAlign: 'center',
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              color: 'white',
-              borderRadius: 3
-            }}
-          >
-            <SupportIcon sx={{ fontSize: 64, mb: 2, opacity: 0.9 }} />
-            <Typography variant="h4" gutterBottom sx={{ fontWeight: 600 }}>
-              এখনও প্রশ্ন আছে?
-            </Typography>
-            <Typography variant="h6" sx={{ mb: 4, opacity: 0.9 }}>
-              আমাদের সাপোর্ট টিম ২৪/৭ আপনার সেবায় নিয়োজিত
-            </Typography>
-            <Button
-              variant="contained"
-              size="large"
-              component={Link}
-              to="/contact"
-              sx={{
-                bgcolor: 'white',
-                color: 'primary.main',
-                px: 4,
-                py: 1.5,
-                fontWeight: 600,
-                '&:hover': {
-                  bgcolor: 'grey.100'
-                }
-              }}
-            >
-              যোগাযোগ করুন
-            </Button>
-          </Paper>
         </Container>
       </Box>
       <Footer />

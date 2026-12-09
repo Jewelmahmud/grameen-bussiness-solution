@@ -60,10 +60,11 @@ export function normalizeStore(row) {
 
 export function createMarketplaceApi(http) {
   return {
-    async listProducts({ category, search, minPrice, maxPrice, sort, page = 1, limit = PAGE_SIZE } = {}) {
+    async listProducts({ category, search, location, minPrice, maxPrice, sort, page = 1, limit = PAGE_SIZE } = {}) {
       const params = {};
       if (category) params.category = category;
       if (search && search.trim()) params.search = search.trim();
+      if (location && String(location).trim()) params.location = String(location).trim();
       if (minPrice !== '' && minPrice != null) params.min_price = minPrice;
       if (maxPrice !== '' && maxPrice != null) params.max_price = maxPrice;
       if (sort) params.sort = sort;

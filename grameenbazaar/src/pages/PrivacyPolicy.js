@@ -34,11 +34,9 @@ import {
   Share as ShareIcon,
   Storage as StorageIcon,
   ExpandMore as ExpandMoreIcon,
-  ContactSupport as ContactSupportIcon,
   VerifiedUser as VerifiedUserIcon,
   Cookie as CookieIcon,
   PhoneAndroid as PhoneAndroidIcon,
-  Email as EmailIcon,
   LocationOn as LocationOnIcon,
   CreditCard as CreditCardIcon,
   Delete as DeleteIcon,
@@ -555,62 +553,6 @@ const PrivacyPolicy = () => {
             </Paper>
           </Box>
 
-          {/* Contact for Privacy */}
-          <Paper
-            sx={{
-              p: 6,
-              textAlign: 'center',
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              color: 'white',
-              borderRadius: 3,
-              mt: '80px'
-            }}
-          >
-            <ContactSupportIcon sx={{ fontSize: 64, mb: 2, opacity: 0.9 }} />
-            <Typography variant="h4" gutterBottom sx={{ fontWeight: 600 }}>
-              {t.contact.title}
-            </Typography>
-            <Typography variant="h6" sx={{ mb: 4, opacity: 0.9, maxWidth: '600px', mx: 'auto' }}>
-              {t.contact.subtitle}
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <MuiLink
-                component={Link}
-                to="/contact"
-                sx={{
-                  bgcolor: 'white',
-                  color: 'primary.main',
-                  px: 4,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'grey.100'
-                  }
-                }}
-              >
-                {t.contact.button}
-              </MuiLink>
-              <MuiLink
-                href="mailto:privacy@grameenbazar.com"
-                sx={{
-                  border: '2px solid white',
-                  color: 'white',
-                  px: 4,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'rgba(255,255,255,0.1)'
-                  }
-                }}
-              >
-                {t.contact.email}
-              </MuiLink>
-            </Box>
-          </Paper>
         </Container>
       </Box>
       <Footer />

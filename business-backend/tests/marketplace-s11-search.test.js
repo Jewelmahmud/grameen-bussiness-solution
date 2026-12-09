@@ -45,4 +45,29 @@ describe('MarketplaceProductModel S11 filters & sort', () => {
       sort: 'price_desc',
     }));
   });
+
+  it('applies location filter on business address in SQL', async () => {
+    const spy = jest.spyOn(SafeQuery, 'execute')
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: '0' }] });
+
+    await MarketplaceProductModel.getProducts({ location: 'Dhaka' });
+    const [sql, params] = spy.mock.calls[0];
+    expect(sql).toMatch(/b\.address ILIKE \$/);
+    expect(params).toContain('%Dhaka%');
+  });
+
+  it('GET /api/v1/marketplace/products forwards location query param', async () => {
+    const spy = jest.spyOn(MarketplaceProductModel, 'getProducts').mockResolvedValue({
+      products: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+    });
+
+    const app = createApp();
+    const res = await request(app).get('/api/v1/marketplace/products?location=Rajshahi');
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ location: 'Rajshahi' }));
+  });
 });

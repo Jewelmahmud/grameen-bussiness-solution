@@ -59,7 +59,7 @@ const DeliveryPolicy = () => {
       icon: <StoreIcon />,
       title: 'একই বাজার ডেলিভারি',
       description: 'আপনার নির্বাচিত বাজার থেকে পণ্য ক্রয়ের ক্ষেত্রে',
-      cost: '২০-৪০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       time: '২-৪ ঘন্টা',
       color: '#4CAF50'
     },
@@ -67,7 +67,7 @@ const DeliveryPolicy = () => {
       icon: <TwoWheelerIcon />,
       title: 'একই উপজেলা ডেলিভারি',
       description: 'আপনার উপজেলার অন্য বাজার থেকে পণ্য ক্রয়ের ক্ষেত্রে',
-      cost: '৫০-১০০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       time: '৪-৮ ঘন্টা',
       color: '#2196F3'
     },
@@ -75,7 +75,7 @@ const DeliveryPolicy = () => {
       icon: <DirectionsBusIcon />,
       title: 'ক্রস উপজেলা ডেলিভারি',
       description: 'অন্য উপজেলার বাজার থেকে পণ্য ক্রয়ের ক্ষেত্রে',
-      cost: '১০০-২৫০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       time: '১-৩ দিন',
       color: '#FF9800'
     },
@@ -83,7 +83,7 @@ const DeliveryPolicy = () => {
       icon: <VerifiedIcon />,
       title: 'ক্যাশ অন ডেলিভারি',
       description: 'পণ্য হাতে পেয়ে টাকা পরিশোধ করুন',
-      cost: 'অতিরিক্ত ১৫ টাকা',
+      cost: 'কোনো অতিরিক্ত চার্জ নেই',
       time: 'সব ধরনের ডেলিভারিতে',
       color: '#9C27B0'
     }
@@ -93,37 +93,37 @@ const DeliveryPolicy = () => {
     {
       area: 'একই বাজার (ডিফল্ট বাজার)',
       time: '২-৪ ঘন্টা',
-      cost: '১০-৩০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       transport: 'রিকশা/ভ্যান',
-      description: 'হাঁটা বা রিকশার ভাড়ার সমান'
+      description: 'কাছের বাজার থেকে'
     },
     {
       area: 'একই উপজেলার অন্য বাজার',
       time: '৪-৮ ঘন্টা',
-      cost: '৩০-৬০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       transport: 'অটো/সিএনজি',
-      description: 'অটোরিকশা বা সিএনজির ভাড়ার সমান'
+      description: 'একই উপজেলার অন্য বাজার থেকে'
     },
     {
       area: 'পার্শ্ববর্তী উপজেলা',
       time: '১-২ দিন',
-      cost: '৬০-৮০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       transport: 'বাস/টেম্পো',
-      description: 'বাস ভাড়া + স্থানীয় পরিবহন খরচ'
+      description: 'পাশের উপজেলা থেকে'
     },
     {
       area: 'দূরবর্তী উপজেলা',
       time: '২-৩ দিন',
-      cost: '৮০-১০০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       transport: 'বাস/ট্রাক',
-      description: 'দূরত্ব অনুযায়ী পরিবহন খরচ'
+      description: 'দূরের উপজেলা থেকে'
     },
     {
       area: 'জেলার বাইরে',
       time: '৩-৫ দিন',
-      cost: '১০০-১৫০ টাকা',
+      cost: '৬০ টাকা (প্রতি বিক্রেতা)',
       transport: 'ট্রাক/কুরিয়ার',
-      description: 'আন্তঃজেলা পরিবহন খরচ'
+      description: 'অন্য জেলা থেকে'
     }
   ];
 
@@ -151,8 +151,7 @@ const DeliveryPolicy = () => {
       items: [
         'কৃষি পণ্যের জন্য বিশেষ প্যাকেজিং',
         'দুর্গম এলাকায় অতিরিক্ত সময় লাগতে পারে',
-        'বন্যা/প্রাকৃতিক দুর্যোগে ডেলিভারি স্থগিত',
-        'ভারী পণ্যের জন্য অতিরিক্ত চার্জ প্রযোজ্য'
+        'বন্যা/প্রাকৃতিক দুর্যোগে ডেলিভারি স্থগিত'
       ]
     }
   ];
@@ -212,7 +211,7 @@ const DeliveryPolicy = () => {
                   গ্রামীণ ডেলিভারি নীতিমালা
                 </Typography>
                 <Typography variant="h5" sx={{ opacity: 0.9, maxWidth: '800px', mx: 'auto' }}>
-                  উপজেলা ভিত্তিক ডেলিভারি সেবা - আপনার যাতায়াত খরচের সমান ডেলিভারি চার্জ
+                  উপজেলা ভিত্তিক ডেলিভারি সেবা - প্রতি বিক্রেতার অর্ডারে ৬০ টাকা ডেলিভারি চার্জ
                 </Typography>
               </Box>
             </Fade>
@@ -286,7 +285,7 @@ const DeliveryPolicy = () => {
           {/* Delivery Areas Table */}
           <Box sx={{ mb: 8, pt: '80px' }}>
             <Typography variant="h3" component="h2" gutterBottom sx={{ fontWeight: 600, textAlign: 'center', mb: 6 }}>
-              ডেলিভারি এলাকা ও যাতায়াত ভিত্তিক চার্জ
+              ডেলিভারি এলাকা, সময় ও চার্জ
             </Typography>
             <TableContainer component={Paper} sx={{ border: '1px solid #e2e8f0' }}>
               <Table>
@@ -410,11 +409,11 @@ const DeliveryPolicy = () => {
               <Grid item xs={12}>
                 <Alert severity="success" sx={{ mb: 3 }}>
                   <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-                    যাতায়াত খরচ ভিত্তিক চার্জ
+                    এক দামে ডেলিভারি চার্জ
                   </Typography>
                   <Typography variant="body2">
-                    আমাদের ডেলিভারি চার্জ আপনার সেই দোকানে যেতে যে খরচ হতো 
-                    ঠিক সেই পরিমাণ অর্থ। কোনো অতিরিক্ত লাভ নেই।
+                    প্রতিটি বিক্রেতার অর্ডারে ডেলিভারি চার্জ ৬০ টাকা, এলাকা যাই হোক।
+                    একাধিক বিক্রেতার পণ্য কিনলে প্রতিটি বিক্রেতার জন্য আলাদা ৬০ টাকা যোগ হয়।
                   </Typography>
                 </Alert>
               </Grid>
@@ -439,8 +438,8 @@ const DeliveryPolicy = () => {
                     আপনি একটি ডিফল্ট বাজার নির্বাচন করবেন যা আপনার সবচেয়ে কাছের বাজার।
                   </Typography>
                   <Typography variant="body1" paragraph sx={{ lineHeight: 1.8 }}>
-                    আপনার ডিফল্ট বাজার থেকে কিনলে ডেলিভারি চার্জ কম, দূরের বাজার থেকে কিনলে বেশি। 
-                    অন্য উপজেলা থেকে কিনলে আরও বেশি সময় ও চার্জ লাগবে।
+                    ডেলিভারি চার্জ সব এলাকায় একই: প্রতি বিক্রেতার অর্ডারে ৬০ টাকা।
+                    দূরের বাজার বা অন্য উপজেলা থেকে কিনলে বেশি সময় লাগতে পারে।
                   </Typography>
                 </AccordionDetails>
               </Accordion>
@@ -472,7 +471,7 @@ const DeliveryPolicy = () => {
                 <AccordionDetails>
                   <Typography variant="body1" paragraph sx={{ lineHeight: 1.8 }}>
                     গ্রামীণ এলাকার সুবিধার জন্য ক্যাশ অন ডেলিভারি সেবা রয়েছে। 
-                    এর জন্য মাত্র ১৫ টাকা অতিরিক্ত চার্জ। পণ্যের দাম ও ডেলিভারি চার্জ একসাথে দিতে হবে।
+                    এর জন্য কোনো অতিরিক্ত চার্জ নেই। পণ্যের দাম ও ডেলিভারি চার্জ একসাথে দিতে হবে।
                   </Typography>
                   <Typography variant="body1" sx={{ lineHeight: 1.8 }}>
                     মোবাইল ব্যাংকিং বা অনলাইন পেমেন্টেও সুবিধা রয়েছে। 
@@ -503,24 +502,6 @@ const DeliveryPolicy = () => {
               আমরা গ্রামীণ এলাকার চ্যালেঞ্জ বুঝি।
             </Typography>
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <MuiLink
-                component={Link}
-                to="/contact"
-                sx={{
-                  bgcolor: 'white',
-                  color: 'primary.main',
-                  px: 4,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'grey.100'
-                  }
-                }}
-              >
-                যোগাযোগ করুন
-              </MuiLink>
               <MuiLink
                 component={Link}
                 to="/help"

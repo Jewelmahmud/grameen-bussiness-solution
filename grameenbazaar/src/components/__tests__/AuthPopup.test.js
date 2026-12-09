@@ -62,6 +62,11 @@ describe('AuthPopup login', () => {
     expect(gilab.login).toHaveBeenCalledWith({ identifier: '01712345678', password: 'secret12' });
   });
 
+  it('offers no password recovery while there is nothing behind it', async () => {
+    await openPopup('login');
+    expect(screen.queryByText('পাসওয়ার্ড ভুলে গেছেন?')).not.toBeInTheDocument();
+  });
+
   it('refuses something that is neither a mobile number nor an email', async () => {
     const { gilab, user } = await openPopup('login');
     await user.type(loginForm().getByPlaceholderText('মোবাইল নম্বর বা ইমেইল'), 'abc');

@@ -496,24 +496,6 @@ const MarketplacePolicy = () => {
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
               <MuiLink
                 component={Link}
-                to="/contact"
-                sx={{
-                  bgcolor: 'white',
-                  color: 'primary.main',
-                  px: 4,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'grey.100'
-                  }
-                }}
-              >
-                যোগাযোগ করুন
-              </MuiLink>
-              <MuiLink
-                component={Link}
                 to="/help"
                 sx={{
                   border: '2px solid white',

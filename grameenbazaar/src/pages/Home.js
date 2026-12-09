@@ -238,22 +238,24 @@ const SearchButton = styled(IconButton)(({ theme }) => ({
   },
 }));
 
+// Real partner logos from public/images/partners/
+export const HOME_PARTNERS = [
+  // { id: 1, name: 'UNICEF', logo: '/images/partners/unicef.svg' },
+  { id: 2, name: 'Grameen Bank', logo: '/images/partners/grameen_bank.svg' },
+  { id: 3, name: 'Pathao', logo: '/images/partners/pathao.svg' },
+  { id: 4, name: 'Grameen Delivery', logo: '/images/partners/grameendelivery.png' },
+  { id: 5, name: 'Dutch Bangla Bank', logo: '/images/partners/dutch_bangla_bank.svg' },
+  { id: 6, name: 'Islami Bank', logo: '/images/partners/islami-bank.svg' },
+  { id: 7, name: 'bKash', logo: '/images/partners/bkash.svg' },
+  { id: 8, name: 'Nagad', logo: '/images/partners/nagad.svg' },
+  { id: 9, name: 'Mokam', logo: '/images/partners/mokam.svg' },
+  { id: 10, name: 'Steadfast', logo: '/images/partners/steadfast.svg' },
+  { id: 11, name: 'Amber IT', logo: '/images/partners/amberit.png' },
+  { id: 12, name: 'sslcommerz', logo: '/images/partners/sslcommerz.png' },
+];
+
 const Home = () => {
-  // Real partner logos from public/images/partners/
-  const partners = [
-    // { id: 1, name: 'UNICEF', logo: '/images/partners/unicef.svg' },
-    { id: 2, name: 'Grameen Bank', logo: '/images/partners/grameen_bank.svg' },
-    { id: 3, name: 'Pathao', logo: '/images/partners/pathao.svg' },
-    { id: 4, name: 'Grameen Delivery', logo: '/images/partners/grameendelivery.png' },
-    { id: 5, name: 'Dutch Bangla Bank', logo: '/images/partners/dutch_bangla_bank.svg' },
-    { id: 6, name: 'Islami Bank', logo: '/images/partners/islami-bank.svg' },
-    { id: 7, name: 'bKash', logo: '/images/partners/bkash.svg' },
-    { id: 8, name: 'Nagad', logo: '/images/partners/nagad.svg' },
-    { id: 9, name: 'Mokam', logo: '/images/partners/mokam.svg' },
-    { id: 10, name: 'Steadfast', logo: '/images/partners/steadfast.svg' },
-    { id: 10, name: 'Amber IT', logo: '/images/partners/amberit.png' },
-    { id: 10, name: 'sslcommerz', logo: '/images/partners/sslcommerz.png' },
-  ];
+  const partners = HOME_PARTNERS;
 
   // Typewriter effect state and logic
   const lang = typeof window !== 'undefined' ? (localStorage.getItem('preferredLanguage') || 'bn') : 'bn';
